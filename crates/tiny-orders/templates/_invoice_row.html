@@ -1,0 +1,21 @@
+<tr id="invoice-row-{{ invoice.id }}">
+  <td class="suite-data"><a href="/invoices/{{ invoice.id }}"><strong>{{ invoice.number }}</strong></a>{% if invoice.is_credit %} <span class="invoice-kind">{{ tr.t("credit-kind") }}</span>{% endif %}</td>
+  <td>{{ invoice.customer }}</td>
+  <td class="has-text-grey is-size-7 is-hidden-mobile">{{ invoice.order_external_id }}</td>
+  <td class="suite-data">{{ invoice.amount }}</td>
+  <td><span class="tag is-{{ invoice.status }}">{{ invoice.status_label }}</span></td>
+  <td class="has-text-grey is-size-7 is-hidden-mobile">{{ invoice.due_date }}</td>
+  <td class="actions-cell">
+    {% if can_issue && invoice.is_draft %}
+    <a class="button is-small is-light" href="/invoices/{{ invoice.id }}"
+       title="{{ tr.t("invoice-edit-action") }}" aria-label="{{ tr.t("invoice-edit-action") }}"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-edit"/></svg></a>
+    <form method="post" action="/web/invoices/{{ invoice.id }}/delete" class="inline-form">
+      <input type="hidden" name="next" value="{{ invoice.next }}">
+      <button type="submit" class="button is-small is-danger is-light"
+              hx-post="/web/invoices/{{ invoice.id }}/delete"
+              hx-confirm="{{ tr.t("invoice-delete-confirm") }}"
+              title="{{ tr.t("invoice-delete-draft") }}" aria-label="{{ tr.t("invoice-delete-draft") }}"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-trash"/></svg></button>
+    </form>
+    {% endif %}
+  </td>
+</tr>

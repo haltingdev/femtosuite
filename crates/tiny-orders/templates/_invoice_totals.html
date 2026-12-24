@@ -1,0 +1,5 @@
+<dl class="invoice-totals">
+  <dt>{{ tr.t("invoice-total-net") }}</dt><dd class="suite-data">{{ net }}</dd>
+  {% for g in groups %}<dt>{{ tr.t_var("invoice-total-tax", "rate", g.label) }} <span class="has-text-grey">{{ tr.t_var("invoice-total-on", "net", g.net) }}</span></dt><dd class="suite-data">{{ g.tax }}</dd>{% endfor %}
+  <dt class="invoice-gross">{{ tr.t("invoice-total-gross") }}</dt><dd class="suite-data invoice-gross">{{ gross }}</dd>
+</dl>

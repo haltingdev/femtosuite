@@ -1,0 +1,11 @@
+    <div class="field">
+      <label class="label" for="f-currency">{{ tr.t("field-currency") }}</label>
+      <input class="input invoice-currency" id="f-currency" name="currency" value="{{ form.currency }}" maxlength="3" required>
+    </div>
+    <div class="field invoice-wide">
+      <label class="label" for="f-case">{{ tr.t("field-tax-case") }}</label>
+      <div class="select is-fullwidth"><select id="f-case" name="tax_case">
+        {% for o in tax_case_options %}<option value="{{ o.value }}"{% if o.selected %} selected{% endif %}>{{ o.label }}</option>{% endfor %}
+      </select></div>
+      <p class="help">{{ tax_case_note }}</p>
+    </div>

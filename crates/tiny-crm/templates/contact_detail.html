@@ -1,0 +1,176 @@
+{% extends "base.html" %}
+{% block title %}{{ contact.name }} · Tiny CRM{% endblock %}
+{% block content %}
+<p class="mb-4"><a href="/contacts" class="has-text-grey">&larr; {{ tr.t("contact-back-all") }}</a></p>
+
+{% if !notice.is_empty() %}<div class="notification is-success is-light" role="status">{{ notice }}</div>{% endif %}
+<section class="suite-panel suite-record">
+<div class="suite-panel-body">
+<h1 class="title is-4">{{ contact.name }}</h1>
+<div class="buttons are-small">
+  {% if let Some(c) = call %}
+  {% if c.url.is_empty() %}
+  <a class="button is-small is-light" href="{{ c.settings_url }}">{{ tr.t("meeting-set-up") }}</a>
+  {% else %}
+  <a class="button is-small is-link" href="{{ c.url }}" target="_blank" rel="noopener noreferrer" title="{{ tr.t("meeting-call-hint") }}">{{ tr.t("meeting-call") }}</a>
+  {% if !contact.email.is_empty() %}<a class="button is-small is-light" href="/contacts/{{ contact.id }}/meeting-link">{{ tr.t("meeting-send") }}</a>{% endif %}
+  {% endif %}
+  {% endif %}
+  <a class="button is-small is-light" href="/contacts/{{ contact.id }}/edit?edit=/contacts/{{ contact.id }}"
+     hx-get="/contacts/{{ contact.id }}/edit?edit=/contacts/{{ contact.id }}"
+     hx-target="#modal-container" hx-swap="innerHTML" title="{{ tr.t("button-edit") }}" aria-label="{{ tr.t("button-edit") }}"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-edit"/></svg></a>
+  <form method="post" action="/web/contacts/{{ contact.id }}/delete" class="inline-form">
+    <input type="hidden" name="next" value="/contacts">
+    <button type="submit" class="button is-small is-danger is-light"
+            hx-post="/web/contacts/{{ contact.id }}/delete"
+            hx-confirm="{{ tr.t("contact-delete-confirm") }}" title="{{ tr.t("button-delete") }}" aria-label="{{ tr.t("button-delete") }}"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-trash"/></svg></button>
+  </form>
+</div>
+<p class="suite-record-meta">
+  {% if contact.company_id > 0 %}<a href="/companies/{{ contact.company_id }}">{{ contact.company }}</a>{% endif %} · {{ contact.email }} · {{ contact.phone }} · {{ tr.t_var("contact-since", "date", contact.created_at) }}
+  {% if !contact.tags.is_empty() %}<br>{% for t in contact.tags %}<a class="tag is-rounded" href="/contacts?tag={{ t|urlencode }}">{{ t }}</a> {% endfor %}{% endif %}
+</p>
+{% if contact.has_notes %}
+<p class="message-text">{{ contact.notes }}</p>
+{% endif %}
+</div>
+</section>
+
+<section class="suite-panel" aria-labelledby="sec-consent">
+<header class="suite-panel-head">
+  <h2 class="suite-panel-title" id="sec-consent">{{ tr.t("consent-heading") }}</h2>
+  <span class="tag is-light {{ consent_class }}">{{ tr.t_enum("consent", consent) }}</span>
+  <div class="suite-panel-actions">
+    <a class="button is-small is-light" href="/contacts/{{ contact.id }}/consent">{{ tr.t("consent-change") }}</a>
+  </div>
+</header>
+{% if consent_history.is_empty() %}
+<p class="suite-empty">{{ tr.t("consent-none") }}</p>
+{% else %}
+<div class="table-container">
+  <table class="table is-fullwidth is-narrow suite-cards">
+    <thead><tr><th>{{ tr.t("field-status") }}</th><th>{{ tr.t("consent-date") }}</th><th>{{ tr.t("consent-source") }}</th><th>{{ tr.t("table-who") }}</th><th>{{ tr.t("consent-entered") }}</th></tr></thead>
+    <tbody>
+      {% for e in consent_history %}
+      <tr>
+        <td data-label="{{ tr.t("field-status") }}"><span class="tag is-light {{ e.class }}">{{ tr.t_enum("consent", e.status) }}</span></td>
+        <td data-label="{{ tr.t("consent-date") }}">{% if e.happened_on.is_empty() %}–{% else %}{{ e.happened_on }}{% endif %}</td>
+        <td data-label="{{ tr.t("consent-source") }}">{% if e.source.is_empty() %}–{% else %}{{ e.source }}{% endif %}</td>
+        <td data-label="{{ tr.t("table-who") }}">{{ e.actor }}{% if !e.via.is_empty() %} <span class="has-text-grey is-size-7">({{ tr.t_enum("consent-via", e.via) }})</span>{% endif %}</td>
+        <td data-label="{{ tr.t("consent-entered") }}" class="has-text-grey is-size-7">{{ e.entered }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+</section>
+
+<section class="suite-panel" aria-labelledby="sec-tickets">
+<header class="suite-panel-head">
+  <h2 class="suite-panel-title" id="sec-tickets">{{ tr.t("nav-tickets") }}</h2>
+  <div class="suite-panel-actions">
+    <a class="button is-small is-light" href="/tickets/new?contact_id={{ contact.id }}&amp;next=/contacts/{{ contact.id }}"
+       hx-get="/tickets/new?contact_id={{ contact.id }}&amp;next=/contacts/{{ contact.id }}" hx-target="#modal-container" hx-swap="innerHTML"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-plus"/></svg>{{ tr.t("ticket-open") }}</a>
+  </div>
+</header>
+<div class="suite-panel-body is-flush">
+{% if has_tickets %}
+<div class="table-container">
+  <table class="table is-fullwidth is-striped is-hoverable suite-cards">
+    <thead>
+      <tr><th>#</th><th>{{ tr.t("field-subject") }}</th><th>{{ tr.t("field-contact") }}</th><th class="is-hidden-mobile">{{ tr.t("field-category") }}</th><th>{{ tr.t("field-status") }}</th><th class="is-hidden-mobile">{{ tr.t("table-created") }}</th><th>{{ tr.t("table-actions") }}</th></tr>
+    </thead>
+    <tbody>
+      {% for ticket in tickets %}{% include "_ticket_row.html" %}{% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<p class="has-text-grey">{{ tr.t("contact-no-tickets") }}</p>
+{% endif %}
+</div>
+</section>
+
+{% if projects_up %}
+<section class="suite-panel" aria-labelledby="sec-tasks">
+<header class="suite-panel-head"><h2 class="suite-panel-title" id="sec-tasks">{{ tr.t("contact-linked-tasks") }}</h2><span class="suite-panel-source">{{ tr.t("contact-source-projects") }}</span></header>
+<div class="suite-panel-body is-flush">
+{% if has_linked %}
+<div class="table-container">
+  <table class="table is-fullwidth is-striped is-hoverable suite-cards">
+    <thead>
+      <tr><th>{{ tr.t("field-task") }}</th><th>{{ tr.t("field-project") }}</th><th>{{ tr.t("field-status") }}</th><th class="is-hidden-mobile">{{ tr.t("field-priority") }}</th></tr>
+    </thead>
+    <tbody>
+      {% for task in linked_tasks %}
+      <tr>
+        <td>{{ task.title }}</td>
+        <td>{{ task.project }}</td>
+        <td><span class="tag is-{{ task.status }}">{{ tr.t_enum("status", task.status) }}</span></td>
+        <td class="is-hidden-mobile"><span class="tag is-{{ task.priority }}">{{ tr.t_enum("priority", task.priority) }}</span></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+{% if no_linked_note %}
+<p class="has-text-grey">{{ tr.t("contact-no-linked") }}</p>
+{% endif %}
+</div>
+</section>
+{% endif %}
+
+{% if orders_up %}
+<section class="suite-panel" aria-labelledby="sec-history">
+<header class="suite-panel-head"><h2 class="suite-panel-title" id="sec-history">{{ tr.t("contact-buying-history") }}</h2><span class="suite-panel-source">{{ tr.t("contact-source-orders") }}</span></header>
+<div class="suite-panel-body is-flush">
+{% if has_order_history %}
+<div class="table-container">
+  <table class="table is-fullwidth is-striped is-hoverable suite-cards">
+    <thead>
+      <tr><th class="is-hidden-mobile">{{ tr.t("field-ordered") }}</th><th>{{ tr.t("field-status") }}</th><th>{{ tr.t("field-total") }}</th><th class="is-hidden-mobile">{{ tr.t("field-invoice") }}</th></tr>
+    </thead>
+    <tbody>
+      {% for order in order_history %}
+      <tr>
+        <td class="has-text-grey is-size-7 is-hidden-mobile">{{ order.ordered_at }}</td>
+        <td><span class="tag is-{{ order.status }}">{{ tr.t_enum("status", order.status) }}</span></td>
+        <td class="suite-data">{{ order.total }}</td>
+        <td class="is-hidden-mobile">{{ order.invoice_label }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+{% if has_invoice_history %}
+<div class="table-container suite-panel-split">
+  <table class="table is-fullwidth is-striped is-hoverable suite-cards">
+    <thead>
+      <tr><th>{{ tr.t("field-invoice") }}</th><th>{{ tr.t("field-status") }}</th><th>{{ tr.t("field-amount") }}</th><th class="is-hidden-mobile">{{ tr.t("field-due") }}</th></tr>
+    </thead>
+    <tbody>
+      {% for invoice in invoice_history %}
+      <tr>
+        <td><strong>{{ invoice.number }}</strong></td>
+        <td><span class="tag is-{{ invoice.status }}">{{ tr.t_enum("status", invoice.status) }}</span></td>
+        <td class="suite-data">{{ invoice.amount }}</td>
+        <td class="has-text-grey is-size-7 is-hidden-mobile">{{ invoice.due_date }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+{% if no_history_note %}
+<p class="has-text-grey">{{ tr.t("contact-no-history") }}</p>
+{% endif %}
+</div>
+</section>
+{% endif %}
+{% if contact.company_id > 0 %}<div hx-get="/web/time-hours?company={{ contact.company_id }}&amp;name={{ contact.company|urlencode }}" hx-trigger="load" hx-swap="outerHTML"></div>{% endif %}
+<div hx-get="/web/attachments?target=crm:contact:{{ contact.id }}" hx-trigger="load" hx-swap="outerHTML"></div>
+<div hx-get="/web/wiki-mentions?target=crm:contact:{{ contact.id }}" hx-trigger="load" hx-swap="outerHTML"></div>
+{% endblock %}

@@ -1,0 +1,213 @@
+{% extends "base.html" %}
+{% block title %}{{ heading }} · Tiny Orders{% endblock %}
+{% block content %}
+<p class="mb-4"><a href="/quotes" class="has-text-grey">&larr; {{ tr.t("quote-back") }}</a></p>
+
+<section class="suite-panel suite-record">
+<div class="suite-panel-body">
+<div class="ticket-header">
+  <h1 class="title is-4"><span class="quote-number">{{ heading }}{% if !title.is_empty() %} ·{% endif %}</span>{% if !title.is_empty() %} {{ title }}{% endif %}</h1>
+  <span class="tag is-{{ tag }}">{{ status_label }}</span>
+</div>
+{% if !recipient.is_empty() || !is_draft %}<p class="suite-record-meta">{{ recipient }}{% if !is_draft %}{% if !recipient.is_empty() %} · {% endif %}{{ tr.t("quote-meta-finalised") }} {{ finalised_on }} · {{ tr.t("quote-meta-valid-until") }} {{ valid_until }}{% endif %}</p>{% endif %}
+{% if has_deal %}<p class="suite-record-meta">{{ tr.t("quote-deal") }} {% if deal_url.is_empty() %}{{ deal_title }}{% else %}<a href="{{ deal_url }}">{{ deal_title }}</a>{% endif %}</p>{% endif %}
+{% if !notice.is_empty() %}<p class="notification is-success is-light mt-3" role="status">{{ notice }}</p>{% endif %}
+{% if !warning.is_empty() %}<p class="notification is-warning is-light mt-3" role="alert">{{ warning }}</p>{% endif %}
+{% if !error.is_empty() %}<p class="notification is-danger is-light mt-3" role="alert">{{ error }}</p>{% endif %}
+{% if replaces_blocked %}<p class="notification is-warning is-light mt-3" role="note">{{ tr.t_var("quote-replaces-blocked", "number", replaces) }}</p>{% else if !replaces.is_empty() %}<p class="has-text-grey mt-3">{{ tr.t_var("quote-replaces-hint", "number", replaces) }}</p>{% endif %}
+{% if next_id != 0 %}<p class="mt-3">{% if next_is_draft %}{{ tr.t("quote-next-draft") }}{% else %}{{ tr.t("quote-next-final") }}{% endif %} <a href="/quotes/{{ next_id }}">{{ next_number }}</a></p>{% endif %}
+</div>
+</section>
+
+{% if editing %}
+<form method="post" action="/quotes/{{ id }}" class="invoice-editor">
+<section class="suite-panel" aria-labelledby="sec-recipient">
+<header class="suite-panel-head"><h2 class="suite-panel-title" id="sec-recipient">{{ tr.t("invoice-recipient-heading") }}</h2></header>
+<div class="suite-panel-body">
+  {% if crm_down %}<p class="has-text-warning-dark mb-3">{{ tr.t("invoice-crm-down") }}</p>{% endif %}
+  <div class="invoice-fields">
+    <div class="field invoice-wide">
+      <label class="label" for="f-title">{{ tr.t("quote-title") }}</label>
+      <input class="input" id="f-title" name="title" value="{{ form.title }}" maxlength="200" aria-describedby="f-title-help">
+      <p class="help" id="f-title-help">{{ tr.t("quote-title-help") }}</p>
+    </div>
+    {% include "_recipient_fields.html" %}
+    <div class="field">
+      <label class="label" for="f-valid">{{ tr.t("quote-valid-until") }}</label>
+      <input class="input" type="date" id="f-valid" name="valid_until" value="{{ form.valid_until }}" aria-describedby="f-valid-help">
+      <p class="help" id="f-valid-help">{{ valid_help }}</p>
+    </div>
+    {% include "_currency_tax_fields.html" %}
+  </div>
+</div>
+</section>
+
+<section class="suite-panel" aria-labelledby="sec-before">
+<header class="suite-panel-head"><h2 class="suite-panel-title" id="sec-before">{{ tr.t("quote-text-before") }}</h2></header>
+<div class="suite-panel-body">
+  <textarea class="textarea" name="text_before" rows="4" maxlength="4000" aria-labelledby="sec-before">{{ form.text_before }}</textarea>
+</div>
+</section>
+
+{% include "_lines_editor.html" %}
+
+<section class="suite-panel" aria-labelledby="sec-after">
+<header class="suite-panel-head"><h2 class="suite-panel-title" id="sec-after">{{ tr.t("quote-text-after") }}</h2></header>
+<div class="suite-panel-body">
+  <textarea class="textarea" name="text_after" rows="4" maxlength="4000" aria-labelledby="sec-after">{{ form.text_after }}</textarea>
+</div>
+</section>
+
+<div class="buttons invoice-actions">
+  <button class="button is-link" type="submit" name="intent" value="save">{{ tr.t("invoice-save-draft") }}</button>
+  {% if !replaces_blocked %}
+  <button class="button is-success" type="submit" name="intent" value="finalise">{{ tr.t("quote-finalise") }}</button>
+  <span class="has-text-grey is-size-7">{{ tr.t("quote-finalise-help") }}</span>
+  {% endif %}
+</div>
+</form>
+<form method="post" action="/web/quotes/{{ id }}/delete" class="mt-3 mb-5">
+  <button type="submit" class="button is-small is-danger is-light"
+          hx-post="/web/quotes/{{ id }}/delete" hx-confirm="{{ tr.t("quote-delete-confirm") }}">{{ tr.t("quote-delete-draft") }}</button>
+</form>
+{% else %}
+{% if !is_draft %}
+<section class="suite-panel" aria-labelledby="sec-parties">
+<header class="suite-panel-head"><h2 class="suite-panel-title" id="sec-parties">{{ tr.t("invoice-parties-heading") }}</h2></header>
+<div class="suite-panel-body invoice-parties">
+  <div><h3 class="time-subhead">{{ tr.t("invoice-party-seller") }}</h3><p>{% for l in seller_lines %}{{ l }}<br>{% endfor %}</p></div>
+  <div><h3 class="time-subhead">{{ tr.t("invoice-party-buyer") }}</h3><p>{% for l in buyer_lines %}{{ l }}<br>{% endfor %}</p></div>
+</div>
+<div class="suite-panel-body invoice-downloads">
+  <div class="buttons mb-1">
+    <a class="button is-small is-link" href="/quotes/{{ id }}/quote.pdf" target="_blank" rel="noopener">{{ tr.t("quote-download-pdf") }}</a>
+    {% if can_version %}<form method="post" action="/web/quotes/{{ id }}/new-version" class="inline-form"><button class="button is-small" type="submit">{{ tr.t("quote-new-version") }}</button></form>{% endif %}
+  </div>
+  {% if can_version %}<p class="help">{{ tr.t("quote-new-version-help") }}</p>{% endif %}
+</div>
+</section>
+{% endif %}
+<section class="suite-panel" aria-labelledby="sec-lines">
+<header class="suite-panel-head"><h2 class="suite-panel-title" id="sec-lines">{{ tr.t("invoice-lines-heading") }}</h2></header>
+{% if !text_before.is_empty() %}<div class="suite-panel-body"><p class="invoice-note">{{ text_before }}</p></div>{% endif %}
+<div class="suite-panel-body is-flush">
+{% if lines.is_empty() %}
+<p class="has-text-grey">{{ tr.t("quote-no-lines") }}</p>
+{% else %}
+{% include "_lines_table.html" %}
+{% endif %}
+<div class="invoice-editor-foot">
+  <p class="has-text-grey is-size-7">{{ tax_case_label }}</p>
+  {% include "_invoice_totals.html" %}
+</div>
+</div>
+{% if !text_after.is_empty() %}<div class="suite-panel-body"><p class="invoice-note">{{ text_after }}</p></div>{% endif %}
+</section>
+{% endif %}
+
+{% if can_send || !sends.is_empty() %}
+<section class="suite-panel" aria-labelledby="sec-send">
+<header class="suite-panel-head"><h2 class="suite-panel-title" id="sec-send">{{ tr.t("invoice-send-heading") }}</h2></header>
+<div class="suite-panel-body">
+  {% if can_send %}
+  {% if has_mailbox %}
+  <form method="post" action="/web/quotes/{{ id }}/send" class="invoice-send">
+    <div class="field"><label class="label" for="send-to">{{ tr.t("invoice-send-to") }}</label>
+      <input class="input" type="email" id="send-to" name="to" value="{{ send_to }}" required></div>
+    <p class="help">{{ tr.t("quote-send-help") }}</p>
+    {% if has_deal && can_answer %}<label class="checkbox mt-2"><input type="checkbox" name="update_deal" value="1" checked> {{ tr.t("quote-deal-to-proposal") }}</label>{% endif %}
+    <div class="buttons mt-2"><button class="button is-link" type="submit">{% if sends.is_empty() %}{{ tr.t("invoice-send-button") }}{% else %}{{ tr.t("invoice-send-again") }}{% endif %}</button></div>
+  </form>
+  {% else %}
+  <p class="has-text-grey">{{ tr.t("invoice-send-no-mailbox-hint") }} <a href="/settings#sending">{{ tr.t("nav-settings") }}</a></p>
+  {% endif %}
+  {% endif %}
+  {% include "_send_log.html" %}
+</div>
+</section>
+{% endif %}
+
+{% if can_answer || !answer_line.is_empty() %}
+<section class="suite-panel" aria-labelledby="sec-answer">
+<header class="suite-panel-head"><h2 class="suite-panel-title" id="sec-answer">{{ tr.t("quote-answer-heading") }}</h2></header>
+<div class="suite-panel-body">
+  {% if can_answer %}
+  <form method="post" action="/web/quotes/{{ id }}/answer">
+    <div class="invoice-fields">
+      <div class="field"><label class="label" for="a-date">{{ tr.t("quote-answer-date") }}</label>
+        <input class="input" type="date" id="a-date" name="answered_on" value="{{ answer.answered_on }}" required></div>
+      <div class="field invoice-wide"><label class="label" for="a-note">{{ tr.t("quote-answer-note") }}</label>
+        <input class="input" id="a-note" name="note" value="{{ answer.note }}" maxlength="4000" aria-describedby="a-note-help">
+        <p class="help" id="a-note-help">{{ tr.t("quote-answer-note-help") }}</p></div>
+    </div>
+    {% if expired %}
+    <p class="has-text-warning-dark mt-3">{{ tr.t_var("quote-expired-hint", "date", valid_until) }}</p>
+    <label class="checkbox mt-2"><input type="checkbox" name="accept_expired" value="1"{% if answer.accept_expired.is_some() %} checked{% endif %}> {{ tr.t("quote-accept-expired-label") }}</label>
+    {% endif %}
+    {% if has_deal %}<div class="mt-3"><label class="checkbox"><input type="checkbox" name="update_deal" value="1"{% if answer.update_deal.is_some() %} checked{% endif %}> {{ tr.t("quote-deal-to-won") }}</label></div>{% endif %}
+    <div class="buttons mt-4">
+      <button class="button is-success" type="submit" name="answer" value="accepted">{{ tr.t("quote-accept") }}</button>
+      <button class="button" type="submit" name="answer" value="declined">{{ tr.t("quote-decline") }}</button>
+    </div>
+  </form>
+  {% else %}
+  <p>{{ answer_line }}</p>
+  {% if !answer_note.is_empty() %}<p class="invoice-note has-text-grey mt-2">{{ answer_note }}</p>{% endif %}
+  {% if can_undo %}<form method="post" action="/web/quotes/{{ id }}/answer/undo" class="mt-3"><button class="button is-small" type="submit">{{ tr.t("quote-answer-undo") }}</button></form>{% endif %}
+  {% endif %}
+</div>
+</section>
+{% endif %}
+
+{% if has_project || can_project %}
+<section class="suite-panel" aria-labelledby="sec-project">
+<header class="suite-panel-head"><h2 class="suite-panel-title" id="sec-project">{{ tr.t("quote-project-heading") }}</h2></header>
+<div class="suite-panel-body">
+  {% if has_project %}
+  <p>{% if project_url.is_empty() %}{{ project_name }}{% else %}<a href="{{ project_url }}"><strong>{{ project_name }}</strong></a>{% endif %}</p>
+  {% else %}
+  <form method="post" action="/web/quotes/{{ id }}/project"><button class="button" type="submit">{{ tr.t("quote-project-create") }}</button></form>
+  <p class="help mt-2">{{ tr.t("quote-project-help") }}{% if !budget.is_empty() %} {{ budget }}{% endif %}</p>
+  {% endif %}
+</div>
+</section>
+{% endif %}
+
+{% if accepted %}
+<section class="suite-panel" aria-labelledby="sec-invoice">
+<header class="suite-panel-head"><h2 class="suite-panel-title" id="sec-invoice">{{ tr.t("quote-invoice-heading") }}</h2></header>
+<div class="suite-panel-body">
+  {% for i in invoices %}<p class="mb-2"><a class="suite-data" href="/invoices/{{ i.id }}"><strong>{{ i.number }}</strong></a> <span class="tag is-{{ i.status }}">{{ i.status_label }}</span></p>{% endfor %}
+  {% if can_invoice %}
+  {% if !billed_twice.is_empty() %}<p class="notification is-warning is-light" role="note">{{ billed_twice }}</p>{% endif %}
+  <form method="post" action="/web/quotes/{{ id }}/invoice"><button class="button is-link" type="submit">{{ tr.t("quote-invoice-create") }}</button></form>
+  <p class="help mt-2">{{ tr.t("quote-invoice-help") }}</p>
+  {% else if invoices.is_empty() %}<p class="has-text-grey">{{ tr.t("quote-invoice-none") }}</p>{% endif %}
+</div>
+</section>
+{% endif %}
+
+{% if !versions.is_empty() %}
+<section class="suite-panel" aria-labelledby="sec-versions">
+<header class="suite-panel-head"><h2 class="suite-panel-title" id="sec-versions">{{ tr.t("quote-versions") }}</h2></header>
+<div class="suite-panel-body is-flush">
+  <div class="table-container">
+  <table class="table is-fullwidth suite-cards">
+    <thead><tr><th>{{ tr.t("table-number") }}</th><th>{{ tr.t("table-status") }}</th><th>{{ tr.t("quote-finalised-on") }}</th><th class="has-text-right">{{ tr.t("table-amount") }}</th></tr></thead>
+    <tbody>
+    {% for v in versions %}
+      <tr>
+        <td class="suite-data">{% if v.current %}<strong aria-current="page">{{ v.number }}</strong>{% else %}<a href="/quotes/{{ v.id }}">{{ v.number }}</a>{% endif %}</td>
+        <td><span class="tag is-{{ v.tag }}">{{ v.status_label }}</span></td>
+        <td class="has-text-grey is-size-7">{{ v.date }}</td>
+        <td class="suite-data has-text-right">{{ v.amount }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</div>
+</section>
+{% endif %}
+<div hx-get="/web/attachments?target=orders:quote:{{ id }}" hx-trigger="load" hx-swap="outerHTML"></div>
+{% endblock %}

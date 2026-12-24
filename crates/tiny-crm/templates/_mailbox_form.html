@@ -1,0 +1,201 @@
+<form method="post" action="{{ form.action }}" data-wizard data-wizard-label="{{ tr.t("wizard-steps-label") }}"
+      {% if form.is_edit || form.has_error %}data-wizard-free{% endif %}
+      {% if !form.error_step.is_empty() %}data-wizard-start="mb-step-{{ form.error_step }}"{% endif %}
+      {% if form.in_modal %}hx-post="{{ form.action }}" hx-target="#modal-container" hx-swap="innerHTML"{% endif %}>
+  {% if form.has_error %}<p class="has-text-danger mb-3" role="alert">{{ form.error }}</p>{% endif %}
+  <section data-wizard-step id="mb-step-basics" data-wizard-title="{{ tr.t("mailbox-step-basics") }}">
+  <div class="columns mb-0">
+    <div class="column field mb-0">
+      <label class="label" for="mb-name">{{ tr.t("field-name") }}</label>
+      <input class="input" id="mb-name" name="name" value="{{ form.name }}" required placeholder="{{ tr.t("mailbox-name-placeholder") }}">
+    </div>
+    <div class="column field mb-0">
+      <label class="label" for="mb-address">{{ tr.t("field-mailbox-address") }}</label>
+      <input class="input" id="mb-address" type="email" name="address" value="{{ form.address }}" required placeholder="support@example.com">
+    </div>
+  </div>
+  <div class="field">
+    <label class="label" for="mb-auth">{{ tr.t("field-mailbox-auth") }}</label>
+    <div class="select">
+      <select id="mb-auth" name="auth_kind">
+        {% for o in form.auth_options %}<option value="{{ o.value }}"{% if o.selected %} selected{% endif %}>{{ o.label }}</option>{% endfor %}
+      </select>
+    </div>
+    <p class="help">{{ tr.t("mailbox-auth-help") }}</p>
+  </div>
+  </section>
+
+  <section data-wizard-step id="mb-step-oauth" data-wizard-title="{{ tr.t("mailbox-step-oauth") }}" data-wizard-if="auth_kind!=password">
+  <fieldset class="mb-4">
+    <legend class="label">{{ tr.t("mailbox-oauth-legend") }}</legend>
+    <p class="help mb-2">{{ tr.t("mailbox-oauth-help") }} <code>{{ form.redirect_uri }}</code></p>
+    <div class="columns mb-0">
+      <div class="column field mb-0">
+        <label class="label" for="mb-client-id">{{ tr.t("field-oauth-client-id") }}</label>
+        <input class="input" id="mb-client-id" name="oauth_client_id" value="{{ form.oauth_client_id }}" autocomplete="off">
+      </div>
+      <div class="column field mb-0">
+        <label class="label" for="mb-client-secret">{{ tr.t("field-oauth-client-secret") }}</label>
+        <input class="input" id="mb-client-secret" type="password" name="oauth_client_secret" value="" autocomplete="new-password"
+               placeholder="{% if form.has_oauth_client_secret %}{{ tr.t("mailbox-secret-keep") }}{% else %}{{ tr.t("mailbox-secret-none") }}{% endif %}">
+      </div>
+      <div class="column field mb-0">
+        <label class="label" for="mb-tenant">{{ tr.t("field-oauth-tenant") }}</label>
+        <input class="input" id="mb-tenant" name="oauth_tenant" value="{{ form.oauth_tenant }}" placeholder="organizations">
+      </div>
+    </div>
+  </fieldset>
+
+  </section>
+
+  <section data-wizard-step id="mb-step-imap" data-wizard-title="{{ tr.t("mailbox-step-imap") }}">
+  <fieldset class="mb-4">
+    <legend class="label">{{ tr.t("mailbox-imap-legend") }}</legend>
+    <p class="help mb-2" data-wizard-if="auth_kind!=password">{{ tr.t("mailbox-hosts-oauth-help") }}</p>
+    <p class="help mb-2">{{ tr.t("mailbox-hosts-help") }}</p>
+    <div class="columns mb-0">
+      <div class="column is-half field mb-0">
+        <label class="label" for="mb-imap-host">{{ tr.t("field-host") }}</label>
+        <input class="input" id="mb-imap-host" name="imap_host" value="{{ form.imap_host }}" placeholder="imap.example.com">
+      </div>
+      <div class="column field mb-0">
+        <label class="label" for="mb-imap-port">{{ tr.t("field-port") }}</label>
+        <input class="input" id="mb-imap-port" name="imap_port" value="{{ form.imap_port }}" inputmode="numeric" placeholder="993">
+      </div>
+      <div class="column field mb-0">
+        <label class="label" for="mb-imap-tls">{{ tr.t("field-tls") }}</label>
+        <div class="select"><select id="mb-imap-tls" name="imap_tls">
+          {% for o in form.imap_tls_options %}<option value="{{ o.value }}"{% if o.selected %} selected{% endif %}>{{ o.label }}</option>{% endfor %}
+        </select></div>
+      </div>
+    </div>
+    <div class="columns mb-0">
+      <div class="column field mb-0">
+        <label class="label" for="mb-imap-user">{{ tr.t("field-username") }}</label>
+        <input class="input" id="mb-imap-user" name="imap_user" value="{{ form.imap_user }}" autocomplete="off">
+      </div>
+      <div class="column field mb-0">
+        <label class="label" for="mb-imap-password">{{ tr.t("field-password") }}</label>
+        <input class="input" id="mb-imap-password" type="password" name="imap_password" value="" autocomplete="new-password"
+               placeholder="{% if form.has_imap_password %}{{ tr.t("mailbox-secret-keep") }}{% else %}{{ tr.t("mailbox-secret-none") }}{% endif %}">
+      </div>
+      <div class="column field mb-0">
+        <label class="label" for="mb-folder">{{ tr.t("field-folder") }}</label>
+        <input class="input" id="mb-folder" name="imap_folder" value="{{ form.imap_folder }}" placeholder="INBOX">
+      </div>
+    </div>
+    <div class="columns mb-0">
+      <div class="column field mb-0">
+        <label class="label" for="mb-after">{{ tr.t("field-after-import") }}</label>
+        <div class="select"><select id="mb-after" name="after_import">
+          {% for o in form.after_import_options %}<option value="{{ o.value }}"{% if o.selected %} selected{% endif %}>{{ o.label }}</option>{% endfor %}
+        </select></div>
+      </div>
+      <div class="column field mb-0 mailbox-if-move">
+        <label class="label" for="mb-move">{{ tr.t("field-move-folder") }}</label>
+        <input class="input" id="mb-move" name="move_folder" value="{{ form.move_folder }}" placeholder="Tickets/Imported">
+      </div>
+    </div>
+  </fieldset>
+
+  </section>
+
+  <section data-wizard-step id="mb-step-smtp" data-wizard-title="{{ tr.t("mailbox-step-smtp") }}">
+  <fieldset class="mb-4">
+    <legend class="label">{{ tr.t("mailbox-smtp-legend") }}</legend>
+    <p class="help mb-2" data-wizard-if="auth_kind!=password">{{ tr.t("mailbox-hosts-oauth-help") }}</p>
+    <div class="columns mb-0">
+      <div class="column is-half field mb-0">
+        <label class="label" for="mb-smtp-host">{{ tr.t("field-host") }}</label>
+        <input class="input" id="mb-smtp-host" name="smtp_host" value="{{ form.smtp_host }}" placeholder="smtp.example.com">
+      </div>
+      <div class="column field mb-0">
+        <label class="label" for="mb-smtp-port">{{ tr.t("field-port") }}</label>
+        <input class="input" id="mb-smtp-port" name="smtp_port" value="{{ form.smtp_port }}" inputmode="numeric" placeholder="587">
+      </div>
+      <div class="column field mb-0">
+        <label class="label" for="mb-smtp-tls">{{ tr.t("field-tls") }}</label>
+        <div class="select"><select id="mb-smtp-tls" name="smtp_tls">
+          {% for o in form.smtp_tls_options %}<option value="{{ o.value }}"{% if o.selected %} selected{% endif %}>{{ o.label }}</option>{% endfor %}
+        </select></div>
+      </div>
+    </div>
+    <div class="columns mb-0">
+      <div class="column field mb-0">
+        <label class="label" for="mb-smtp-user">{{ tr.t("field-username") }}</label>
+        <input class="input" id="mb-smtp-user" name="smtp_user" value="{{ form.smtp_user }}" autocomplete="off" placeholder="{{ tr.t("mailbox-smtp-same") }}">
+      </div>
+      <div class="column field mb-0">
+        <label class="label" for="mb-smtp-password">{{ tr.t("field-password") }}</label>
+        <input class="input" id="mb-smtp-password" type="password" name="smtp_password" value="" autocomplete="new-password"
+               placeholder="{% if form.has_smtp_password %}{{ tr.t("mailbox-secret-keep") }}{% else %}{{ tr.t("mailbox-smtp-same") }}{% endif %}">
+        {% if form.has_smtp_password %}
+        <label class="checkbox is-size-7 mt-1"><input type="checkbox" name="clear_smtp_password" value="1"> {{ tr.t("mailbox-smtp-clear") }}</label>
+        {% endif %}
+      </div>
+    </div>
+    <div class="columns mb-0">
+      <div class="column field mb-0 is-flex is-align-items-flex-end">
+        <label class="checkbox"><input type="checkbox" name="append_sent" value="1"{% if form.append_sent %} checked{% endif %}> {{ tr.t("mailbox-field-append-sent") }}</label>
+      </div>
+      <div class="column field mb-0">
+        <label class="label" for="mb-sent-folder">{{ tr.t("field-sent-folder") }}</label>
+        <input class="input" id="mb-sent-folder" name="sent_folder" value="{{ form.sent_folder }}" placeholder="Sent">
+      </div>
+    </div>
+  </fieldset>
+
+  </section>
+
+  <section data-wizard-step id="mb-step-access" data-wizard-title="{{ tr.t("mailbox-step-access") }}">
+  <fieldset class="mb-4">
+    <legend class="label">{{ tr.t("mailbox-access-legend") }}</legend>
+    <div class="field">
+      <label class="label" for="mb-visibility">{{ tr.t("field-mailbox-visibility") }}</label>
+      <div class="select"><select id="mb-visibility" name="visibility">
+        {% for o in form.visibility_options %}<option value="{{ o.value }}"{% if o.selected %} selected{% endif %}>{{ o.label }}</option>{% endfor %}
+      </select></div>
+      <p class="help">{{ tr.t("mailbox-visibility-help") }}</p>
+    </div>
+    {% if form.directory_missing %}
+    <p class="help has-text-grey">{{ tr.t("mailbox-groups-no-directory") }}</p>
+    {% else %}
+    <input type="hidden" name="groups_present" value="1">
+    <div class="field">
+      <span class="label">{{ tr.t("field-mailbox-groups") }}</span>
+      {% if form.groups.is_empty() %}<p class="help has-text-grey">{{ tr.t("mailbox-groups-none") }}</p>{% endif %}
+      {% for g in form.groups %}
+      <label class="checkbox mr-4"><input type="checkbox" name="group_{{ g.id }}" value="1"{% if g.checked %} checked{% endif %}> {{ g.label }}</label>
+      {% endfor %}
+    </div>
+    {% endif %}
+    {% if !form.legacy_members.is_empty() %}
+    <p class="help">{{ tr.t_var("mailbox-legacy-members", "names", form.legacy_members.clone()) }}</p>
+    {% endif %}
+  </fieldset>
+
+  <div class="field">
+    <label class="checkbox"><input type="checkbox" name="enabled" value="1"{% if form.enabled %} checked{% endif %}> {{ tr.t("mailbox-field-enabled") }}</label>
+  </div>
+  <div class="field">
+    <label class="checkbox"><input type="checkbox" name="auto_create_contacts" value="1"{% if form.auto_create_contacts %} checked{% endif %}> {{ tr.t("mailbox-field-auto-create") }}</label>
+  </div>
+  <div class="field">
+    <label class="label" for="mailbox-triage">{{ tr.t("mailbox-field-triage") }}</label>
+    <div class="control"><div class="select"><select id="mailbox-triage" name="triage" aria-describedby="mailbox-triage-help">
+      {% for o in form.triage_options %}<option value="{{ o.value }}"{% if o.selected %} selected{% endif %}>{{ o.label }}</option>{% endfor %}
+    </select></div></div>
+    <p class="help" id="mailbox-triage-help">{{ tr.t("mailbox-triage-help") }}</p>
+  </div>
+  </section>
+
+  <div class="field is-grouped mt-4">
+    <div class="control"><button class="button is-light" type="button" data-wizard-back>{{ tr.t("wizard-back") }}</button></div>
+    <div class="control"><button class="button {% if form.is_edit || form.has_error %}is-light{% else %}is-link{% endif %}" type="button" data-wizard-next>{{ tr.t("wizard-next") }}</button></div>
+    <div class="control"><button class="button is-link" type="submit" data-wizard-submit>{% if form.is_edit %}{{ tr.t("button-save") }}{% else %}{{ tr.t("mailbox-add") }}{% endif %}</button></div>
+    <div class="control">
+      <a class="button is-light" href="/mailboxes"
+         {% if form.in_modal %}hx-get="/web/modal/close" hx-target="#modal-container" hx-swap="innerHTML"{% endif %}>{{ tr.t("button-cancel") }}</a>
+    </div>
+  </div>
+</form>

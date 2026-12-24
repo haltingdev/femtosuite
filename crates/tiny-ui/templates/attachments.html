@@ -1,0 +1,43 @@
+<section class="suite-panel suite-attachments" id="attachments" aria-labelledby="sec-attachments">
+  <header class="suite-panel-head">
+    <h2 class="suite-panel-title" id="sec-attachments"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-paperclip"/></svg>{{ tr.t("attachments-heading") }}</h2>
+    <span class="suite-panel-meta">{{ rows.len() }}</span>
+    <span class="suite-panel-source">{{ tr.t("attachments-source") }}</span>
+    <div class="suite-panel-actions">
+      <form method="post" action="{{ upload_url }}" enctype="multipart/form-data" class="suite-attachments-upload">
+        <input type="hidden" name="return_to" value="{{ return_to }}">
+        <input type="hidden" name="target" value="{{ target }}">
+        <label class="button is-small is-light suite-attachments-choose">
+          <svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-upload"/></svg>{{ tr.t("attachments-choose") }}
+          <input class="suite-attachments-input" type="file" name="file" multiple required data-submit-on-change>
+        </label>
+        <noscript><button type="submit" class="button is-small is-link">{{ tr.t("attachments-upload") }}</button></noscript>
+      </form>
+      <a class="button is-small is-light" href="{{ pick_url }}"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-folder"/></svg>{{ tr.t("attachments-pick") }}</a>
+    </div>
+  </header>
+  {% if !error.is_empty() %}
+  <div class="notification is-danger is-light suite-attachments-error" role="alert">{{ error }}</div>
+  {% endif %}
+  {% if rows.is_empty() %}
+  <p class="suite-empty suite-attachments-empty">{{ tr.t("attachments-empty") }}</p>
+  {% else %}
+  <ul class="suite-attachments-list">
+    {% for r in rows %}
+    <li>
+      <a class="suite-attachments-name" href="{{ r.open_url }}"{% if r.inline %} target="_blank" rel="noopener"{% endif %}>{% if r.thumb_url.is_empty() %}<svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-file"/></svg>{% else %}<img src="{{ r.thumb_url }}" alt="" width="32" height="32" loading="lazy">{% endif %}<span>{{ r.name }}</span></a>
+      <span class="suite-attachments-size">{{ r.size }}</span>
+      <span class="suite-attachments-meta">{{ r.meta }}</span>
+      <span class="suite-attachments-actions">
+        <a class="button is-small is-white" href="{{ r.details_url }}" title="{{ tr.t_var("attachments-details", "name", r.name.clone()) }}" aria-label="{{ tr.t_var("attachments-details", "name", r.name.clone()) }}"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-more"/></svg></a>
+        <form method="post" action="{{ detach_base }}{{ r.id }}/detach" class="inline-form">
+          <input type="hidden" name="target" value="{{ target }}">
+          <input type="hidden" name="return_to" value="{{ return_to }}">
+          <button type="submit" class="button is-small is-white" title="{{ tr.t_var("attachments-remove", "name", r.name.clone()) }}" aria-label="{{ tr.t_var("attachments-remove", "name", r.name.clone()) }}"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-x"/></svg></button>
+        </form>
+      </span>
+    </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+</section>

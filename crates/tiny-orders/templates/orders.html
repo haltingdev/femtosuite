@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}{{ tr.t("orders-title") }} · Tiny Orders{% endblock %}
+{% block content %}
+<h1 class="title is-4">{{ tr.t("orders-title") }}</h1>
+<p class="has-text-grey is-size-7 mb-3">{{ tr.t("orders-intro-1") }} <a href="/sources">{{ tr.t("orders-intro-link") }}</a> {{ tr.t("orders-intro-2") }}</p>
+
+{% if flash.show %}
+<div class="notification {% if flash.is_error %}is-danger is-light{% else %}is-success is-light{% endif %} py-2 px-3">
+  {{ flash.message }}
+</div>
+{% endif %}
+
+{% if !has_fetch_sources && can_manage_sources %}
+<div class="notification is-warning is-light py-2 px-3">
+  {{ tr.t("orders-no-fetch-1") }} <a href="/sources">{{ tr.t("orders-no-fetch-add") }}</a> {{ tr.t("orders-no-fetch-2") }}
+</div>
+{% endif %}
+
+<section class="suite-panel" aria-labelledby="list-title">
+  <header class="suite-panel-head">
+    <h2 class="suite-panel-title" id="list-title">{{ tr.t("orders-all") }}</h2>
+    <span class="suite-panel-meta">{{ orders.len() }}</span>
+    {% if has_fetch_sources && can_manage_sources %}
+    <form class="suite-panel-actions" method="post" action="/web/sync">
+      <button class="button is-small is-light" type="submit"
+              title="{{ tr.t_var("orders-sync-title", "url", "GET {base_url}/orders") }}">{{ tr.t("orders-sync-all") }}</button>
+    </form>
+    {% endif %}
+  </header>
+  {% if has_orders %}
+  <div class="table-container">
+    <table class="table is-fullwidth is-striped is-hoverable suite-cards">
+      <thead>
+        <tr><th class="is-hidden-mobile">{{ tr.t("table-ordered") }}</th><th>{{ tr.t("table-customer") }}</th><th>{{ tr.t("table-status") }}</th><th>{{ tr.t("table-total") }}</th><th class="is-hidden-mobile">{{ tr.t("table-invoice") }}</th><th>{{ tr.t("table-actions") }}</th></tr>
+      </thead>
+      <tbody>
+        {% for order in orders %}{% include "_order_row.html" %}{% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="suite-empty">{{ tr.t("orders-empty") }}</p>
+  {% endif %}
+</section>
+{% endblock %}

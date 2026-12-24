@@ -1,0 +1,20 @@
+[package]
+name = "tiny-crm-client"
+description = "Typed HTTP client for tiny-crm's REST API — used by other Tiny suite apps to interop with tiny-crm"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+reqwest = { version = "0.13.5", features = ["json", "query", "rustls"] }
+serde.workspace = true
+tiny-core.workspace = true
+tiny-crm-api.workspace = true
+base64 = "0.22" # mail attachments (ADR 43)
+
+[dev-dependencies]
+tokio.workspace = true
+tiny-crm = { path = "../tiny-crm" }
+
+[lints]
+workspace = true

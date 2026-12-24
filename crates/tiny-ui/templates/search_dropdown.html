@@ -1,0 +1,17 @@
+<div class="suite-search-results" id="suite-search-listbox" role="listbox" aria-label="{{ tr.t("search-results-label") }}">
+  {% for g in groups %}
+  <div role="group" aria-labelledby="suite-search-g-{{ g.id }}">
+    <p class="suite-search-group" id="suite-search-g-{{ g.id }}"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#{{ g.icon }}"/></svg>{{ g.name }}</p>
+    {% for h in g.hits %}
+    <a class="suite-search-item" role="option" href="{{ h.url }}" id="suite-search-o-{{ g.id }}-{{ loop.index }}">
+      <span class="suite-search-title">{% for p in h.title_parts %}{% if p.hit %}<mark>{{ p.text }}</mark>{% else %}{{ p.text }}{% endif %}{% endfor %}</span>
+      <span class="suite-search-kind">{{ h.kind }}</span>
+      {% if !h.snippet.is_empty() %}<span class="suite-search-snippet">{% for p in h.snippet %}{% if p.hit %}<mark>{{ p.text }}</mark>{% else %}{{ p.text }}{% endif %}{% endfor %}</span>{% endif %}
+    </a>
+    {% endfor %}
+  </div>
+  {% endfor %}
+  {% if groups.is_empty() %}<p class="suite-search-empty">{{ tr.t_var("search-no-results", "q", q.clone()) }}</p>{% endif %}
+  {% if !missing.is_empty() %}<p class="suite-search-note">{{ tr.t_var("search-not-reached", "apps", missing.join(", ")) }}</p>{% endif %}
+  <a class="suite-search-item suite-search-all" role="option" id="suite-search-o-all" href="/search?q={{ q|urlencode }}">{{ tr.t("search-show-all") }}</a>
+</div>

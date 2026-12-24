@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}{{ tr.t("login-title") }} · tiny auth{% endblock %}
+{% block content %}
+<div class="columns is-centered">
+  <div class="column is-half-desktop is-two-thirds-tablet">
+    <h1 class="title is-4">{{ tr.t("login-heading") }}</h1>
+    <div class="box">
+      <p class="mb-4">{{ tr.t("redeem-continue") }}</p>
+      <form method="post" action="/redeem">
+        <input type="hidden" name="token" value="{{ token }}">
+        <input type="hidden" name="next" value="{{ next }}">
+        <button class="button is-link" type="submit">{{ tr.t("redeem-submit") }}</button>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

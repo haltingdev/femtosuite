@@ -1,0 +1,2484 @@
+/* ==========================================================================
+   Tiny suite theme layer: "Daylight" (ADR 31). Sits on top of Bulma,
+   which tiny-ui vendors.
+   Bulma provides the components (navbar, field, table, tag, modal, ...);
+   this file gives the suite its look:
+     1. tokens: palette, signal colours per app, type, radii
+     2. base: page, type, links
+     3. components: navbar, panels, tables, buttons, inputs, status
+        lamps, stat strip, modals, messages
+     4. shared widgets: app picker, icons, toast, skip link
+     5. accessibility: focus ring, reduced motion
+   The idea: a signal box for business data, in daylight. A light
+   bar, white panels with 1px rules on a neutral off-white desk, tight
+   rows, figures in monospace, slate for primary actions. Each app has one signal colour: the strip on top of the
+   navbar, the lamp in its wordmark, the mark under the current
+   section and the top edge of its dialogs. Statuses are lamps (a dot)
+   followed by a word, never colour alone.
+   Contrast: text >= 4.5:1, control boundaries and lamps >= 3:1
+   (WCAG 2.2 AA). Every suite app serves this file (combined with
+   Bulma) at /static/suite.css via tiny_ui::stylesheet.
+   ========================================================================== */
+
+/* ---- 1. Tokens ---------------------------------------------------------- */
+
+:root {
+  /* Links and the focus ring: #1f5fbf (6.1:1 on white). Bulma reads
+     these HSL channels for links, is-link and focus colours. */
+  --bulma-link-h: 216deg;
+  --bulma-link-s: 72%;
+  --bulma-link-l: 44%;
+  --bulma-primary-h: 216deg;
+  --bulma-primary-s: 72%;
+  --bulma-primary-l: 44%;
+
+  /* Type: the platform's own grotesk for words, monospace for figures
+     (ids, dates, amounts, counters). No web fonts. */
+  --suite-font: -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue",
+    Roboto, Arial, sans-serif;
+  --suite-mono: ui-monospace, "SF Mono", "Cascadia Mono", "JetBrains Mono",
+    Menlo, Consolas, monospace;
+  --bulma-family-primary: var(--suite-font);
+  --bulma-body-family: var(--suite-font);
+  --bulma-family-secondary: var(--suite-font);
+  --bulma-family-code: var(--suite-mono);
+
+  /* Chrome: the light navbar. */
+  --suite-chrome: #fbfbfa;
+  --suite-chrome-hover: #efefec;
+  --suite-chrome-text: #4a4f57;  /* 7.9:1 on the bar */
+  /* Primary actions (buttons, current filter, skip link). */
+  --suite-slate: #2f3a4a;        /* white on it: 11.5:1 */
+  --suite-slate-hover: #3b485b;
+
+  /* Desk and panels. */
+  --suite-bg: #f1f1ef;          /* page ("desk"), neutral off-white */
+  --suite-surface: #ffffff;     /* panels, inputs */
+  --suite-subtle: #f8f8f6;      /* panel heads, table heads, hover */
+  --suite-text: #1f2328;        /* body text, 15.8:1 */
+  --suite-strong: #15181c;      /* headings */
+  --suite-muted: #5d6168;       /* secondary text, 6.2:1 on white, 5.5:1 on the desk */
+  --suite-rule: #dadad5;        /* panel frames (decorative) */
+  --suite-divider: #eaeae6;     /* table row separators */
+  --suite-control: #7f8186;     /* input borders, 3.9:1 on white */
+  --suite-control-soft: #c2c2bc;/* secondary button borders */
+  --suite-placeholder: #6b6e74; /* 5.1:1 on white */
+  --suite-danger: #b42318;
+
+  /* Status lamps, all >= 3:1 on white. */
+  --suite-lamp-blue: #2563eb;
+  --suite-lamp-amber: #b87500;
+  --suite-lamp-green: #1a8a4f;
+  --suite-lamp-red: #d03b2a;
+  --suite-lamp-off: #6b7480;
+
+  /* The app's signal colour (set per app below): bright for the strip
+     (decorative), "ink" for marks that must read on the light bar
+     (>= 3.9:1 on the bar and on white). */
+  --suite-signal: #4c8dff;
+  --suite-signal-ink: #2f6fe0;
+
+  --suite-radius: 4px;
+  --suite-radius-lg: 6px;
+}
+
+/* Bulma draws link text in a lighter "on-scheme" shade (3.7:1 on
+   white); keep it on the link colour itself (6.1:1). */
+html[data-theme] {
+  --bulma-link-on-scheme-l: 44%;
+}
+
+/* One signal colour per app; the base template sets data-app on <html>,
+   the app picker on each entry (so its icons wear their app's colour). */
+[data-app="crm"]      { --suite-signal: #34b27a; --suite-signal-ink: #1f8f5c; }
+[data-app="projects"] { --suite-signal: #4c8dff; --suite-signal-ink: #2f6fe0; }
+[data-app="orders"]   { --suite-signal: #f0a500; --suite-signal-ink: #a86f00; }
+[data-app="auth"]     { --suite-signal: #e5534b; --suite-signal-ink: #c8402f; }
+[data-app="wiki"]     { --suite-signal: #8b5cf6; --suite-signal-ink: #6d3fd6; }
+[data-app="files"]    { --suite-signal: #14a3b8; --suite-signal-ink: #0b7d8f; }
+[data-app="time"]     { --suite-signal: #e0662d; --suite-signal-ink: #b84a16; }
+
+/* ---- 2. Base ----------------------------------------------------------- */
+
+html,
+body {
+  background-color: var(--suite-bg);
+}
+
+body {
+  color: var(--suite-text);
+  font-family: var(--suite-font);
+  font-size: 0.875rem;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+.title {
+  color: var(--suite-strong);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  /* Two lines of similar length instead of a last word alone. */
+  text-wrap: balance;
+}
+.title.is-4 {
+  font-size: 1.375rem;
+}
+
+/* Bulma's grey is 4.4:1 on the page; this is 5.7:1 on the desk. */
+.has-text-grey {
+  color: var(--suite-muted) !important;
+}
+/* Bulma's danger text is 2.8:1 on white; this is 6.6:1. */
+.has-text-danger {
+  color: var(--suite-danger) !important;
+}
+/* Bulma's 1.25 is tight once a subtitle wraps on a phone. */
+.subtitle { line-height: 1.4; }
+
+main.section {
+  padding: 1.5rem 1.5rem 2.5rem;
+}
+/* Intro text above a panel stays readable on wide screens. */
+main .container > p {
+  max-width: 58ch;
+}
+p {
+  text-wrap: pretty;
+}
+
+/* Figures: tabular everywhere, monospace where they are the content. */
+.table,
+.stat-value {
+  font-variant-numeric: tabular-nums;
+}
+.suite-data,
+.table td.is-size-7,
+code,
+pre {
+  font-family: var(--suite-mono);
+  font-variant-numeric: tabular-nums;
+}
+.suite-data {
+  font-size: 0.8125rem;
+  white-space: nowrap;
+}
+.table td.is-size-7 {
+  font-size: 0.75rem !important;
+  white-space: nowrap;
+}
+code {
+  background: var(--suite-subtle);
+  color: var(--suite-text);
+  font-size: 0.8125rem;
+  padding: 0 0.25rem;
+  border-radius: 3px;
+}
+
+/* ---- 3. Components ----------------------------------------------------- */
+
+/* Navbar: a light bar with the app's signal strip along the top edge
+   and a rule below. */
+.navbar.has-shadow {
+  --bulma-navbar-background-color: var(--suite-chrome);
+  background-color: var(--suite-chrome);
+  box-shadow: none;
+  border-top: 3px solid var(--suite-signal);
+  border-bottom: 1px solid var(--suite-rule);
+  min-height: 3rem;
+}
+.navbar.has-shadow .navbar-menu {
+  background-color: var(--suite-chrome);
+}
+.navbar.has-shadow .navbar-item,
+.navbar.has-shadow .navbar-link {
+  color: var(--suite-chrome-text);
+}
+.navbar.has-shadow .has-text-grey {
+  color: var(--suite-muted) !important;
+}
+.navbar-brand > .navbar-item:first-child {
+  color: var(--suite-strong) !important;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+/* The app's lamp: its icon in the signal colour. */
+.navbar-brand > .navbar-item:first-child .suite-icon {
+  color: var(--suite-signal-ink);
+}
+.navbar-start .navbar-item {
+  font-weight: 500;
+  font-size: 0.875rem;
+}
+/* The org's logo and name next to the app (plan settings.md, step 5):
+   quiet, after a hairline, so the app stays the bar's first word. */
+.suite-org {
+  gap: 0.5rem;
+  padding-left: 0.75rem;
+  color: var(--suite-muted) !important;
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+.suite-org::before {
+  content: "";
+  align-self: center;
+  width: 1px;
+  height: 1.25rem;
+  margin-right: 0.25rem;
+  background: var(--suite-rule);
+}
+.suite-org-logo {
+  width: 22px;
+  height: 22px;
+  max-height: none;
+  object-fit: contain;
+}
+.suite-org-name {
+  max-width: 16rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* Room decides: the desktop bar is full below 1408px (an app's menu,
+   search, gear, language and picker), so there the logo stands alone
+   (the name is its title, and still read out) and a name without a
+   logo steps aside. The burger layouts have room in the brand row;
+   phones keep it short. */
+@media screen and (min-width: 1024px) and (max-width: 1407px) {
+  .suite-org.has-logo .suite-org-name /* read out, not shown */ {
+    position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0;
+    overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+  }
+  .suite-org:not(.has-logo) { display: none; }
+}
+@media screen and (max-width: 1023px) {
+  .suite-org-name { max-width: 12rem; }
+}
+@media screen and (max-width: 768px) {
+  .suite-org.has-logo .suite-org-name /* read out, not shown */ {
+    position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0;
+    overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+  }
+  .suite-org-name { max-width: 9rem; }
+}
+/* The sign-in page shows the org large; once is enough. */
+body:has(.suite-org-signin) .suite-org { display: none; }
+.suite-org-signin {
+  display: flex;
+  align-items: center;
+  gap: 0.875rem;
+  margin-bottom: 1.25rem;
+}
+.suite-org-signin-logo {
+  width: 56px;
+  height: 56px;
+  object-fit: contain;
+}
+.suite-org-signin-name {
+  font-size: 1.125rem;
+  font-weight: 600;
+  color: var(--suite-strong);
+}
+.navbar.has-shadow a.navbar-item:hover,
+.navbar.has-shadow a.navbar-item:focus-visible {
+  background: var(--suite-chrome-hover);
+  color: var(--suite-strong);
+}
+/* Current section (aria-current is set by nav.js). */
+.navbar-start .navbar-item[aria-current="page"] {
+  color: var(--suite-strong);
+  box-shadow: inset 0 -3px 0 var(--suite-signal-ink);
+}
+.navbar-burger {
+  color: var(--suite-strong);
+}
+.navbar-burger:hover {
+  background: var(--suite-chrome-hover);
+}
+/* Nav links fill the bar's height: draw their ring inside so the
+   bar's edge doesn't clip it. */
+.navbar a.navbar-item:focus-visible {
+  outline-offset: -3px;
+}
+@media screen and (max-width: 1023px) {
+  .navbar.has-shadow .navbar-menu {
+    box-shadow: 0 8px 16px rgba(31, 35, 40, 0.08);
+    border-top: 1px solid var(--suite-rule);
+  }
+  .navbar-start .navbar-item[aria-current="page"] {
+    box-shadow: none;
+    background: var(--suite-chrome-hover);
+  }
+
+  /* The phone menu as a drawer (nav.js sets [data-drawer]; without JS
+     the menu stays inline). It slides in from the right over the page,
+     below the bar so the burger closes it again. `right` moves it, not
+     a transform: a transform would trap the search sheet inside. */
+  .navbar.has-shadow .navbar-menu[data-drawer] {
+    display: block;
+    position: fixed;
+    top: var(--suite-drawer-top, 3.25rem);
+    bottom: 0;
+    right: calc(-1 * min(20rem, 86vw) - 1rem);
+    width: min(20rem, 86vw);
+    z-index: 2;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 0.5rem 0 1rem;
+    border-top: 0;
+    border-left: 1px solid var(--suite-rule);
+    box-shadow: -12px 0 28px rgba(21, 24, 28, 0.12);
+    visibility: hidden;
+    transition: right 0.2s ease, visibility 0s linear 0.2s;
+  }
+  .navbar.has-shadow .navbar-menu[data-drawer].is-active {
+    right: 0;
+    visibility: visible;
+    transition: right 0.2s ease;
+  }
+  .suite-drawer-backdrop {
+    position: fixed;
+    inset: var(--suite-drawer-top, 3.25rem) 0 0 0;
+    z-index: 1;
+    background: rgba(21, 24, 28, 0.32);
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 0.2s ease, visibility 0s linear 0.2s;
+  }
+  .suite-drawer-open .suite-drawer-backdrop,
+  .suite-search-sheet .suite-drawer-backdrop {
+    opacity: 1;
+    visibility: visible;
+    transition: opacity 0.2s ease;
+  }
+  .suite-search-sheet .suite-drawer-backdrop { inset: 0; }
+  .suite-drawer-open,
+  .suite-search-sheet { overflow: hidden; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .navbar-menu[data-drawer],
+  .suite-drawer-backdrop { transition: none !important; }
+}
+
+/* Settings gear (next to the language switch): an icon on desktop,
+   icon and label in the phone drawer. Settings are visited now and
+   then, so they stay out of the app's main entries. */
+.navbar.has-shadow .suite-settings-link { color: var(--suite-muted); }
+.navbar.has-shadow .suite-settings-link:hover,
+.navbar.has-shadow .suite-settings-link[aria-current="page"] { color: var(--suite-strong); }
+.suite-settings-link .suite-icon { width: 17px; height: 17px; }
+@media screen and (min-width: 1024px) {
+  .suite-settings-label {
+    position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+    overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+  }
+}
+@media screen and (max-width: 1023px) {
+  .suite-settings-link { display: flex; align-items: center; gap: 0.5rem; font-weight: 500; font-size: 0.875rem; }
+  .navbar.has-shadow .suite-settings-link { color: var(--suite-chrome-text); }
+}
+
+/* Nav groups (ADR 44): a <details> holding several navbar entries.
+     <details class="navbar-item has-dropdown suite-nav-group">
+       <summary class="navbar-link">Manage</summary>
+       <div class="navbar-dropdown"><a class="navbar-item" …>…</a></div>
+     </details>
+   Opens on click, Enter or Space (no hover), and works without JS. */
+.suite-nav-group { padding: 0; }
+.suite-nav-group > summary {
+  list-style: none;
+  cursor: pointer;
+  font-weight: 500;
+  font-size: 0.875rem;
+}
+.suite-nav-group > summary::-webkit-details-marker { display: none; }
+.suite-nav-group > summary:focus-visible { outline-offset: -3px; }
+.navbar.has-shadow .suite-nav-group > summary:hover,
+.suite-nav-group[open] > summary {
+  background: var(--suite-chrome-hover);
+  color: var(--suite-strong);
+}
+/* The group holds the current page: mark it like a current entry. */
+.suite-nav-group:has([aria-current="page"]) > summary {
+  color: var(--suite-strong);
+  box-shadow: inset 0 -3px 0 var(--suite-signal-ink);
+}
+.navbar-start .navbar-dropdown .navbar-item[aria-current="page"] {
+  box-shadow: inset 3px 0 0 var(--suite-signal-ink);
+  background: var(--suite-chrome-hover);
+}
+@media screen and (min-width: 1024px) {
+  .suite-nav-group { align-items: stretch; display: flex; }
+  .suite-nav-group > summary { display: flex; align-items: center; }
+  .suite-nav-group[open] > .navbar-dropdown { display: block; }
+  .suite-nav-group > .navbar-dropdown { min-width: 11rem; }
+}
+@media screen and (max-width: 1023px) {
+  .suite-nav-group:has([aria-current="page"]) > summary { box-shadow: none; }
+  .suite-nav-group > .navbar-dropdown { padding: 0 0 0 0.75rem; }
+}
+
+/* Panels: a page is a stack of panels on the desk, the record header
+   first, then one panel per area. Markup:
+     <section class="suite-panel" aria-labelledby="sec-x">
+       <header class="suite-panel-head">
+         <h2 class="suite-panel-title" id="sec-x">Tickets</h2>
+         <span class="suite-panel-source">from tiny-projects</span>
+       </header>
+       <div class="suite-panel-body is-flush">...table...</div>
+     </section> */
+.suite-panel,
+.box,
+.card {
+  background: var(--suite-surface);
+  border: 1px solid var(--suite-rule);
+  border-radius: var(--suite-radius-lg);
+  /* A thin ledge, a quieter echo of the raised buttons: panels sit
+     on the desk like slabs; they don't float. */
+  box-shadow: 0 2px 0 #cfcfc8;
+}
+.suite-panel {
+  margin-bottom: 1rem;
+  overflow: hidden;
+}
+.suite-panel-head {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  min-height: 2.75rem;
+  padding: 0.375rem 0.75rem 0.375rem 1rem;
+  background: var(--suite-subtle);
+  border-bottom: 1px solid var(--suite-rule);
+}
+.suite-panel-title {
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--suite-strong);
+}
+.suite-panel-meta,
+.suite-panel-source {
+  font-size: 0.8125rem;
+  color: var(--suite-muted);
+}
+/* Right-aligned actions in a panel head: the "Add …" button, filters,
+   sync. Small and secondary to the table they belong to. */
+.suite-panel-actions {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+/* Icon and label inside a button sit 4px apart, wherever the button is
+   (icon-only buttons have one item, so no gap). */
+.button { gap: 0.25rem; }
+/* Filter tabs inside a panel head (e.g. task status): a segmented
+   switch, like a row of levers. */
+.suite-filter {
+  display: flex;
+  font-size: 0.8125rem;
+  border: 1px solid var(--suite-control-soft);
+  border-radius: var(--suite-radius);
+  background: var(--suite-surface);
+  overflow: hidden;
+}
+.suite-filter a {
+  padding: 0.25rem 0.625rem;
+  color: var(--suite-muted);
+}
+.suite-filter a + a {
+  border-left: 1px solid var(--suite-divider);
+}
+.suite-filter a:hover {
+  background: var(--suite-subtle);
+  color: var(--suite-strong);
+}
+.suite-filter a[aria-current="page"] {
+  background: var(--suite-slate);
+  color: #fff;
+  font-weight: 500;
+}
+.suite-empty {
+  padding: 1.25rem 1rem;
+  color: var(--suite-muted);
+}
+.suite-panel-body {
+  padding: 1rem;
+}
+.suite-panel-body.is-flush {
+  padding: 0;
+}
+.suite-panel-body.is-flush > p {
+  padding: 0.875rem 1rem;
+}
+/* An area with nothing in it yet collapses instead of leaving a gap. */
+.suite-panel-body:not(p, :has(*)) {
+  display: none;
+}
+.suite-panel-foot {
+  padding: 0.75rem 1rem;
+  border-top: 1px solid var(--suite-rule);
+  background: var(--suite-subtle);
+}
+.suite-panel-split {
+  border-top: 1px solid var(--suite-rule);
+}
+.suite-record .suite-panel-body {
+  display: grid;
+  gap: 0.5rem;
+}
+.suite-record .title,
+.suite-record .buttons {
+  margin-bottom: 0;
+}
+.suite-record-meta {
+  color: var(--suite-muted);
+  font-size: 0.8125rem;
+}
+
+/* Tables: dense rows, hairline separators, quiet sentence-case column
+   labels. A table that isn't inside a panel gets the panel frame. */
+.table {
+  background: transparent;
+  color: var(--suite-text);
+  font-size: 0.875rem;
+}
+main .table-container:not(.suite-panel .table-container) {
+  background: var(--suite-surface);
+  border: 1px solid var(--suite-rule);
+  border-radius: var(--suite-radius-lg);
+}
+.table thead th {
+  background: var(--suite-subtle);
+  color: var(--suite-muted) !important;
+  font-size: 0.75rem;
+  font-weight: 500;
+  border-bottom: 1px solid var(--suite-rule) !important;
+  padding: 0.375rem 0.75rem;
+  white-space: nowrap;
+}
+.table td {
+  padding: 0.375rem 0.75rem;
+  vertical-align: middle;
+  border-color: var(--suite-divider) !important;
+}
+.table th:first-child,
+.table td:first-child {
+  padding-left: 1rem;
+}
+.table tbody tr:last-child td {
+  border-bottom: 0;
+}
+.table.is-striped tbody tr:not(.is-selected):nth-child(even) {
+  background: transparent;
+}
+.table.is-hoverable tbody tr:not(.is-selected):hover,
+.table.is-hoverable.is-striped tbody tr:not(.is-selected):hover {
+  background: var(--suite-subtle);
+}
+
+/* Card tables (ADR 46): on phones a record list shows each row as a
+   card: the first visible cell as its title, the others as
+   "label  value" lines, actions at the bottom right. Opt in with
+   `table.suite-cards`; nav.js copies the headers into `data-label` and
+   adds `is-carded`, so without JS the table scrolls as before. Tables
+   of figures (week grid, statements, invoice lines) don't opt in. */
+@media screen and (max-width: 768px) {
+  .table.suite-cards.is-carded,
+  .table.suite-cards.is-carded tbody,
+  .table.suite-cards.is-carded tr { display: block; width: 100%; }
+  .table.suite-cards.is-carded thead {
+    position: absolute; width: 1px; height: 1px; overflow: hidden;
+    clip-path: inset(50%); white-space: nowrap;
+  }
+  .table.suite-cards.is-carded tbody tr {
+    padding: 0.625rem 1rem;
+    border-bottom: 1px solid var(--suite-divider);
+  }
+  .table.suite-cards.is-carded tbody tr:last-child { border-bottom: 0; }
+  .table.suite-cards.is-carded td {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 0.75rem;
+    padding: 0.125rem 0 !important;
+    border: 0;
+    text-align: right;
+  }
+  .table.suite-cards.is-carded td::before {
+    content: attr(data-label);
+    flex: none;
+    color: var(--suite-muted);
+    font-family: var(--suite-font);
+    font-size: 0.75rem;
+    font-weight: 400;
+    letter-spacing: 0;
+    text-align: left;
+  }
+  .table.suite-cards.is-carded td:empty { display: none; }
+  .table.suite-cards.is-carded td.suite-card-title {
+    display: block;
+    text-align: left;
+    font-weight: 600;
+    padding-bottom: 0.25rem !important;
+  }
+  .table.suite-cards.is-carded td.suite-card-title::before,
+  .table.suite-cards.is-carded td.actions-cell::before { content: none; }
+  .table.suite-cards.is-carded td.actions-cell {
+    justify-content: flex-end;
+    padding-top: 0.375rem !important;
+  }
+  /* A one-cell row (the empty state) reads as plain text. */
+  .table.suite-cards.is-carded td[colspan] { font-weight: 400; display: block; }
+}
+
+/* Buttons. Primary (is-link): solid slate.
+   Secondary (is-light): white with a border. Accent secondary
+   (is-link is-light): white with link-blue text. Destructive
+   (is-danger is-light): white, red icon/text. */
+.button {
+  border-radius: var(--suite-radius);
+  font-weight: 500;
+  box-shadow: none;
+}
+/* Every button draws a 1px border at rest. Bulma sets the width to 0
+   for light/white buttons and back to 1px on focus, which shifts the
+   label by a pixel; pin it so focus doesn't move anything. */
+.button.button {
+  --bulma-button-border-width: 1px;
+}
+.button.is-link:not(.is-light) {
+  background-color: var(--suite-slate);
+  border-color: var(--suite-slate);
+  color: #fff;
+}
+.button.is-link:not(.is-light):hover {
+  background-color: var(--suite-slate-hover);
+  border-color: var(--suite-slate-hover);
+}
+.button.is-light:not(.is-link):not(.is-danger) {
+  background-color: var(--suite-surface);
+  border: 1px solid var(--suite-control-soft);
+  color: var(--suite-text);
+}
+.button.is-light:not(.is-link):not(.is-danger):hover {
+  background-color: var(--suite-subtle);
+  border-color: var(--suite-control);
+}
+.button.is-link.is-light {
+  background-color: var(--suite-surface);
+  border: 1px solid #a9bfe3;
+  color: var(--bulma-link);
+}
+.button.is-link.is-light:hover {
+  background-color: #f1f5fc;
+  border-color: var(--bulma-link);
+}
+.button.is-danger.is-light {
+  background-color: var(--suite-surface);
+  border: 1px solid #e6b3ad;
+  color: var(--suite-danger);
+}
+.button.is-danger.is-light:hover {
+  background-color: #fdf3f2;
+  border-color: var(--suite-danger);
+}
+.button.is-small {
+  border-radius: var(--suite-radius);
+}
+
+/* Raised buttons: the one tactile accent of the suite. A solid ledge
+   under the button (no blur, so it reads as a physical key, not a
+   floating card); pressing pushes it down onto the ledge. Primary
+   buttons stand 4px tall on near-black slate with a faint top
+   highlight, secondary ones 3px on a darker shade of their border,
+   both with a soft contact shadow, so the hierarchy stays: one heavy
+   key per view, quieter ones around it. Ghost buttons (wiki mode switch) and
+   disabled buttons stay flat. */
+.button.is-link:not(.is-light),
+.button.is-light {
+  --suite-ledge: 3px;
+  --suite-ledge-color: #a6a7a0;
+  --suite-ledge-shine: rgba(255, 255, 255, 0);
+  /* impeccable-disable-next-line hard-offset-shadow: the ledge is the suite's one tactile accent (raised keys, ADR 31) */
+  box-shadow: inset 0 1px 0 var(--suite-ledge-shine),
+    0 var(--suite-ledge) 0 var(--suite-ledge-color),
+    0 calc(var(--suite-ledge) + 1px) 3px rgba(21, 24, 28, 0.18);
+  transition: transform 60ms ease-out, box-shadow 60ms ease-out,
+    background-color 0.1s ease, border-color 0.1s ease;
+}
+.button.is-link:not(.is-light) {
+  --suite-ledge: 4px;
+  --suite-ledge-color: #080b10;
+  --suite-ledge-shine: rgba(255, 255, 255, 0.16);
+}
+.button.is-link.is-light { --suite-ledge-color: #7f9ccc; }
+.button.is-danger.is-light { --suite-ledge-color: #cf8a82; }
+.button.is-link:not(.is-light):active,
+.button.is-light:active {
+  transform: translateY(calc(var(--suite-ledge) - 1px));
+  box-shadow: inset 0 1px 0 var(--suite-ledge-shine),
+    0 1px 0 var(--suite-ledge-color);
+}
+.button.is-link:not(.is-light)[disabled],
+.button.is-light[disabled],
+.button.wiki-mode-switch {
+  box-shadow: none;
+  transform: none;
+}
+/* Small icon buttons in dense toolbars get the lower ledge too. */
+.button.is-small.is-link:not(.is-light),
+.button.is-small.is-light { --suite-ledge: 3px; }
+/* Row actions in tables (edit, delete) repeat on every row: a raised
+   key per row would shout. They keep only a 1px hint of the ledge in
+   their soft border colour, and no drop shadow. */
+.table .button.is-light,
+.table .button.is-link:not(.is-light) {
+  box-shadow: 0 1px 0 var(--suite-control-soft);
+}
+.table .button.is-link.is-light { box-shadow: 0 1px 0 #a9bfe3; }
+.table .button.is-danger.is-light { box-shadow: 0 1px 0 #e6b3ad; }
+.table .button.is-light:active,
+.table .button.is-link:not(.is-light):active {
+  transform: translateY(1px);
+  box-shadow: none;
+}
+
+/* Inputs: the border is the only thing that shows the field, so it
+   keeps 3:1 against white. */
+.input,
+.textarea,
+.select select {
+  border-color: var(--suite-control);
+  border-radius: var(--suite-radius);
+  box-shadow: none;
+}
+.input:hover,
+.textarea:hover,
+.select select:hover {
+  border-color: #545c66;
+}
+.input::placeholder,
+.textarea::placeholder {
+  color: var(--suite-placeholder);
+  opacity: 1;
+}
+.select:not(.is-multiple):not(.is-loading)::after {
+  border-color: var(--suite-muted);
+}
+.label {
+  color: var(--suite-text);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+/* Tags. A plain tag is a small outlined chip. */
+.tag {
+  border-radius: 3px;
+  font-size: 0.75rem;
+  font-weight: 500;
+  padding: 0 0.5rem;
+  height: 1.5rem;
+  vertical-align: middle;
+  background-color: var(--suite-surface);
+  border: 1px solid var(--suite-control-soft);
+  color: var(--suite-text);
+}
+
+/* Status lamps: a dot in the state's colour, then the word. Templates
+   write class="tag is-{{ state }}".
+   blue  : open, active, todo, lead, normal, sent
+   amber : pending, doing, qualified, proposal
+   green : done, won, completed, paid, success
+   off   : closed, lost, low, archived, cancelled, draft (hollow dot)
+   red   : high (urgent), refunded, invalid */
+.tag.is-open, .tag.is-active, .tag.is-todo, .tag.is-lead, .tag.is-normal,
+.tag.is-sent, .tag.is-pending, .tag.is-doing, .tag.is-qualified,
+.tag.is-proposal, .tag.is-warning, .tag.is-done, .tag.is-won,
+.tag.is-completed, .tag.is-paid, .tag.is-success, .tag.is-closed,
+.tag.is-lost, .tag.is-low, .tag.is-archived, .tag.is-cancelled,
+.tag.is-draft, .tag.is-high, .tag.is-refunded, .tag.is-invalid {
+  --lamp: var(--suite-lamp-blue);
+  background: transparent;
+  border: 0;
+  padding: 0;
+  height: auto;
+  font-size: 0.8125rem;
+  color: var(--suite-text);
+  white-space: nowrap;
+}
+.tag.is-open::before, .tag.is-active::before, .tag.is-todo::before,
+.tag.is-lead::before, .tag.is-normal::before, .tag.is-sent::before,
+.tag.is-pending::before, .tag.is-doing::before, .tag.is-qualified::before,
+.tag.is-proposal::before, .tag.is-warning::before, .tag.is-done::before,
+.tag.is-won::before, .tag.is-completed::before, .tag.is-paid::before,
+.tag.is-success::before, .tag.is-closed::before, .tag.is-lost::before,
+.tag.is-low::before, .tag.is-archived::before, .tag.is-cancelled::before,
+.tag.is-draft::before, .tag.is-high::before, .tag.is-refunded::before,
+.tag.is-invalid::before {
+  content: "";
+  flex: none;
+  width: 0.5rem;
+  height: 0.5rem;
+  margin-right: 0.375rem;
+  border-radius: 50%;
+  background: var(--lamp);
+}
+.tag.is-pending, .tag.is-doing, .tag.is-qualified, .tag.is-proposal,
+.tag.is-warning {
+  --lamp: var(--suite-lamp-amber);
+}
+.tag.is-done, .tag.is-won, .tag.is-completed, .tag.is-paid,
+.tag.is-success {
+  --lamp: var(--suite-lamp-green);
+}
+.tag.is-high, .tag.is-refunded, .tag.is-invalid {
+  --lamp: var(--suite-lamp-red);
+}
+/* "Off" states: a hollow lamp, muted word. */
+.tag.is-closed, .tag.is-lost, .tag.is-low, .tag.is-archived,
+.tag.is-cancelled, .tag.is-draft {
+  color: var(--suite-muted);
+}
+.tag.is-closed::before, .tag.is-lost::before, .tag.is-low::before,
+.tag.is-archived::before, .tag.is-cancelled::before, .tag.is-draft::before {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--suite-lamp-off);
+}
+
+/* Stat strip on the dashboards: the tiles join into one instrument
+   panel, split by 1px rules, label above a monospace value. */
+.columns:has(> .column > .card) {
+  margin: 0 0 1rem;
+  background: var(--suite-surface);
+  border: 1px solid var(--suite-rule);
+  border-radius: var(--suite-radius-lg);
+  box-shadow: 0 2px 0 #cfcfc8; /* the panel ledge */
+  overflow: hidden;
+}
+.columns:has(> .column > .card) > .column {
+  padding: 0;
+  /* Rules right and below; the frame clips the outer ones. */
+  box-shadow: 1px 0 0 var(--suite-rule), 0 1px 0 var(--suite-rule);
+}
+.column > .card {
+  height: 100%;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+.column > .card > .card-content {
+  display: flex;
+  flex-direction: column-reverse;
+  justify-content: flex-end;
+  align-items: flex-start;
+  height: 100%;
+  gap: 0.125rem;
+  text-align: left !important;
+  padding: 0.625rem 1rem 0.75rem !important;
+}
+.column > .card > .card-content .heading {
+  margin: 0;
+  color: var(--suite-muted);
+  font-size: 0.75rem;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.column > .card > .card-content .title {
+  margin: 0 !important;
+  font-family: var(--suite-mono);
+  font-size: 1.25rem;
+  font-weight: 500;
+  letter-spacing: 0;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Modals: the app's signal along the top edge, like the navbar. The
+   strip runs straight across, so the top corners are square. */
+.modal-card {
+  border-radius: 0 0 var(--suite-radius-lg) var(--suite-radius-lg);
+  /* impeccable-disable-next-line border-accent-on-rounded: the strip edge has square corners; only the bottom is rounded */
+  border-top: 3px solid var(--suite-signal);
+  box-shadow: 0 16px 40px rgba(17, 20, 24, 0.24);
+}
+.modal-card-head,
+.modal-card-foot {
+  background: var(--suite-surface);
+  border-color: var(--suite-rule);
+  box-shadow: none;
+  border-radius: 0;
+}
+.modal-card-head {
+  padding: 0.875rem 1.25rem;
+}
+.modal-card-foot {
+  background: var(--suite-subtle);
+  padding: 0.75rem 1.25rem;
+}
+.modal-card-title {
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--suite-strong);
+}
+.modal-background {
+  background-color: rgba(31, 35, 40, 0.45);
+}
+
+/* Message bubbles (ticket threads): direction shows in the meta line
+   ("Customer" / "Us"), the outbound side is indented and tinted. */
+.message {
+  border-radius: var(--suite-radius-lg);
+  background: var(--suite-surface);
+  border: 1px solid var(--suite-rule);
+}
+.message .message-body {
+  border: 0;
+  color: var(--suite-text);
+  padding: 0.75rem 1rem;
+}
+.message.is-inbound {
+  margin-right: 2rem;
+}
+.message.is-outbound {
+  background: #eef3fb;
+  border-color: #c3d3ee;
+  margin-left: 2rem;
+}
+.message-text {
+  white-space: pre-wrap;
+}
+
+/* Notifications (flash messages). */
+.notification {
+  border-radius: var(--suite-radius);
+}
+/* Bulma's info notice is a bright cyan; this is a tint of the suite's blue. */
+.notification.is-info.is-light {
+  background: #edf2fd;
+  color: var(--suite-text);
+}
+
+/* ---- Layout glue -------------------------------------------------------- */
+
+.inline-form {
+  display: inline;
+}
+.inline-form .button {
+  margin-left: 0.25rem;
+}
+.ticket-header {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+.ticket-header .title {
+  margin-bottom: 0;
+}
+.status-cell,
+.actions-cell {
+  white-space: nowrap;
+}
+
+
+/* ---- 4. Shared widgets -------------------------------------------------- */
+
+/* App picker (rendered by tiny-ui). */
+.app-picker {
+  position: relative;
+  gap: 0; /* the empty menu slot next to the button takes no space */
+}
+.app-picker-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 38;
+  cursor: default;
+}
+.app-picker-menu {
+  position: absolute;
+  top: calc(100% + 0.25rem);
+  /* Right edge flush with the button: the navbar item pads its
+     content by 0.75rem. */
+  right: 0.75rem;
+  min-width: 11rem;
+  z-index: 40;
+  padding: 0.25rem;
+  background: var(--suite-surface);
+  border: 1px solid var(--suite-rule);
+  border-radius: var(--suite-radius-lg);
+  box-shadow: 0 12px 32px rgba(17, 20, 24, 0.18);
+}
+.app-picker-title {
+  padding: 0.25rem 0.625rem;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--suite-muted);
+}
+.app-picker-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.5rem 0.625rem;
+  border-radius: var(--suite-radius);
+  color: var(--suite-text);
+}
+/* Language entries are POST forms (ADR 30): make the button look like
+   the link entries. */
+.app-picker-form { margin: 0; }
+button.app-picker-item {
+  width: 100%;
+  border: 0;
+  background: none;
+  font: inherit;
+  text-align: left;
+  justify-content: flex-start;
+  cursor: pointer;
+}
+.app-picker-item:hover {
+  background: var(--suite-subtle);
+}
+.app-picker-item.is-current {
+  font-weight: 600;
+  color: var(--suite-strong);
+  background: var(--suite-subtle);
+}
+.app-picker-item .suite-icon { margin-right: 7px; }
+.app-picker-rule { margin: 0.25rem 0.375rem; height: 1px; background: var(--suite-rule); border: 0; }
+/* The settings entry: an item, not an app, so it keeps its order. */
+.app-picker-item:not([data-app]) { justify-content: flex-start; }
+.app-picker-item[data-app] .suite-icon { color: var(--suite-signal-ink); }
+/* Each app's icon is a small key in its signal colour, raised on the
+   same kind of ledge as the buttons; the app you are in sits pressed
+   in, and a tile goes down while its entry is clicked. */
+.app-picker-item[data-app] .suite-icon {
+  box-sizing: content-box;
+  padding: 4px;
+  margin-right: 4px;
+  border: 1px solid color-mix(in srgb, var(--suite-signal) 45%, #fff);
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--suite-signal) 12%, #fff);
+  box-shadow: 0 2px 0 var(--suite-signal-ink);
+  transition: transform 60ms ease-out, box-shadow 60ms ease-out;
+}
+.app-picker-item[data-app].is-current .suite-icon,
+.app-picker-item[data-app]:active .suite-icon {
+  transform: translateY(2px);
+  box-shadow: 0 0 0 var(--suite-signal-ink);
+}
+/* Flags in the language switch (ADR 30): filled symbols, so not
+   .suite-icon (which strokes). */
+.suite-flag {
+  width: 20px;
+  height: 14px;
+  border-radius: 2px;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.12);
+  vertical-align: middle;
+  flex-shrink: 0;
+}
+.navbar .suite-flag { box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.25); }
+.app-picker-item .suite-flag { margin-right: 4px; }
+.app-picker-item .app-picker-check { margin: 0 0 0 auto; }
+.navbar-brand .suite-icon { width: 17px; height: 17px; margin-right: 8px; }
+
+/* Suite icons (sprite served by tiny-ui at /static/icons.svg). */
+.suite-icon {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vertical-align: middle;
+}
+
+/* Link to the source of the running version, at the foot of every page (ADR 52). */
+.suite-source {
+  padding: 0 1.5rem 1.5rem;
+  color: var(--suite-muted);
+  font-size: 0.8125rem;
+  text-align: center;
+}
+.suite-source a { color: inherit; text-decoration: underline; }
+.suite-source a:hover { color: var(--suite-text); }
+
+/* Error toast for failed HTMX requests (nav.js), above the dev toolbar. */
+.suite-toast {
+  position: fixed;
+  right: 1rem;
+  bottom: 4rem;
+  z-index: 10001;
+  max-width: min(28rem, calc(100vw - 2rem));
+  padding: 0.75rem 2.75rem 0.75rem 1rem;
+  background: var(--suite-surface);
+  color: var(--suite-text);
+  border: 1px solid var(--suite-rule);
+  /* impeccable-disable-next-line border-accent-on-rounded: the strip edge has square corners; only the bottom is rounded */
+  border-top: 3px solid var(--suite-danger);
+  border-radius: 0 0 var(--suite-radius) var(--suite-radius);
+  box-shadow: 0 12px 32px rgba(17, 20, 24, 0.22);
+}
+.suite-toast .suite-toast-close {
+  position: absolute;
+  top: 0.625rem;
+  right: 0.75rem;
+}
+.suite-toast[hidden] {
+  display: none;
+}
+
+/* Skip link: hidden until focused with the keyboard. */
+.skip-link {
+  position: absolute;
+  left: 0.75rem;
+  top: -3rem;
+  z-index: 10000;
+  padding: 0.5rem 0.875rem;
+  background: var(--suite-slate);
+  color: #fff;
+  border: 0;
+  border-radius: 0 0 var(--suite-radius) var(--suite-radius);
+  font-weight: 600;
+}
+.skip-link:focus {
+  top: 0;
+  color: #fff;
+}
+
+/* ---- 5. Accessibility -------------------------------------------------- */
+
+/* A clearly visible keyboard focus ring (mouse clicks don't show it). */
+:focus-visible {
+  outline: 3px solid var(--bulma-link);
+  outline-offset: 2px;
+}
+.button:focus-visible {
+  outline: 3px solid var(--bulma-link);
+  outline-offset: 2px;
+}
+.input:focus-visible,
+.textarea:focus-visible,
+.select select:focus-visible {
+  outline: 3px solid var(--bulma-link);
+  outline-offset: 2px;
+  box-shadow: none;
+}
+#main:focus {
+  outline: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}
+
+/* Rows of a non-table list inside a panel (order sources). */
+.suite-source {
+  padding: 0.875rem 1rem;
+}
+.suite-source + .suite-source {
+  border-top: 1px solid var(--suite-rule);
+}
+.suite-source pre {
+  background: var(--suite-subtle);
+  border: 1px solid var(--suite-divider);
+  border-radius: var(--suite-radius);
+}
+
+/* A form revealed under a panel head by its "#id" link (no JS needed):
+   used where an app has no modal container (tiny-auth admin). */
+.suite-reveal {
+  display: none;
+  border-top: 0;
+  border-bottom: 1px solid var(--suite-rule);
+}
+.suite-reveal:target {
+  display: block;
+}
+
+/* i18n step 7 (German layout pass): translated labels run longer than
+   English. Bulma buttons are white-space:nowrap (height is already
+   auto), so on small screens a long label would overflow horizontally
+   instead of wrapping. Let button labels wrap on mobile; icon-only
+   buttons are unaffected (their content never wraps). */
+@media screen and (max-width: 768px) {
+  .button {
+    white-space: normal;
+  }
+  main.section {
+    padding: 1rem 0.75rem 2rem;
+  }
+  .column > .card > .card-content {
+    padding: 0.5rem 0.75rem 0.625rem !important;
+  }
+  .column > .card > .card-content .title {
+    font-size: 1rem;
+  }
+}
+
+/* Multi-step forms (wizard, ADR 33). Without JS the form is one long
+   page and these rules do nothing: nav.js adds `.is-wizard` to the
+   form, builds `.suite-steps` from the steps' `data-wizard-title` and
+   shows one `[data-wizard-step]` at a time. */
+.suite-steps {
+  display: flex;
+  gap: 0.25rem;
+  margin: 0 0 1.25rem;
+  padding: 0 0 0.75rem;
+  list-style: none;
+  border-bottom: 1px solid var(--suite-divider);
+  counter-reset: suite-step;
+  overflow-x: auto;
+}
+.suite-steps li {
+  counter-increment: suite-step;
+  flex: 0 0 auto;
+}
+.suite-steps li[hidden] {
+  display: none;
+}
+.suite-step-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.25rem 0.5rem 0.25rem 0.25rem;
+  border: 0;
+  border-radius: var(--suite-radius);
+  background: none;
+  color: var(--suite-muted);
+  font: inherit;
+  font-size: 0.875rem;
+  cursor: default;
+}
+.suite-step-button::before {
+  content: counter(suite-step);
+  display: inline-grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border: 1px solid var(--suite-control-soft);
+  border-radius: 50%;
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+.suite-step-button:enabled {
+  cursor: pointer;
+}
+.suite-step-button:enabled:hover {
+  background: var(--suite-subtle);
+  color: var(--suite-text);
+}
+.suite-step-button.is-done::before {
+  border-color: var(--suite-signal-ink);
+  color: var(--suite-signal-ink);
+}
+.suite-step-button[aria-current="step"] {
+  color: var(--suite-strong);
+  font-weight: 600;
+}
+.suite-step-button[aria-current="step"]::before {
+  border-color: var(--suite-slate);
+  background: var(--suite-slate);
+  color: #fff;
+  /* The same ledge as the primary button: the current step is the
+     key you are standing on. */
+  box-shadow: 0 3px 0 #080b10;
+}
+form.is-wizard [data-wizard-step]:not(.is-current) {
+  display: none;
+}
+/* Bulma's `.button`/`.help` display rules would otherwise beat the
+   `hidden` attribute the wizard sets on buttons and conditional hints. */
+form.is-wizard [hidden] {
+  display: none !important;
+}
+/* Navigation buttons exist only for the wizard; plain forms hide them. */
+form:not(.is-wizard) [data-wizard-back],
+form:not(.is-wizard) [data-wizard-next] {
+  display: none;
+}
+form.is-wizard [data-wizard-step] > fieldset:last-child {
+  margin-bottom: 0;
+}
+@media screen and (max-width: 768px) {
+  /* Narrow screens: numbers only, plus the current step's title. */
+  .suite-step-button:not([aria-current="step"]) .suite-step-title {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+}
+
+/* ---- tiny-wiki (wiki plan) ---------------------------------------- */
+.wiki-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  margin-bottom: 1rem;
+}
+.wiki-head .title { margin-bottom: 0; }
+.wiki-hint {
+  color: var(--suite-muted);
+  margin-bottom: 0.75rem;
+}
+.wiki-list {
+  padding: 0.25rem 0;
+}
+.wiki-list li {
+  padding: 0.375rem 1rem;
+  border-top: 1px solid var(--suite-divider);
+}
+.wiki-list li:first-child { border-top: 0; }
+.wiki-list-meta {
+  color: var(--suite-muted);
+  font-size: 0.8125rem;
+  margin-left: 0.5rem;
+}
+.suite-panel-body .wiki-list li { padding-left: 0; padding-right: 0; }
+.wiki-tree { padding: 0.5rem 0; }
+.wiki-tree li { padding: 0.25rem 1rem; }
+.wiki-tree li::before,
+.wiki-indent::before {
+  content: "";
+  display: inline-block;
+}
+.wiki-tree .depth-1 { padding-left: 2rem; }
+.wiki-tree .depth-2 { padding-left: 3rem; }
+.wiki-tree .depth-3 { padding-left: 4rem; }
+.wiki-tree .depth-4,
+.wiki-tree .depth-5,
+.wiki-tree .depth-6 { padding-left: 5rem; }
+.wiki-indent { display: inline-block; }
+.wiki-indent.depth-1 { width: 1rem; }
+.wiki-indent.depth-2 { width: 2rem; }
+.wiki-indent.depth-3 { width: 3rem; }
+.wiki-indent.depth-4,
+.wiki-indent.depth-5,
+.wiki-indent.depth-6 { width: 4rem; }
+.wiki-crumbs {
+  font-size: 0.875rem;
+  color: var(--suite-muted);
+  margin-bottom: 0.75rem;
+}
+.wiki-crumbs span { margin: 0 0.25rem; }
+.wiki-page-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0.75rem 1rem;
+  padding-bottom: 0.75rem;
+  margin-bottom: 1rem;
+  border-bottom: 1px solid var(--suite-divider);
+}
+.wiki-page-head .title { margin-bottom: 0.25rem; }
+.wiki-page-meta {
+  color: var(--suite-muted);
+  font-size: 0.875rem;
+  font-weight: 400;
+}
+
+/* Wiki layout: the page tree beside every screen (wide screens only;
+   on narrow ones the navbar's "Pages" leads to the same tree). */
+.wiki-layout { display: flex; align-items: flex-start; }
+.wiki-main { flex: 1 1 auto; min-width: 0; }
+.wiki-sidebar {
+  flex: 0 0 15rem;
+  position: sticky;
+  top: 0;
+  max-height: 100vh;
+  min-height: calc(100vh - 3.25rem);
+  overflow-y: auto;
+  padding: 1.25rem 0.5rem 2rem;
+  border-right: 1px solid var(--suite-rule);
+  background: var(--suite-chrome);
+  font-size: 0.875rem;
+}
+@media screen and (max-width: 1023px) {
+  .wiki-sidebar { display: none; }
+}
+.wiki-nav-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 0.25rem 0.375rem 0.5rem;
+}
+.wiki-nav-heading { color: var(--suite-muted); font-weight: 600; font-size: 0.8125rem; }
+.wiki-nav-heading:hover { color: var(--suite-strong); }
+.wiki-nav-empty { color: var(--suite-muted); padding: 0.25rem 0.5rem; }
+.wiki-nav { list-style: none; margin: 0; padding: 0; }
+.wiki-nav-row {
+  display: flex;
+  align-items: center;
+  gap: 0.125rem;
+  min-height: 1.875rem;
+  padding: 0 0.125rem 0 calc(0.25rem + var(--depth, 0) * 0.875rem);
+  border-radius: var(--suite-radius);
+}
+.wiki-nav-row[hidden] { display: none; }
+.wiki-nav-row:hover { background: var(--suite-chrome-hover); }
+.wiki-nav-row.is-current { background: var(--suite-chrome-hover); }
+.wiki-nav-row.is-current .wiki-nav-link { color: var(--suite-strong); font-weight: 600; }
+.wiki-nav-toggle,
+.wiki-nav-add,
+.wiki-nav-new {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.375rem;
+  height: 1.375rem;
+  padding: 0;
+  border: 0;
+  border-radius: var(--suite-radius);
+  background: transparent;
+  color: var(--suite-muted);
+  cursor: pointer;
+}
+.wiki-nav-toggle:hover,
+.wiki-nav-add:hover,
+.wiki-nav-new:hover { background: var(--suite-rule); color: var(--suite-strong); }
+.wiki-nav-toggle .suite-icon,
+.wiki-nav-add .suite-icon,
+.wiki-nav-new .suite-icon { margin: 0; }
+.wiki-nav-toggle .suite-icon { transition: transform 0.12s ease; }
+.wiki-nav-toggle[aria-expanded="true"] .suite-icon { transform: rotate(90deg); }
+.wiki-nav-spacer { flex: none; width: 1.375rem; }
+.wiki-nav-link {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 0.25rem 0.125rem;
+  color: var(--suite-chrome-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.wiki-nav-link:hover { color: var(--suite-strong); }
+/* "…" and "New page under …": shown on hover or keyboard focus. */
+.wiki-nav-more { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 1.375rem; height: 1.375rem; padding: 0; border: 0; border-radius: var(--suite-radius); background: transparent; color: var(--suite-muted); cursor: pointer; }
+.wiki-nav-more:hover { background: var(--suite-rule); color: var(--suite-strong); }
+.wiki-nav-more .suite-icon { margin: 0; }
+.wiki-nav-add, .wiki-nav-more { opacity: 0; }
+.wiki-nav-row:hover .wiki-nav-add,
+.wiki-nav-row:hover .wiki-nav-more,
+.wiki-nav-add:focus-visible,
+.wiki-nav-more:focus-visible,
+.wiki-nav-more[aria-expanded="true"] { opacity: 1; }
+.wiki-nav-row { cursor: default; }
+.wiki-nav-row.is-dragging { opacity: 0.45; }
+.wiki-nav-row.is-drop-target,
+.wiki-nav-head.is-drop-target { background: var(--suite-chrome-hover); box-shadow: inset 0 0 0 2px var(--suite-slate); border-radius: var(--suite-radius); }
+.wiki-nav-menu {
+  position: absolute;
+  left: 0.5rem;
+  right: 0.5rem;
+  z-index: 20;
+  margin-top: 0.125rem;
+  padding: 0.5rem;
+  background: var(--suite-surface);
+  border: 1px solid var(--suite-rule);
+  border-radius: var(--suite-radius-lg);
+  box-shadow: 0 6px 20px rgba(21, 24, 28, 0.12);
+}
+.wiki-nav-menu[hidden] { display: none; }
+.wiki-nav-menu-item { display: flex; align-items: center; gap: 0.5rem; padding: 0.375rem 0.375rem; border-radius: var(--suite-radius); color: var(--suite-text); }
+a.wiki-nav-menu-item:hover, label.wiki-nav-menu-item:hover { background: var(--suite-subtle); color: var(--suite-strong); }
+.wiki-nav-menu-move { padding: 0.5rem 0.375rem 0.25rem; border-top: 1px solid var(--suite-divider); margin-top: 0.25rem; }
+.wiki-nav-menu-move .label { margin-bottom: 0.25rem; font-weight: 500; color: var(--suite-muted); }
+.wiki-nav-menu-move-row { display: flex; flex-direction: column; align-items: flex-end; gap: 0.375rem; }
+.wiki-nav-menu-move-row .select { width: 100%; }
+.wiki-nav-menu-move-row .select select { width: 100%; }
+
+/* Editing in place: click into the text; the header turns into the
+   save state and Done. */
+.wiki-page .wiki-editing-only { display: none; }
+.wiki-page.is-editing .wiki-editing-only { display: flex; }
+.wiki-page.is-editing .wiki-reading-only { display: none; }
+/* Both button rows sit under the title, so starting to edit moves
+   nothing on the page. */
+.wiki-page-head > .wiki-reading-only,
+.wiki-page-head > .wiki-editing-only { flex: 1 0 100%; margin-bottom: -0.5rem; }
+.wiki-page-head [data-open-full][hidden] { display: none !important; }
+.wiki-page.can-edit-inline [data-inline-target] { cursor: text; }
+.wiki-page.can-edit-inline [data-inline-target] a { cursor: pointer; }
+.wiki-page.is-starting [data-inline-target] { opacity: 0.7; transition: opacity 0.2s ease 0.15s; }
+.wiki-save-status {
+  align-self: center;
+  margin: 0 0.5rem 0.5rem 0;
+  color: var(--suite-muted);
+  font-size: 0.8125rem;
+}
+.wiki-save-status[data-state="conflict"],
+.wiki-save-status[data-state="saveFailed"] { color: var(--suite-danger); max-width: 34rem; }
+.wiki-page.is-editing #page-title {
+  outline: none;
+  border-radius: var(--suite-radius);
+  margin-left: -0.25rem;
+  padding: 0 0.25rem;
+  cursor: text;
+}
+.wiki-page.is-editing #page-title:hover { background: var(--suite-subtle); }
+.wiki-page.is-editing #page-title:focus { background: var(--suite-subtle); box-shadow: inset 0 -2px 0 var(--suite-slate); }
+/* The in-place editor reads like the page: no frame, same measure. */
+.wiki-rich.wiki-inline {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  min-height: 0;
+  max-width: 46rem;
+}
+.wiki-rich.wiki-inline:focus-within { box-shadow: none; }
+.wiki-rich.wiki-inline .milkdown { --crepe-base-font-size: 0.875rem; }
+.wiki-rich.wiki-inline .milkdown .ProseMirror {
+  padding: 0 0 3rem;
+  min-height: 12rem;
+  font-size: 0.875rem;
+  line-height: 1.65;
+}
+
+/* Rendered Markdown: a reading measure and calm typography. */
+.wiki-content {
+  max-width: 46rem;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.wiki-content > * + * { margin-top: 0.875rem; }
+.wiki-content h1, .wiki-content h2, .wiki-content h3, .wiki-content h4 {
+  color: var(--suite-strong);
+  font-weight: 600;
+  line-height: 1.3;
+  margin-top: 1.75rem;
+}
+.wiki-content h1 { font-size: 1.5rem; }
+.wiki-content h2 { font-size: 1.25rem; }
+.wiki-content h3 { font-size: 1.0625rem; }
+.wiki-content h4 { font-size: 1rem; }
+.wiki-content > :first-child { margin-top: 0; }
+.wiki-content ul { list-style: disc; padding-left: 1.5rem; }
+.wiki-content ol { list-style: decimal; padding-left: 1.5rem; }
+.wiki-content li + li { margin-top: 0.25rem; }
+.wiki-content li > input[type="checkbox"] { margin-right: 0.375rem; }
+.wiki-content ul:has(> li > input[type="checkbox"]) { list-style: none; padding-left: 0.25rem; }
+.wiki-content blockquote {
+  border-left: 3px solid var(--suite-rule);
+  padding-left: 1rem;
+  color: var(--suite-muted);
+}
+.wiki-content code {
+  font-family: var(--suite-mono);
+  font-size: 0.875em;
+  background: var(--suite-subtle);
+  color: var(--suite-text);
+  padding: 0.0625rem 0.25rem;
+  border-radius: 3px;
+}
+.wiki-content pre {
+  background: var(--suite-subtle);
+  border: 1px solid var(--suite-divider);
+  border-radius: 4px;
+  padding: 0.75rem 1rem;
+  overflow-x: auto;
+}
+.wiki-content pre code { background: none; padding: 0; }
+.wiki-content table { border-collapse: collapse; }
+.wiki-content th, .wiki-content td {
+  border: 1px solid var(--suite-divider);
+  padding: 0.375rem 0.625rem;
+}
+.wiki-content th { background: var(--suite-subtle); font-weight: 600; }
+.wiki-content hr { background: var(--suite-divider); height: 1px; }
+
+/* Wiki links: suite records carry the signal of nothing but a dotted
+   underline; missing pages are dashed and muted; unresolved links keep
+   their id. */
+.wiki-link.is-suite { text-decoration: underline dotted; text-underline-offset: 3px; }
+.wiki-link.is-missing { color: var(--suite-muted); text-decoration: underline dashed; text-underline-offset: 3px; }
+.wiki-link.is-unresolved { font-family: var(--suite-mono); font-size: 0.875em; }
+.wiki-link.is-internal { color: var(--suite-muted); }
+
+/* Editor */
+.wiki-editor-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+}
+.wiki-editor-bar .tabs { margin-bottom: 0; flex: 1 1 auto; }
+.wiki-toolbar { margin-bottom: 0 !important; }
+.wiki-toolbar .button { margin-bottom: 0.25rem !important; min-width: 2.25rem; }
+.wiki-toolbar[hidden] { display: none !important; }
+.wiki-body {
+  font-family: var(--suite-mono);
+  font-size: 0.875rem;
+  line-height: 1.55;
+  min-height: 24rem;
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+.wiki-preview {
+  min-height: 24rem;
+  border: 1px solid var(--suite-control-soft);
+  border-radius: 0 0 4px 4px;
+  padding: 0.75rem 1rem;
+  background: var(--suite-surface);
+}
+.wiki-preview[hidden] { display: none; }
+.wiki-template-check { display: flex; align-items: flex-end; padding-bottom: 1.25rem; }
+.wiki-template-picker { margin-bottom: 1rem; }
+.wiki-align-end { display: flex; align-items: flex-end; }
+
+/* Diffs (history, conflicts) */
+.wiki-diff {
+  font-family: var(--suite-mono);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  background: var(--suite-surface);
+  border: 1px solid var(--suite-divider);
+  border-radius: 4px;
+  padding: 0.5rem 0;
+  white-space: pre-wrap;
+  max-height: 32rem;
+  overflow: auto;
+}
+.wiki-diff span { display: block; padding: 0.125rem 0.75rem; min-height: 1.5em; }
+.wiki-diff .is-add { background: #e6f4ea; color: #14532d; }
+.wiki-diff .is-add::before { content: "+ "; }
+.wiki-diff .is-del { background: #fdecea; color: #7f1d1d; text-decoration: line-through; text-decoration-color: rgba(127, 29, 29, 0.45); }
+.wiki-diff .is-del::before { content: "− "; }
+.wiki-diff .is-same { color: var(--suite-muted); }
+.wiki-diff .is-same::before { content: "  "; }
+.wiki-diff .is-fold { color: var(--suite-muted); text-align: center; }
+.wiki-conflict .suite-panel-head { background: #fff6e5; }
+
+/* Public share page */
+.wiki-public { background: var(--suite-bg); }
+.wiki-public-foot {
+  color: var(--suite-muted);
+  font-size: 0.8125rem;
+  text-align: center;
+  margin-top: 1rem;
+}
+
+/* ---- Suite-wide search (plan search.md) ---------------------------- */
+.navbar-item.suite-search { padding-top: 0.375rem; padding-bottom: 0.375rem; }
+.suite-search-form {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.suite-search-form .input {
+  width: 16rem;
+  padding-left: 2rem;
+  padding-right: 1.75rem;
+  background: var(--suite-surface);
+  /* A placeholder that doesn't fit ends in "…", not mid-word. */
+  text-overflow: ellipsis;
+}
+/* Between 1024 and 1215 px the bar is tight (tiny-time's German menu
+   didn't fit): the field starts narrower there. */
+@media screen and (min-width: 1024px) and (max-width: 1215px) {
+  .suite-search-form .input { width: 11rem; }
+}
+.suite-search-icon {
+  position: absolute;
+  left: 0.5rem;
+  color: var(--suite-muted);
+  pointer-events: none;
+  display: flex;
+  z-index: 5;
+}
+.suite-search-key {
+  position: absolute;
+  right: 0.5rem;
+  font-family: var(--suite-mono);
+  font-size: 0.6875rem;
+  color: var(--suite-muted);
+  border: 1px solid var(--suite-control-soft);
+  border-radius: 3px;
+  padding: 0 0.3rem;
+  line-height: 1.2rem;
+  pointer-events: none;
+  z-index: 5;
+}
+.suite-search-form .input:focus ~ .suite-search-key { visibility: hidden; }
+/* Slash commands (ADR 48): the chip while a command picks its record,
+   and the command rows in the dropdown. */
+.suite-command-chip {
+  flex: none;
+  max-width: 9rem;
+  margin-right: 0.375rem;
+  padding: 0 0.5rem;
+  line-height: 1.75rem;
+  border-radius: 3px;
+  background: var(--suite-subtle);
+  border: 1px solid var(--suite-rule);
+  color: var(--suite-strong);
+  font-size: 0.75rem;
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.suite-command-chip:not([hidden]) ~ .input { width: 9rem; padding-left: 0.5rem; }
+.suite-search-form:has(.suite-command-chip:not([hidden])) .suite-search-icon { display: none; }
+.suite-search-item.suite-command { grid-template-columns: auto 1fr auto; }
+.suite-command-icon { color: var(--suite-muted); align-self: center; }
+.suite-command-title { color: var(--suite-muted); }
+/* "Tab to pick a record" only on the selected row, instead of the app. */
+.suite-command-tab { display: none; }
+.suite-command[aria-selected="true"] .suite-command-tab { display: inline; }
+.suite-command[aria-selected="true"] .suite-command-tab + .suite-command-app { display: none; }
+
+.suite-search-popup {
+  display: none;
+  position: absolute;
+  top: calc(100% + 0.375rem);
+  right: 0;
+  width: 30rem;
+  max-width: calc(100vw - 1.5rem);
+  max-height: min(32rem, 75vh);
+  overflow-y: auto;
+  background: var(--suite-surface);
+  border: 1px solid var(--suite-rule);
+  border-radius: 6px;
+  box-shadow: 0 8px 28px rgba(21, 24, 28, 0.14);
+  z-index: 40;
+}
+.suite-search-popup.is-open { display: block; }
+/* Phones: with focus, the field leaves the drawer and sits as a sheet
+   across the top of the screen, results below it (nav.js toggles
+   .suite-search-sheet). */
+@media screen and (max-width: 1023px) {
+  .suite-search-sheet .navbar-item.suite-search {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 3;
+    visibility: visible;
+    padding: 0.625rem 0.75rem;
+    background: var(--suite-chrome);
+    border-top: 3px solid var(--suite-signal);
+    border-bottom: 1px solid var(--suite-rule);
+  }
+  .suite-search-sheet .suite-search-form .input { width: auto; flex: 1; min-width: 0; font-size: 1rem; }
+  .suite-search-sheet .suite-search-popup {
+    left: 0;
+    right: 0;
+    width: auto;
+    max-width: none;
+    max-height: calc(100dvh - 5rem);
+  }
+  .suite-search-form .input { width: 100%; }
+  .suite-search-form { width: 100%; }
+}
+.suite-search-group {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.5rem 0.75rem 0.25rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--suite-muted);
+  border-top: 1px solid var(--suite-divider);
+}
+.suite-search-results > [role="group"]:first-child .suite-search-group { border-top: 0; }
+.suite-search-item {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0 0.75rem;
+  padding: 0.375rem 0.75rem;
+  color: var(--suite-text);
+}
+.suite-search-item:hover,
+.suite-search-item[aria-selected="true"] {
+  background: var(--suite-subtle);
+  color: var(--suite-strong);
+}
+.suite-search-item[aria-selected="true"] { box-shadow: inset 2px 0 0 var(--suite-slate); }
+.suite-search-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.suite-search-kind {
+  font-size: 0.75rem;
+  color: var(--suite-muted);
+  align-self: center;
+}
+.suite-search-snippet {
+  grid-column: 1 / -1;
+  font-size: 0.8125rem;
+  color: var(--suite-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.suite-search-results mark,
+.suite-search-page mark,
+.suite-search-list mark {
+  background: #fff1b8;
+  color: inherit;
+  padding: 0 1px;
+  border-radius: 2px;
+}
+.suite-search-empty,
+.suite-search-note {
+  padding: 0.625rem 0.75rem;
+  color: var(--suite-muted);
+  font-size: 0.875rem;
+}
+.suite-search-note { border-top: 1px solid var(--suite-divider); font-size: 0.75rem; }
+.suite-search-all {
+  display: block;
+  border-top: 1px solid var(--suite-divider);
+  font-size: 0.8125rem;
+  color: var(--bulma-link-text, #1f5fbf);
+}
+.suite-search-page-form { margin-bottom: 1rem; max-width: 40rem; }
+.suite-search-summary { color: var(--suite-muted); margin-bottom: 0.75rem; }
+.suite-search-list li {
+  padding: 0.5rem 1rem;
+  border-top: 1px solid var(--suite-divider);
+}
+.suite-search-list li:first-child { border-top: 0; }
+.suite-search-list .suite-search-kind { margin-left: 0.5rem; }
+.suite-search-list .suite-search-snippet { white-space: normal; margin-top: 0.125rem; }
+@media screen and (max-width: 1023px) {
+  .suite-search-form, .suite-search-form .input, .suite-search-form .input:focus { width: 100%; }
+  .suite-search-key { display: none; }
+  .suite-search-form { flex-wrap: wrap; }
+  .suite-search-icon { top: 8px; }
+  .suite-search-popup { position: static; flex: 0 0 100%; width: 100%; max-width: none; box-shadow: none; margin-top: 0.375rem; }
+}
+.suite-search-page .suite-panel-title,
+#sec-wiki-mentions { display: flex; align-items: center; gap: 0.375rem; }
+
+/* ---- tiny-wiki rich editor (Milkdown Crepe, ADR 34) ----------------- */
+.wiki-rich .milkdown {
+  --crepe-color-background: var(--suite-surface);
+  --crepe-color-on-background: var(--suite-text);
+  --crepe-color-surface: var(--suite-subtle);
+  --crepe-color-surface-low: var(--suite-chrome-hover);
+  --crepe-color-on-surface: var(--suite-text);
+  --crepe-color-on-surface-variant: var(--suite-muted);
+  --crepe-color-outline: var(--suite-control-soft);
+  --crepe-color-primary: var(--suite-slate);
+  --crepe-color-secondary: var(--suite-divider);
+  --crepe-color-on-secondary: var(--suite-text);
+  --crepe-color-inverse: var(--suite-slate);
+  --crepe-color-on-inverse: #ffffff;
+  --crepe-color-inline-code: var(--suite-text);
+  --crepe-color-error: var(--suite-danger);
+  --crepe-color-hover: var(--suite-chrome-hover);
+  --crepe-color-selected: #dfe3ea;
+  --crepe-color-inline-area: var(--suite-subtle);
+  --crepe-base-font-size: 16px;
+  --crepe-font-title: var(--suite-font);
+  --crepe-font-default: var(--suite-font);
+  --crepe-font-code: var(--suite-mono);
+  --crepe-shadow-1: 0 1px 2px rgba(21, 24, 28, 0.08), 0 1px 3px rgba(21, 24, 28, 0.1);
+  --crepe-shadow-2: 0 8px 28px rgba(21, 24, 28, 0.14);
+}
+.wiki-rich {
+  /* impeccable-disable-next-line nested-cards: the editor frame is a field (like a textarea), not a card */
+  border: 1px solid var(--suite-control);
+  border-radius: var(--suite-radius);
+  background: var(--suite-surface);
+  min-height: 24rem;
+  transition: border-color 0.1s ease, box-shadow 0.1s ease;
+}
+/* Focus: the frame turns slate and doubles, like a field, instead of the
+   global outline landing on the editable area inside it. */
+.wiki-rich:focus-within { border-color: var(--suite-slate); box-shadow: 0 0 0 1px var(--suite-slate); }
+.wiki-rich .milkdown .ProseMirror:focus,
+.wiki-rich .milkdown .ProseMirror:focus-visible { outline: none; }
+.wiki-rich .milkdown .ProseMirror { padding: 0.75rem 0.875rem 1.5rem; min-height: 24rem; }
+/* No block handle: it needs a wide left margin, and "/" adds blocks;
+   the text lines up with the other fields instead. */
+.wiki-rich .milkdown .milkdown-block-handle { display: none !important; }
+/* Headings as on the page (.wiki-content), not Crepe's display sizes.
+   The first block may follow Crepe's virtual-cursor element. */
+.wiki-rich .milkdown .ProseMirror :is(h1, h2, h3, h4, h5, h6) {
+  color: var(--suite-strong);
+  font-family: var(--suite-font);
+  font-weight: 600;
+  line-height: 1.3;
+  margin: 1.5rem 0 0.5rem;
+  padding: 0;
+}
+.wiki-rich .milkdown .ProseMirror h1 { font-size: 1.5rem; }
+.wiki-rich .milkdown .ProseMirror h2 { font-size: 1.25rem; }
+.wiki-rich .milkdown .ProseMirror h3 { font-size: 1.0625rem; }
+.wiki-rich .milkdown .ProseMirror :is(h4, h5, h6) { font-size: 1rem; }
+.wiki-rich .milkdown .ProseMirror > :first-child,
+.wiki-rich .milkdown .ProseMirror > .prosemirror-virtual-cursor:first-child + * { margin-top: 0; }
+.wiki-rich .milkdown .ProseMirror :not(pre) > code {
+  background: var(--suite-subtle);
+  border: 1px solid var(--suite-divider);
+  border-radius: 3px;
+  padding: 0 0.25em;
+  font-size: 0.875em;
+}
+/* In rich mode the plain-text tools (tabs, toolbar) step aside. */
+form.is-rich .wiki-editor-bar .tabs,
+form.is-rich [data-toolbar],
+form.is-rich #preview,
+form.is-rich #write > .help { display: none !important; }
+form.is-rich .wiki-editor-bar { justify-content: flex-end; margin-bottom: 0.375rem; }
+/* Bulma's .textarea { display: block } beats [hidden]. */
+.wiki-body[hidden] { display: none !important; }
+.wiki-mode-switch.button {
+  margin-left: auto;
+  background: transparent;
+  border-color: transparent;
+  color: var(--suite-muted);
+  height: auto;
+  padding: 0.125rem 0.375rem;
+}
+.wiki-mode-switch.button:hover { color: var(--suite-strong); background: var(--suite-subtle); }
+
+/* `[[…]]` links inside the editor */
+.wiki-chip {
+  display: inline-block;
+  padding: 0 0.4em;
+  margin: 0 0.05em;
+  border-radius: 3px;
+  background: #eef2f8;
+  color: var(--suite-slate);
+  font-size: 0.9375em;
+  line-height: 1.5;
+  white-space: nowrap;
+  cursor: default;
+}
+.wiki-chip.is-wiki { background: #f1ecfd; color: var(--suite-signal-ink); }
+.wiki-chip.is-missing { background: transparent; color: var(--suite-muted); box-shadow: inset 0 0 0 1px var(--suite-control-soft); }
+.wiki-chip.is-unresolved { font-family: var(--suite-mono); font-size: 0.8125em; }
+.ProseMirror-selectednode.wiki-chip { outline: 2px solid var(--suite-slate); outline-offset: 1px; }
+
+/* Link picker */
+.wiki-picker {
+  position: absolute;
+  z-index: 60;
+  width: 24rem;
+  max-width: calc(100vw - 1.5rem);
+  background: var(--suite-surface);
+  border: 1px solid var(--suite-rule);
+  border-radius: var(--suite-radius-lg);
+  box-shadow: 0 8px 28px rgba(21, 24, 28, 0.14);
+  padding: 0.5rem;
+}
+.wiki-picker-list { max-height: 18rem; overflow-y: auto; margin: 0.375rem 0 0; }
+.wiki-picker-item {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.375rem 0.5rem;
+  border-radius: var(--suite-radius);
+  cursor: pointer;
+}
+.wiki-picker-item[aria-selected="true"] { background: var(--suite-chrome-hover); }
+.wiki-picker-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--suite-text); }
+.wiki-picker-meta { flex: none; font-size: 0.75rem; color: var(--suite-muted); align-self: center; }
+.wiki-picker-hint { font-size: 0.75rem; color: var(--suite-muted); padding: 0.375rem 0.5rem 0; border-top: 1px solid var(--suite-divider); margin-top: 0.375rem; }
+
+/* ---- tiny-files (ADR 36) ---- */
+.files-crumbs { font-size: 0.875rem; margin-bottom: 0.75rem; color: var(--suite-muted); }
+.files-crumbs span { margin: 0 0.25rem; }
+.files-head { flex-wrap: wrap; gap: 0.5rem 1rem; }
+.files-title { display: flex; align-items: center; gap: 0.5rem; }
+.files-title .suite-icon { width: 18px; height: 18px; color: var(--suite-muted); margin: 0; }
+.files-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-left: auto; }
+.files-upload, .files-new-folder { display: flex; gap: 0.375rem; align-items: center; }
+.files-new-folder .input { width: 11rem; }
+/* The file input is covered by its label, which looks like a button. */
+.files-upload-button { position: relative; overflow: hidden; }
+.files-upload-input { position: absolute; inset: 0; opacity: 0; cursor: pointer; font-size: 0; }
+.files-upload-button:focus-within { outline: 3px solid var(--bulma-link); outline-offset: 2px; }
+.files-error { margin: 0.75rem 1rem 0; }
+.files-drop-hint { margin: 0.75rem 1rem 0; color: var(--suite-muted); font-size: 0.8125rem; }
+.files-empty { padding: 1.25rem 1rem 0.5rem; }
+.files-empty-delete { padding: 0 1rem 1rem; }
+.files-table { margin: 0.5rem 0 0 !important; }
+.files-table th:first-child, .files-table td:first-child { padding-left: 1rem; }
+.files-table td { vertical-align: middle; }
+.files-name { display: inline-flex; align-items: center; gap: 0.5rem; color: var(--suite-text); font-weight: 500; overflow-wrap: anywhere; }
+.files-name:hover { color: var(--suite-strong); text-decoration: underline; }
+/* An icon takes the room of a thumbnail (32 px), so names start in one column and rows are one height. */
+.files-icon { flex: none; width: 16px; height: 16px; margin: 0 8px; color: var(--suite-muted); }
+.files-name { min-height: 32px; }
+.files-icon.is-folder { color: var(--suite-lamp-amber); }
+.files-icon.is-pdf { color: var(--suite-lamp-red); }
+.files-icon.is-image { color: var(--suite-lamp-blue); }
+.files-num { text-align: right !important; white-space: nowrap; font-variant-numeric: tabular-nums; }
+td.files-num { font-family: var(--suite-mono); font-size: 0.8125rem; }
+.files-meta { color: var(--suite-muted); font-size: 0.8125rem; white-space: nowrap; }
+.files-row-actions { width: 1%; text-align: right; white-space: nowrap; }
+.files-usage {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.625rem 1rem;
+  border-top: 1px solid var(--suite-divider);
+  color: var(--suite-muted);
+  font-size: 0.8125rem;
+}
+.files-meter { width: 8rem; height: 0.375rem; appearance: none; border: 0; border-radius: 999px; background: var(--suite-divider); overflow: hidden; }
+.files-meter::-webkit-progress-bar { background: var(--suite-divider); }
+.files-meter::-webkit-progress-value { background: var(--suite-slate); }
+.files-meter::-moz-progress-bar { background: var(--suite-slate); }
+.files-meter.is-full::-webkit-progress-value { background: var(--suite-danger); }
+.files-meter.is-full::-moz-progress-bar { background: var(--suite-danger); }
+/* Drag and drop (files.js). */
+.files-panel { position: relative; }
+.files-panel.is-dragover { box-shadow: 0 0 0 2px var(--suite-slate); }
+.files-panel.is-dragover::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: rgba(47, 58, 74, 0.06);
+  pointer-events: none;
+}
+.files-progress { display: flex; align-items: center; gap: 0.75rem; margin: 0.75rem 1rem 0; font-size: 0.8125rem; color: var(--suite-muted); font-variant-numeric: tabular-nums; }
+.files-progress[hidden], .files-upload .button[hidden] { display: none !important; }
+.files-meter.is-upload { width: 14rem; }
+
+/* Record access: folders, pages (ADR 37). */
+.files-title .files-lock { width: 14px; height: 14px; }
+.files-row-lock { display: inline-flex; vertical-align: -2px; margin-left: 0.375rem; color: var(--suite-muted); }
+.files-row-lock .suite-icon { width: 13px; height: 13px; margin: 0; }
+/* Thumbnails, versions, the file page (files plan step 3). */
+.files-thumb { flex: none; width: 32px; height: 32px; object-fit: cover; border-radius: var(--suite-radius); background: var(--suite-subtle); }
+.files-version { font-size: 0.75rem; color: var(--suite-muted); font-variant-numeric: tabular-nums; }
+.files-detail { display: flex; flex-wrap: wrap; gap: 1rem 1.5rem; align-items: flex-start; padding: 1rem; }
+.files-detail-thumb img { display: block; max-width: 256px; height: auto; border: 1px solid var(--suite-divider); border-radius: var(--suite-radius); }
+.files-facts { display: grid; grid-template-columns: max-content 1fr; gap: 0.375rem 1rem; margin: 0; font-size: 0.875rem; }
+.files-facts > div { display: contents; }
+.files-facts dt { color: var(--suite-muted); }
+.files-facts dd { margin: 0; overflow-wrap: anywhere; }
+.files-num-left { font-variant-numeric: tabular-nums; }
+.files-note { margin-bottom: 0.75rem; }
+.files-detail-main { display: flex; flex-direction: column; gap: 0.75rem; min-width: 0; }
+.files-move { display: flex; flex-wrap: wrap; gap: 0.375rem; align-items: center; }
+.files-move-label { font-size: 0.875rem; color: var(--suite-muted); margin-right: 0.25rem; }
+.files-move-hint { margin: 0; font-size: 0.8125rem; color: var(--suite-muted); }
+
+/* "Attachments" on record pages in every app (files plan step 2):
+   a list of the record's files from tiny-files, with an upload. */
+.suite-attachments-upload { display: flex; gap: 0.375rem; align-items: center; }
+.suite-attachments-choose { position: relative; overflow: hidden; }
+.suite-attachments-input { position: absolute; inset: 0; opacity: 0; cursor: pointer; font-size: 0; }
+.suite-attachments-choose:focus-within { outline: 3px solid var(--bulma-link); outline-offset: 2px; }
+.suite-attachments-error { margin: 0.75rem 1rem 0; }
+.suite-attachments-empty { padding: 0.75rem 1rem; }
+.suite-attachments-list { margin: 0; padding: 0; list-style: none; }
+.suite-attachments-list li {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.375rem 0.75rem 0.375rem 1rem;
+  border-top: 1px solid var(--suite-divider);
+}
+.suite-attachments-list li:first-child { border-top: 0; }
+.suite-attachments-name { display: inline-flex; align-items: center; gap: 0.5rem; min-width: 0; flex: 1 1 auto; color: var(--suite-text); font-weight: 500; }
+.suite-attachments-name span { overflow-wrap: anywhere; }
+.suite-attachments-name:hover { color: var(--suite-strong); text-decoration: underline; }
+.suite-attachments-name img { flex: none; width: 32px; height: 32px; object-fit: cover; border-radius: var(--suite-radius); background: var(--suite-subtle); }
+.suite-attachments-name .suite-icon { flex: none; width: 16px; height: 16px; margin: 0 8px; color: var(--suite-muted); }
+.suite-attachments-size { font-size: 0.8125rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.suite-attachments-meta { font-size: 0.8125rem; color: var(--suite-muted); white-space: nowrap; }
+.suite-attachments-actions { display: flex; gap: 0.125rem; }
+@media screen and (max-width: 768px) {
+  .suite-attachments-meta { display: none; }
+}
+.access-line { display: flex; align-items: center; gap: 0.375rem; margin: 0.75rem 1rem 0; font-size: 0.8125rem; color: var(--suite-muted); }
+.wiki-page-head .access-line { margin: 0.25rem 0 0; }
+.project-access-line { margin: 0.25rem 0 0; }
+.project-lock { width: 13px; height: 13px; vertical-align: -1px; color: var(--suite-muted); }
+.access-line .suite-icon { width: 13px; height: 13px; margin: 0; flex: none; }
+.access-menu { position: relative; }
+/* The open panel hangs below its panel, which clips by default. */
+.suite-panel:has(.access-menu[open]) { overflow: visible; }
+.access-menu > summary { list-style: none; }
+.access-menu > summary::-webkit-details-marker { display: none; }
+.access-panel {
+  position: absolute;
+  text-align: left;
+  font-size: 0.875rem;
+  right: 0;
+  top: calc(100% + 0.375rem);
+  z-index: 20;
+  width: 20rem;
+  padding: 0.875rem 1rem;
+  background: var(--suite-surface);
+  border: 1px solid var(--suite-divider);
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(20, 28, 40, 0.12);
+}
+.access-title { font-weight: 600; margin-bottom: 0.5rem; }
+.access-note { color: var(--suite-muted); font-size: 0.8125rem; margin: 0.375rem 0 0.625rem; }
+.access-check { display: flex; align-items: center; gap: 0.5rem; padding: 0.2rem 0; }
+@media screen and (max-width: 768px) {
+  .files-actions { margin-left: 0; width: 100%; }
+  .files-new-folder { flex: 1 1 auto; }
+  .files-new-folder .input { flex: 1 1 auto; width: auto; }
+  .files-table .files-meta { display: none; }
+}
+
+
+/* ---- tiny-auth administration: groups and roles (plan permissions.md) ---- */
+.admin-tabs { margin-bottom: 1rem !important; }
+.admin-intro { margin: 0.75rem 1rem; color: var(--suite-muted); font-size: 0.8125rem; max-width: 60ch; }
+.suite-empty.admin-intro { padding: 0; }
+/* tiny-auth's settings overview (plan settings.md, step 5). */
+.settings-prefs { max-width: 32rem; }
+.settings-org { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 1rem 1.5rem; }
+.settings-org-logo { width: 40px; height: 40px; object-fit: contain; }
+.settings-org-facts { display: flex; flex-wrap: wrap; gap: 0.5rem 1.75rem; flex: 1 1 20rem; margin: 0; }
+.settings-org-facts dt { color: var(--suite-muted); font-size: 0.8125rem; }
+.settings-org-facts dd { margin: 0; font-weight: 500; }
+.settings-apps { list-style: none; margin: 0; padding: 0; }
+.settings-apps li { padding: 0.375rem 0; }
+.settings-apps a { display: inline-flex; align-items: center; gap: 0.5rem; font-weight: 500; }
+/* tiny-auth's Organisation tab (plan settings.md, step 2). */
+.org-form { max-width: 32rem; }
+.org-form .org-tz { max-width: 16rem; }
+.org-form .org-currency { max-width: 6rem; text-transform: uppercase; }
+.org-logo { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 1rem 1.5rem; }
+.org-logo-preview { display: block; max-height: 4rem; max-width: 12rem; padding: 0.5rem; background: var(--suite-surface); border: 1px solid var(--suite-divider); }
+.org-logo-form { flex: 1 1 18rem; }
+/* The form is narrow, not its strip: a foot spans the panel. */
+.admin-inline-form { padding: 0.75rem 1rem 1rem; }
+.admin-inline-form > .field { max-width: 30rem; }
+.admin-role-form { display: flex; gap: 0.375rem; align-items: center; }
+.admin-checklist { border: 0; margin: 0; padding: 0 0 0.75rem; min-width: 0; }
+.admin-checklist > legend { display: flex; width: 100%; float: left; margin-bottom: 0.25rem; }
+.admin-checklist > legend + * { clear: both; }
+.admin-check { display: flex !important; align-items: baseline; gap: 0.5rem; padding: 0.3rem 1rem; line-height: 1.4; }
+.admin-check input { flex: none; }
+.admin-check-app { margin: 0.75rem 1rem 0.25rem; font-size: 0.8125rem; font-weight: 600; color: var(--suite-muted); }
+.admin-cap-key { margin-left: auto; font-size: 0.6875rem; color: var(--suite-muted); background: none; padding: 0; }
+/* On a phone the key goes under its label, which keeps the label's width. */
+@media screen and (max-width: 768px) {
+  .admin-check { flex-wrap: wrap; }
+  .admin-check > span:first-of-type { flex: 1 1 0; min-width: 0; }
+  .admin-cap-key { flex-basis: 100%; margin-left: 1.4rem; }
+}
+.admin-about { display: block; max-width: 60ch; font-weight: 400; color: var(--suite-muted); }
+.settings-access .tag { vertical-align: baseline; }
+
+/* ---- tiny-time (ADR 38) ---- */
+.time-head { flex-wrap: wrap; gap: 0.5rem 1rem; }
+.time-range { font-weight: 400; color: var(--suite-muted); margin-left: 0.375rem; }
+.time-weeknav { display: flex; gap: 0.25rem; margin-left: auto; }
+.time-timer { padding: 0.75rem 1rem; border-bottom: 1px solid var(--suite-divider); }
+.time-timer-start, .time-timer-running { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; }
+.time-timer-start .input { flex: 1 1 14rem; width: auto; }
+.time-timer-start .select select { max-width: 20rem; }
+.time-timer-running .button:first-of-type { margin-left: auto; }
+.time-timer-dot { width: 0.625rem; height: 0.625rem; border-radius: 50%; background: var(--suite-signal); animation: time-pulse 1.6s ease-in-out infinite; }
+@keyframes time-pulse { 50% { opacity: 0.35; } }
+@media (prefers-reduced-motion: reduce) { .time-timer-dot { animation: none; } }
+.time-muted { color: var(--suite-muted); font-size: 0.8125rem; }
+.time-note { margin: 0.75rem 1rem 0 !important; }
+.time-grid { margin: 0 !important; }
+.time-grid th, .time-grid td { vertical-align: middle; }
+.time-grid th:first-child, .time-grid td:first-child { padding-left: 1rem; }
+.time-row-label { font-weight: 500; min-width: 12rem; overflow-wrap: anywhere; }
+.time-day { text-align: center !important; white-space: nowrap; font-weight: 500; }
+.time-weekday { display: block; font-size: 0.75rem; color: var(--suite-muted); }
+.time-date { font-size: 0.8125rem; }
+.time-day.is-today { box-shadow: inset 0 -2px 0 var(--suite-signal); }
+.time-day.is-today .time-weekday { color: var(--suite-signal-ink); }
+.time-cell { width: 5.5rem; text-align: center; padding: 0.25rem !important; }
+.time-input { text-align: center; font-variant-numeric: tabular-nums; max-width: 5rem; }
+.time-input:placeholder-shown { background: var(--suite-subtle); }
+.time-locked { display: inline-block; min-width: 3.5rem; padding: 0.25rem; border-radius: var(--suite-radius); border: 1px dashed var(--suite-divider); color: var(--suite-text); font-variant-numeric: tabular-nums; }
+.time-locked:hover { border-color: var(--suite-slate); }
+.time-num { text-align: right !important; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.time-grid tfoot td, .time-grid tfoot th { border-top: 2px solid var(--suite-divider); }
+.time-grid tfoot .time-num { text-align: center !important; }
+.time-grid tfoot td:last-child { text-align: right !important; }
+.time-empty { color: var(--suite-muted); padding: 1rem !important; }
+.time-actions { display: flex; flex-wrap: wrap; gap: 0.75rem 1rem; align-items: center; justify-content: space-between; padding: 0.75rem 1rem; border-top: 1px solid var(--suite-divider); }
+.time-add, .time-submit { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
+.time-add .select select { max-width: 20rem; }
+.time-status { font-weight: 500; }
+.time-status.is-open, .time-status.is-mixed { background: var(--suite-subtle); }
+.time-status.is-submitted { background: #fff4d6; color: #7a5200; }
+.time-status.is-approved { background: #dff3e8; color: #1f6b46; }
+.time-status.is-billed { background: #e6ecf7; color: #2f4f86; }
+.time-hint { padding: 0 1rem 0.875rem; color: var(--suite-muted); font-size: 0.8125rem; max-width: 60ch; text-wrap: pretty; }
+.time-filters { display: flex; flex-wrap: wrap; gap: 0.5rem 0.75rem; align-items: flex-end; padding: 0.75rem 1rem; border-bottom: 1px solid var(--suite-divider); }
+.time-filters .field { margin: 0 !important; }
+.time-table { margin: 0 !important; }
+.time-table th:first-child, .time-table td:first-child { padding-left: 1rem; }
+.time-nowrap { white-space: nowrap; }
+.time-row-actions { width: 1%; text-align: right; }
+.time-form { padding: 1rem; max-width: 40rem; }
+.time-form-row { display: flex; flex-wrap: wrap; gap: 0.75rem; }
+.time-form-row .field { flex: 1 1 8rem; margin-bottom: 0.25rem !important; }
+.time-form-delete { padding: 0 1rem 1rem; }
+.time-week-card { padding: 0.875rem 1rem; border-top: 1px solid var(--suite-divider); }
+.time-week-card header { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: baseline; }
+.time-week-total { margin-left: auto; font-weight: 600; font-variant-numeric: tabular-nums; }
+.time-week-lines { margin: 0.5rem 0; max-width: 36rem; }
+.time-week-lines li { display: flex; justify-content: space-between; gap: 1rem; font-size: 0.875rem; padding: 0.125rem 0; }
+.time-week-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; justify-content: flex-end; }
+.time-return { display: flex; gap: 0.375rem; }
+.time-return .input { width: 16rem; }
+.time-panel + .time-panel { margin-top: 1.25rem; }
+/* tiny-time pay pages (ADR 38, step 2). */
+.time-target { color: var(--suite-muted); font-size: 0.8125rem; text-align: right !important; border: 0 !important; padding-top: 0 !important; }
+.time-crumbs { font-size: 0.875rem; margin-bottom: 0.75rem; color: var(--suite-muted); }
+.time-crumbs span { margin: 0 0.25rem; }
+.time-person { margin-bottom: 1rem !important; }
+.time-hint-top { padding-top: 0.75rem; margin: 0; }
+.time-statement { padding-bottom: 0.5rem; }
+.time-figures { display: grid; grid-template-columns: repeat(auto-fill, minmax(10.5rem, 1fr)); gap: 0.75rem 1.25rem; padding: 1rem; margin: 0; }
+.time-figures dt { font-size: 0.8125rem; color: var(--suite-muted); }
+.time-figures dd { margin: 0.125rem 0 0; font-size: 1.125rem; font-weight: 500; font-variant-numeric: tabular-nums; color: var(--suite-text); }
+.time-figures .is-key dd { font-weight: 600; color: var(--suite-strong); }
+.time-subhead { font-size: 0.875rem; font-weight: 600; color: var(--suite-strong); padding: 1rem 1rem 0.25rem; margin: 0; }
+.time-form .time-subhead { padding: 0 0 0.5rem; }
+.time-days tr.is-off td { color: var(--suite-muted); background: var(--suite-subtle); }
+.time-days tr.is-absent td:last-child { color: var(--suite-signal-ink); }
+.time-months { display: grid; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); gap: 0.25rem 1rem; padding: 0.75rem 1rem; }
+.time-months li { display: flex; gap: 0.5rem; align-items: center; padding: 0.25rem 0; }
+.time-months .time-num { margin-left: auto; color: var(--suite-muted); font-size: 0.875rem; }
+.time-form-wide { max-width: none; border-top: 1px solid var(--suite-divider); }
+.time-field-narrow { flex: 0 1 5rem !important; }
+.time-days-pick { display: flex; flex-wrap: wrap; gap: 0.25rem 0.875rem; border: 0; padding: 0; margin: 0.5rem 0 0.75rem; }
+.time-days-pick legend { width: 100%; margin-bottom: 0.25rem; }
+.time-close { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; padding: 0.75rem 1rem 0; }
+@media print {
+  .navbar, .skip-link, .suite-source, .time-weeknav, .time-close, .time-crumbs, #suite-toast { display: none !important; }
+  .section { padding: 0 !important; }
+  .suite-panel { box-shadow: none !important; border: 0 !important; }
+  .time-days tr.is-off td { background: none; }
+  .time-statement { break-inside: auto; }
+}
+/* tiny-time working time (ADR 38, step 3). */
+.time-person-pick .label { margin: 0; }
+.time-worktime tr.is-warn td { background: color-mix(in srgb, var(--suite-lamp-amber) 9%, var(--suite-surface)); }
+.time-warn { margin: 0.0625rem 0.25rem 0.0625rem 0; }
+/* tiny-time reports (ADR 38, step 4). */
+.time-report tfoot th, .time-report tfoot td { border-top: 1px solid var(--suite-divider); }
+.time-budget { font-variant-numeric: tabular-nums; }
+.time-budget.is-near { color: var(--suite-signal-ink); font-weight: 600; }
+.time-budget.is-over { color: var(--suite-danger); font-weight: 600; }
+/* "Hours" panel from tiny-time, in tiny-projects and tiny-crm (ADR 38, step 4). */
+.suite-hours-figures { display: flex; flex-wrap: wrap; gap: 0.5rem 2rem; margin: 0 0 0.75rem; }
+.suite-hours-figures dt { font-size: 0.8125rem; color: var(--suite-muted); }
+.suite-hours-figures dd { margin: 0.125rem 0 0; font-size: 1.125rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.suite-hours-budget { margin-bottom: 0.75rem; font-size: 0.875rem; }
+.suite-hours-budget p { margin-top: 0.25rem; color: var(--suite-muted); }
+.suite-hours-bar { height: 0.375rem; border-radius: 999px; background: var(--suite-subtle); overflow: hidden; }
+.suite-hours-bar span { display: block; height: 100%; background: var(--suite-signal); }
+.suite-hours-budget.is-near p { color: var(--suite-signal-ink); font-weight: 600; }
+.suite-hours-budget.is-over .suite-hours-bar span { background: var(--suite-danger); }
+.suite-hours-budget.is-over p { color: var(--suite-danger); font-weight: 600; }
+.suite-hours-lines { margin: 0; }
+.suite-hours-lines li { display: flex; justify-content: space-between; gap: 1rem; padding: 0.25rem 0; border-top: 1px solid var(--suite-divider); font-size: 0.875rem; }
+.suite-hours-num { font-variant-numeric: tabular-nums; color: var(--suite-muted); }
+.suite-hours-more { font-size: 0.8125rem; color: var(--suite-muted); margin-top: 0.25rem; }
+.suite-hours .suite-panel-title { display: flex; align-items: center; gap: 0.375rem; }
+.project-facts { display: flex; flex-wrap: wrap; gap: 0.25rem 1.25rem; }
+/* A page's own title (h1) one step above its section titles (h2), so
+   the hierarchy is in size, not only in order. */
+h1.suite-panel-title { font-size: 1.125rem; }
+
+/* ---- tiny-orders invoices with lines (ADR 39) ---- */
+.invoice-fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr)); gap: 0 1.25rem; }
+.invoice-fields .field { margin-bottom: 0.875rem; }
+.invoice-fields .invoice-wide { grid-column: 1 / -1; max-width: 40rem; }
+.invoice-currency { max-width: 6rem; text-transform: uppercase; }
+/* Holds the screen-reader-only heading, which would otherwise widen
+   the whole page on phones. */
+.invoice-lines-edit { position: relative; }
+.invoice-lines-edit td { vertical-align: top; }
+.invoice-lines-edit td:first-child { min-width: 16rem; }
+.invoice-lines-edit .checkbox { white-space: nowrap; }
+.invoice-num { max-width: 7rem; text-align: right; font-variant-numeric: tabular-nums; }
+.invoice-editor-foot { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 1rem; padding: 0.75rem 1rem 1rem; border-top: 1px solid var(--suite-divider); }
+.invoice-totals { display: grid; grid-template-columns: auto auto; gap: 0.25rem 1.5rem; margin: 0 0 0 auto; min-width: 16rem; }
+.invoice-totals dt { color: var(--suite-muted); }
+.invoice-totals dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+.invoice-totals .invoice-gross { padding-top: 0.375rem; border-top: 1px solid var(--suite-divider); font-weight: 600; color: var(--suite-strong); }
+.invoice-actions { align-items: center; margin-top: 0.5rem; }
+/* "AN-2026-0006-2" would otherwise break at a hyphen on phones. */
+.quote-number { white-space: nowrap; }
+.invoice-note { white-space: pre-line; max-width: 60ch; }
+.invoice-parties { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: 1rem 2rem; }
+.invoice-parties .time-subhead { padding: 0 0 0.375rem; }
+/* Payments (customer billing step 4): the balance on the right of the
+   list and the form, above them on narrow screens. */
+.invoice-payments { display: flex; flex-flow: row-reverse wrap; align-items: flex-start; gap: 1rem 2rem; }
+.invoice-payments-main { flex: 1 1 24rem; min-width: 0; }
+.invoice-payments .invoice-totals { flex: 0 0 auto; }
+.invoice-pay { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0 0.75rem; margin-top: 0.75rem; }
+.invoice-pay .field { margin-bottom: 0.5rem; }
+.invoice-pay-note { flex: 1 1 12rem; }
+/* "Credit note" beside a number in the invoice list: text, not data. */
+.invoice-kind { font-family: var(--suite-font); font-size: 0.75rem; color: var(--suite-muted); }
+/* Bank matching: one row per incoming payment; what the bank says on
+   the left, the invoice in the middle, what to do on the right. */
+.bank-upload { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0 0.75rem; }
+.bank-upload .field { margin-bottom: 0.5rem; }
+.bank-upload-similar { flex-basis: 100%; }
+.bank-csv-options { display: flex; flex-wrap: wrap; gap: 0 1rem; margin-bottom: 0.75rem; }
+.bank-csv-sample { overflow-wrap: anywhere; }
+.bank-split { display: grid; grid-template-columns: minmax(0, 14rem) minmax(0, 9rem); gap: 0.5rem; }
+.bank-split .label { margin-bottom: 0; }
+.bank-views { margin-bottom: 1rem; }
+.bank-row { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0.5rem 1rem; padding: 0.75rem 1rem; border-bottom: 1px solid var(--suite-divider); }
+.bank-list > .bank-row:last-child { border-bottom: 0; }
+.bank-check { padding: 0.125rem 0.25rem; }
+.bank-transaction { flex: 3 1 18rem; min-width: 0; display: grid; grid-template-columns: 1fr auto; gap: 0 0.75rem; }
+/* Narrow enough to stay beside its checkbox on a phone. */
+.bank-check + .bank-transaction { flex-basis: 14rem; }
+.bank-amount { text-align: right; font-weight: 600; }
+.bank-payer, .bank-purpose { grid-column: 1 / -1; overflow-wrap: anywhere; }
+.bank-purpose, .bank-reason { font-size: 0.8125rem; color: var(--suite-muted); }
+.bank-suggestion { flex: 3 1 14rem; min-width: 0; }
+.bank-actions { flex: 2 1 14rem; display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: flex-start; gap: 0.5rem; }
+/* With the forms in the open, the column is wide enough for the two buttons to share a line. */
+.bank-actions.is-forms { flex-basis: 17.5rem; }
+.bank-assign { display: flex; gap: 0.25rem; }
+.bank-assign .input { width: 9rem; }
+.bank-other summary { cursor: pointer; font-size: 0.8125rem; color: var(--suite-muted); padding: 0.25rem 0; }
+.bank-other > form, .bank-other > a { margin: 0.5rem 0.25rem 0 0; }
+/* What is still open on a suggested invoice: on its own line, so no line starts with a separator. */
+.bank-open { display: block; }
+.bank-confirm { padding: 0.75rem 1rem; border-top: 1px solid var(--suite-rule); }
+/* Rates page (customer billing step 5): add forms under the tables. */
+.rates-table td { vertical-align: middle; }
+.rates-add { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0 0.75rem; }
+.rates-add .field { margin-bottom: 0.75rem; }
+.rates-add-flush { padding: 1rem 1rem 0.25rem; border-top: 1px solid var(--suite-divider); }
+.rates-add-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); align-items: start; }
+.rates-add-grid .input { width: 100%; }
+.rates-add-grid .rates-add-wide { grid-column: span 2; }
+.rates-help { padding: 0 1rem 1rem; }
+.rates-notice { padding: 1rem 1rem 0; }
+.invoice-service, .invoice-service select { width: 100%; }
+.invoice-service select { color: var(--suite-muted); }
+.invoice-service-help { padding: 0.5rem 1rem 0; }
+/* Billing runs (customer billing step 6). */
+.billing-create { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; padding: 1rem; border-top: 1px solid var(--suite-divider); }
+.billing-create .help { margin: 0; }
+.rates-table tfoot th { border-top: 1px solid var(--suite-divider); }
+
+/* ---- tiny-crm billing details (ADR 40) ---- */
+.crm-billing { border: 0; border-top: 1px solid var(--suite-divider); padding: 1rem 0 0; margin: 1rem 0 0; min-width: 0; }
+.crm-billing-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); gap: 0 1rem; }
+.crm-billing-grid .crm-billing-wide { grid-column: 1 / -1; }
+.crm-billing-grid .field { margin-bottom: 0.75rem; }
+
+/* Settings pages (tiny_ui::settings_head, plan settings.md): the
+   heading, then plain jump links to the page's panels. */
+.suite-settings-head { margin-bottom: 1rem; }
+.suite-settings-head .title { margin-bottom: 0.5rem; }
+.suite-settings-nav ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  margin: 0 0 0.75rem;
+  padding: 0;
+  list-style: none;
+  font-size: 0.875rem;
+}
+.suite-settings-nav a { color: var(--suite-muted); }
+.suite-settings-nav a:hover { color: var(--suite-strong); }
+.suite-settings-note { color: var(--suite-muted); margin-bottom: 0.75rem; }
+
+/* ---- Fifth UI review (docs/ui-review.md) ---- */
+/* Hints inside a panel keep a readable measure. */
+.suite-panel-body > .help { max-width: 60ch; text-wrap: pretty; }
+/* The browser's own "choose file" button, drawn like a small light button. */
+.input[type="file"] { padding: 0.25rem; height: auto; font-size: 0.875rem; color: var(--suite-muted); }
+.input[type="file"]::file-selector-button {
+  margin-right: 0.75rem;
+  padding: 0.25rem 0.625rem;
+  border: 1px solid var(--suite-rule);
+  border-radius: var(--suite-radius);
+  background: var(--suite-subtle);
+  color: var(--suite-text);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+.suite-attachments .suite-panel-title { display: flex; align-items: center; gap: 0.5rem; }
+.suite-attachments .suite-panel-title .suite-icon { width: 18px; height: 18px; margin: 0; color: var(--suite-muted); }
+.table.suite-cards.is-carded td.actions-cell { align-items: center; }
+/* Triage: a field shows only while the choice it belongs to is picked. */
+form:has(input[name="target"][value="new"]:checked) .inbox-if-existing,
+form:has(input[name="contact"]:not([value="link"]):checked) .inbox-if-link { display: none; }
+/* "No ticket" and its reason are one step; they stand apart from "Decide". */
+.inbox-dismiss { display: inline-flex; align-items: center; gap: 0.25rem; margin-left: 0.75rem; vertical-align: middle; }
+.inbox-dismiss .button { margin-left: 0; }
+/* One decision for the ticked mails: a bar above the list. */
+.inbox-bulk { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; border-bottom: 1px solid var(--suite-divider); }
+.inbox-bulk .checkbox { display: inline-flex; align-items: center; gap: 0.375rem; }
+.inbox-bulk [hidden] { display: none; }
+/* The tick box stands beside the sender's name and address. */
+.inbox-pick { display: flex; align-items: flex-start; gap: 0.5rem; }
+.inbox-pick > input { flex: none; margin-top: 0.25rem; }
+.inbox-bulk-dismiss { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.inbox-address { overflow-wrap: anywhere; }
+/* A ticket doesn't offer the status it already has. */
+.suite-record:has(#status-badge.is-open) [data-status="open"],
+.suite-record:has(#status-badge.is-pending) [data-status="pending"],
+.suite-record:has(#status-badge.is-closed) [data-status="closed"] { display: none; }
+.ticket-reply-actions { flex-wrap: wrap; row-gap: 0.5rem; }
+.ticket-reply-actions > p.control { flex: 1 1 14rem; min-width: 0; }
+/* Sign-in: the code field is as wide as six digits need. */
+.input.login-code { max-width: 9rem; font-family: var(--suite-mono); font-size: 1.125rem; }
+.login-code-actions { flex-wrap: wrap; row-gap: 0.5rem; }
+.notification a { overflow-wrap: anywhere; }
+
+/* ---- Sixth UI review: integrations, imports, payment split -------------- */
+/* An integration's actions stand together, on a phone too. */
+.admin-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.admin-actions > p { margin: 0; }
+/* Two columns fit a phone: the fields stay a table there. */
+.brevo-fields td { vertical-align: middle; }
+.brevo-fields label { font-weight: 600; }
+.bank-split + .help { max-width: 60ch; }
+.suite-panel-body label.checkbox { line-height: 1.4; }
+/* The editor's pop-ups: an edge against the white page, icons that read
+   as usable (they were 1.7:1), group names like the suite's other labels.
+   `.wiki-rich` in front: the editor's own sheet loads after this one. */
+.wiki-rich .milkdown .milkdown-toolbar,
+.wiki-rich .milkdown .milkdown-slash-menu {
+  border: 1px solid var(--suite-rule);
+  box-shadow: var(--crepe-shadow-2);
+}
+.wiki-rich .milkdown .milkdown-toolbar .toolbar-item svg,
+.wiki-rich .milkdown .milkdown-slash-menu .menu-groups .menu-group li svg {
+  color: var(--suite-muted);
+  fill: var(--suite-muted);
+}
+.wiki-rich .milkdown .milkdown-slash-menu .menu-groups .menu-group h6 {
+  text-transform: none;
+  font-size: 0.8125rem;
+}
+/* Mailbox form: the folder to move to is asked for only when moving. */
+form:has(#mb-after option[value="move"]:not(:checked)) .mailbox-if-move { display: none; }
+/* A label in front of joined fields: Bulma's grey was 4.3:1 on its fill. */
+.button.is-static { color: var(--suite-text); }
+
+/* Tags under a row's title (tickets, deals): on their own line; in the
+   phone's card on the side its cell's text is on. */
+.suite-row-tags { display: flex; flex-wrap: wrap; gap: .25rem; margin-top: .25rem; }
+@media screen and (max-width: 768px) {
+  .table.suite-cards.is-carded td:not(.suite-card-title) .suite-row-tags { justify-content: flex-end; }
+}

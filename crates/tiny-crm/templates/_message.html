@@ -1,0 +1,38 @@
+<article class="message is-{{ message.css_class }}" id="message-{{ message.id }}">
+  <div class="message-body">
+    <p class="has-text-grey is-size-7 mb-1">
+      <strong>{{ message.direction_label }}</strong> · {{ message.created_at }}
+      {% if !message.delivery_status.is_empty() %}<span class="tag is-small is-{{ message.delivery_status }}">{{ message.delivery_label }}</span>{% endif %}
+      <form method="post" action="/web/messages/{{ message.id }}/delete" class="inline-form is-pulled-right">
+        <input type="hidden" name="next" value="{{ message.next }}">
+        <button type="submit" class="delete is-small" aria-label="{{ tr.t("button-delete") }}"
+                hx-post="/web/messages/{{ message.id }}/delete"
+                hx-confirm="{{ tr.t("message-delete-confirm") }}"></button>
+      </form>
+    </p>
+    <p class="message-text">{{ message.body }}</p>
+    {% if message.has_quoted %}
+    <details class="mt-2">
+      <summary class="is-size-7 has-text-grey">{{ tr.t("message-show-quoted") }}</summary>
+      <p class="message-text has-text-grey">{{ message.body_full }}</p>
+    </details>
+    {% endif %}
+    {% if !message.attachments_note.is_empty() || message.has_raw %}
+    <p class="is-size-7 has-text-grey mt-2">
+      {% if !message.attachments_note.is_empty() %}{{ message.attachments_note }}{% endif %}
+      {% if message.has_raw %}<a href="/web/messages/{{ message.id }}/raw">{{ tr.t("message-download-raw") }}</a>{% endif %}
+    </p>
+    {% endif %}
+    {% if !message.retry_note.is_empty() %}
+    <p class="is-size-7 has-text-grey mt-2">{{ message.retry_note }}</p>
+    {% endif %}
+    {% if message.can_retry %}
+    <p class="is-size-7 has-text-danger mt-2">{{ message.delivery_error }}</p>
+    <form method="post" action="/web/messages/{{ message.id }}/retry" class="inline-form"
+          hx-post="/web/messages/{{ message.id }}/retry" hx-target="#message-{{ message.id }}" hx-swap="outerHTML">
+      <input type="hidden" name="next" value="{{ message.next }}">
+      <button type="submit" class="button is-small is-light">{{ tr.t("message-retry") }}</button>
+    </form>
+    {% endif %}
+  </div>
+</article>

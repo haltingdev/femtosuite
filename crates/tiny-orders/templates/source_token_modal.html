@@ -1,0 +1,12 @@
+<div class="modal is-active">
+  <div class="modal-background"></div>
+  <div class="modal-card">
+    <header class="modal-card-head">
+      <p class="modal-card-title">{{ tr.t("source-token-label") }}</p>
+    </header>
+    <section class="modal-card-body">
+      {% include "_source_new_token.html" %}
+      <a class="button is-link" href="/sources">{{ tr.t("source-token-copied") }}</a>
+    </section>
+  </div>
+</div>

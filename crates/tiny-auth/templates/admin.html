@@ -1,0 +1,121 @@
+{% extends "base.html" %}
+{% block title %}{{ tr.t("admin-title") }} · tiny auth{% endblock %}
+{% block search %}{{ tiny_ui::search_bar(tr)|safe }}{% endblock %}
+{% block content %}
+{% let admin_tab = "users" %}
+<div class="is-flex is-flex-wrap-wrap is-gap-2 is-justify-content-space-between is-align-items-center mb-4">
+  <h1 class="title is-4 mb-0">{{ tr.t("admin-title") }}</h1>
+  <form method="post" action="/logout">
+    <button class="button is-small is-light" type="submit"
+            title="{{ tr.t("admin-sign-out") }}" aria-label="{{ tr.t("admin-sign-out") }}">
+      <svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-logout"/></svg>
+      <span>{{ tr.t_var("admin-signed-in-as", "email", email) }}</span>
+    </button>
+  </form>
+</div>
+{% include "_admin_tabs.html" %}
+
+{% if has_error %}
+<div class="notification is-danger is-light">{{ error }}</div>
+{% endif %}
+{% if has_notice %}
+<div class="notification is-info is-light">{{ notice }}</div>
+{% endif %}
+{% if has_sent %}
+<div class="notification is-warning is-light">
+  <p class="has-text-weight-semibold">{{ tr.t("dev-notice") }}</p>
+  <p class="mt-2"><a href="{{ sent_link }}">{{ sent_link }}</a></p>
+  <p class="mt-1">{{ tr.t("dev-code-label") }} <code class="is-size-5">{{ sent_code }}</code></p>
+</div>
+{% endif %}
+
+<section class="suite-panel" aria-labelledby="list-title">
+  <header class="suite-panel-head">
+    <h2 class="suite-panel-title" id="list-title">{{ tr.t("admin-users") }}</h2>
+    <span class="suite-panel-meta">{{ users.len() }}</span>
+    <div class="suite-panel-actions">
+      <a class="button is-small is-link" href="#invite"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-plus"/></svg>{{ tr.t("admin-invite-teammate") }}</a>
+    </div>
+  </header>
+  <div id="invite" class="suite-reveal suite-panel-foot" role="region" aria-labelledby="invite-title">
+    <h3 class="suite-panel-title" id="invite-title">{{ tr.t("admin-invite-heading") }}</h3>
+    <p class="is-size-7 has-text-grey mb-3">{{ tr.t("admin-invite-hint") }}</p>
+    <form method="post" action="/admin/invite">
+      <div class="field is-grouped is-grouped-multiline">
+        <div class="control">
+          <label class="label" for="invite-email">{{ tr.t("field-email") }}</label>
+          <input class="input" id="invite-email" type="email" name="email" required placeholder="teammate@example.com">
+        </div>
+        <div class="control">
+          <label class="label" for="invite-name">{{ tr.t("field-name") }} <span class="has-text-grey has-text-weight-normal">{{ tr.t("admin-optional") }}</span></label>
+          <input class="input" id="invite-name" type="text" name="name">
+        </div>
+        <div class="control">
+          <label class="label" for="invite-role">{{ tr.t("admin-invite-role") }}</label>
+          <div class="select">
+            <select id="invite-role" name="role" aria-describedby="invite-role-hint">
+              {% for r in invite_roles %}<option value="{{ r }}"{% if r.as_str() == "member" %} selected{% endif %}>{{ tr.t_enum("role", r) }}</option>{% endfor %}
+            </select>
+          </div>
+        </div>
+        <div class="control">
+          <label class="label" for="invite-locale">{{ tr.t("admin-invite-locale") }}</label>
+          <div class="select">
+            <select id="invite-locale" name="locale">
+              {% for o in invite_locales %}<option value="{{ o.value }}"{% if o.selected %} selected{% endif %}>{{ o.label }}</option>{% endfor %}
+            </select>
+          </div>
+        </div>
+      </div>
+      <p class="is-size-7 has-text-grey mb-3" id="invite-role-hint">{{ tr.t("admin-invite-role-hint") }}</p>
+      <div class="field is-grouped">
+        <div class="control"><button class="button is-link" type="submit">{{ tr.t("admin-invite-submit") }}</button></div>
+        <div class="control"><a class="button is-light" href="#">{{ tr.t("button-cancel") }}</a></div>
+      </div>
+    </form>
+  </div>
+  <div class="table-container">
+    <table class="table is-fullwidth is-striped suite-cards">
+      <thead>
+        <tr><th>{{ tr.t("field-email") }}</th><th>{{ tr.t("field-name") }}</th><th>{{ tr.t("admin-table-role") }}</th><th class="is-hidden-mobile">{{ tr.t("groups-title") }}</th><th class="is-hidden-mobile">{{ tr.t("table-created") }}</th><th><span class="is-sr-only">{{ tr.t("table-actions") }}</span></th></tr>
+      </thead>
+      <tbody>
+        {% for user in users %}
+        <tr>
+          <td>{{ user.email }}</td>
+          <td>{{ user.name }}</td>
+          <td>
+            <form method="post" action="/admin/users/{{ user.id }}/role" class="admin-role-form">
+              <div class="select is-small">
+                <select name="role" aria-label="{{ tr.t_var("admin-role-of", "email", user.email.clone()) }}">
+                  {% for r in roles %}<option value="{{ r }}"{% if user.role.as_str() == r.as_str() %} selected{% endif %}>{{ tr.t_enum("role", r) }}</option>{% endfor %}
+                </select>
+              </div>
+              <button class="button is-small is-light" type="submit">{{ tr.t("admin-role-save") }}</button>
+            </form>
+          </td>
+          <td class="is-hidden-mobile">{% for g in user.groups %}<span class="tag is-light mr-1">{{ g }}</span>{% endfor %}</td>
+          <td class="is-size-7 has-text-grey is-hidden-mobile">{{ user.created_at }}</td>
+          <td>
+            <div class="buttons are-small is-right">
+              <form method="post" action="/admin/users/{{ user.id }}/revoke">
+                <button class="button is-light" type="submit" title="{{ tr.t("admin-sign-out-everywhere-title") }}">{{ tr.t("admin-sign-out-everywhere") }}</button>
+              </form>
+              {% if !user.is_self %}
+              <form method="post" action="/admin/users/{{ user.id }}/delete"
+                    data-confirm="{{ tr.t_var("admin-remove-confirm", "email", user.email) }}">
+                <button class="button is-danger is-light" type="submit" title="{{ tr.t("admin-remove-user") }}" aria-label="{{ tr.t_var("admin-remove-user-aria", "email", user.email) }}">
+                  <svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-trash"/></svg>
+                </button>
+              </form>
+              {% endif %}
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+{% endblock %}

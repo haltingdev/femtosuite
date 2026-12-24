@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+
+{% block title %}{{ tr.t("settings-title") }} · tiny auth{% endblock %}
+
+{% block search %}{{ tiny_ui::search_bar(tr)|safe }}{% endblock %}
+{% block content %}
+{{ head|safe }}
+
+{% if no_access %}<div class="notification is-warning is-light" role="alert">{{ tr.t("settings-no-access") }}</div>{% endif %}
+<p class="mb-4 settings-access">
+  {{ tr.t("settings-your-role") }} <span class="tag is-light">{{ tr.t_enum("role", role.as_str()) }}</span>
+  {% if !groups.is_empty() %} · {{ tr.t("settings-your-groups") }} {% for g in groups %}<span class="tag is-light mr-1">{{ g }}</span>{% endfor %}{% endif %}
+</p>
+
+{% if saved %}<p class="notification is-success is-light py-2">{{ tr.t("settings-saved") }}</p>{% endif %}
+{% if has_error %}<p class="notification is-danger is-light py-2">{{ error }}</p>{% endif %}
+
+<section class="suite-panel" id="preferences" aria-labelledby="sec-preferences">
+<header class="suite-panel-head"><h2 class="suite-panel-title" id="sec-preferences">{{ tr.t("settings-section-personal") }}</h2></header>
+<div class="suite-panel-body">
+<form method="post" action="/settings" class="settings-prefs">
+  <div class="field">
+    <label class="label" for="locale">{{ tr.t("settings-language") }}</label>
+    <div class="control">
+      <div class="select">
+        <select id="locale" name="locale">
+          {% for o in locale_options %}<option value="{{ o.value }}"{% if o.selected %} selected{% endif %}>{{ o.label }}</option>{% endfor %}
+        </select>
+      </div>
+    </div>
+  </div>
+  <div class="field">
+    <label class="label" for="time_zone">{{ tr.t("settings-timezone") }}</label>
+    <div class="control">
+      <input class="input" id="time_zone" name="time_zone" value="{{ time_zone }}" placeholder="Europe/Berlin">
+    </div>
+    <p class="help">{{ tr.t("settings-timezone-hint") }}</p>
+  </div>
+  {% if ask_meeting_url %}
+  <div class="field">
+    <label class="label" for="meeting_url">{{ tr.t("settings-meeting-url") }}</label>
+    <div class="control">
+      <input class="input" type="url" id="meeting_url" name="meeting_url" value="{{ meeting_url }}" maxlength="500" placeholder="https://" aria-describedby="meeting_url-help">
+    </div>
+    <p class="help" id="meeting_url-help">{{ tr.t("settings-meeting-url-hint") }}</p>
+  </div>
+  {% endif %}
+  <div class="field is-grouped mt-4">
+    <div class="control"><button class="button is-link" type="submit">{{ tr.t("settings-save") }}</button></div>
+    <div class="control"><a class="button is-light" href="/">{{ tr.t("link-back") }}</a></div>
+  </div>
+</form>
+</div>
+</section>
+
+{% if let Some(o) = org %}
+<section class="suite-panel" id="organisation" aria-labelledby="sec-organisation">
+<header class="suite-panel-head"><h2 class="suite-panel-title" id="sec-organisation">{{ tr.t("settings-section-organisation") }}</h2></header>
+<div class="suite-panel-body settings-org">
+  {% if let Some(url) = o.logo_url %}<img class="settings-org-logo" src="{{ url }}" alt="" width="40" height="40">{% endif %}
+  <dl class="settings-org-facts">
+    <div><dt>{{ tr.t("org-display-name") }}</dt><dd>{{ o.name }}</dd></div>
+    <div><dt>{{ tr.t("org-default-locale") }}</dt><dd>{{ o.language }}</dd></div>
+    <div><dt>{{ tr.t("org-time-zone") }}</dt><dd>{{ o.time_zone }}</dd></div>
+    <div><dt>{{ tr.t("org-currency") }}</dt><dd>{{ o.currency }}</dd></div>
+  </dl>
+  <a class="button is-small" href="/admin/organization">{{ tr.t("settings-org-change") }}</a>
+</div>
+</section>
+{% endif %}
+
+{% if !apps.is_empty() %}
+<section class="suite-panel" id="apps" aria-labelledby="sec-apps">
+<header class="suite-panel-head"><h2 class="suite-panel-title" id="sec-apps">{{ tr.t("settings-section-apps") }}</h2></header>
+<div class="suite-panel-body">
+  <ul class="settings-apps">
+    {% for a in apps %}
+    <li><a href="{{ a.url }}"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#{{ a.icon }}"/></svg>{{ a.name }}</a>{% if a.read_only %} <span class="tag is-light">{{ tr.t("settings-app-read-only") }}</span>{% endif %}</li>
+    {% endfor %}
+  </ul>
+</div>
+</section>
+{% endif %}
+{% endblock %}

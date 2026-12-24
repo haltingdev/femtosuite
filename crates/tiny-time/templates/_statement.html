@@ -1,0 +1,51 @@
+<div class="time-statement">
+  <dl class="time-figures">
+    <div><dt>{{ tr.t("statement-model") }}</dt><dd>{{ s.kind_label }}</dd></div>
+    <div><dt>{{ tr.t("statement-worked") }}</dt><dd>{{ s.worked }}</dd></div>
+    <div><dt>{{ tr.t("statement-billable") }}</dt><dd>{{ s.billable }}</dd></div>
+    {% if s.kind == "hourly" %}
+    <div class="is-key"><dt>{{ tr.t("statement-pay") }}</dt><dd>{{ s.pay }}</dd></div>
+    {% endif %}
+    {% if s.kind == "fixed" %}
+    <div><dt>{{ tr.t("statement-salary") }}</dt><dd>{{ s.salary }}</dd></div>
+    <div><dt>{{ tr.t("statement-target") }}</dt><dd>{{ s.target }}</dd></div>
+    <div><dt>{{ tr.t("statement-difference") }}</dt><dd>{{ s.difference }}</dd></div>
+    {% if !s.counted.is_empty() %}<div><dt>{{ tr.t("statement-counted") }}</dt><dd>{{ s.counted }}</dd></div>{% endif %}
+    {% if !s.paid_out.is_empty() %}<div><dt>{{ tr.t("statement-paid-out") }}</dt><dd>{{ s.paid_out }}</dd></div>{% endif %}
+    <div><dt>{{ tr.t("statement-opening") }}</dt><dd>{{ s.opening }}</dd></div>
+    <div class="is-key"><dt>{{ tr.t("statement-closing") }}</dt><dd>{{ s.closing }}</dd></div>
+    {% endif %}
+    {% if !s.cost_per_hour.is_empty() %}<div><dt>{{ tr.t("statement-cost-per-hour") }}</dt><dd>{{ s.cost_per_hour }}</dd></div>{% endif %}
+  </dl>
+  {% if !s.absences.is_empty() %}<p class="time-hint">{{ s.absences }}</p>{% endif %}
+  {% if !s.pending.is_empty() %}<p class="notification is-warning is-light time-note">{{ tr.t_var("statement-pending", "hours", s.pending.as_str()) }}</p>{% endif %}
+
+  {% if !s.lines.is_empty() %}
+  <h2 class="time-subhead">{{ tr.t("statement-by-project") }}</h2>
+  <table class="table is-fullwidth time-table">
+    <tbody>{% for (label, hours) in s.lines %}<tr><td>{{ label }}</td><td class="time-num">{{ hours }}</td></tr>{% endfor %}</tbody>
+  </table>
+  {% endif %}
+
+  <h2 class="time-subhead">{{ tr.t("statement-days") }}</h2>
+  <div class="table-container">
+  <table class="table is-fullwidth time-table time-days">
+    <thead><tr>
+      <th scope="col">{{ tr.t("field-date") }}</th>
+      {% if s.kind == "fixed" %}<th scope="col" class="time-num">{{ tr.t("statement-target") }}</th>{% endif %}
+      <th scope="col" class="time-num">{{ tr.t("statement-worked") }}</th>
+      <th scope="col">{{ tr.t("statement-note") }}</th>
+    </tr></thead>
+    <tbody>
+      {% for d in s.days %}
+      <tr class="{{ d.class }}">
+        <td class="time-nowrap">{{ d.label }}</td>
+        {% if s.kind == "fixed" %}<td class="time-num">{{ d.target }}</td>{% endif %}
+        <td class="time-num">{{ d.worked }}</td>
+        <td>{{ d.note }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</div>

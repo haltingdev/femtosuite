@@ -1,0 +1,13 @@
+<div class="modal is-active">
+  <div class="modal-background" hx-get="/web/modal/close" hx-target="#modal-container" hx-swap="innerHTML"></div>
+  <div class="modal-card">
+    <header class="modal-card-head">
+      <p class="modal-card-title">{{ form.heading }}</p>
+      <button class="delete" aria-label="{{ tr.t("button-close") }}"
+              hx-get="/web/modal/close" hx-target="#modal-container" hx-swap="innerHTML"></button>
+    </header>
+    <section class="modal-card-body">
+      {% include "_company_edit_form.html" %}
+    </section>
+  </div>
+</div>

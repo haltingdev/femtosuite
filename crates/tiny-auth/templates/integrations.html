@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}{{ tr.t("integrations-title") }} · tiny auth{% endblock %}
+{% block search %}{{ tiny_ui::search_bar(tr)|safe }}{% endblock %}
+{% block content %}
+{% let admin_tab = "integrations" %}
+<h1 class="title is-4 mb-4">{{ tr.t("admin-title") }}</h1>
+{% include "_admin_tabs.html" %}
+
+{% if !notice.is_empty() %}<div class="notification is-success is-light" role="status">{{ notice }}</div>{% endif %}
+
+<section class="suite-panel" aria-labelledby="integrations-heading">
+  <header class="suite-panel-head">
+    <h2 class="suite-panel-title" id="integrations-heading">{{ tr.t("integrations-title") }}</h2>
+  </header>
+  <p class="admin-intro">{{ tr.t("integrations-intro") }}</p>
+  <div class="suite-panel-body is-flush">
+  <div class="table-container">
+  <table class="table is-fullwidth suite-cards">
+    <thead><tr><th>{{ tr.t("integrations-column-name") }}</th><th>{{ tr.t("integrations-column-status") }}</th><th>{{ tr.t("integrations-column-action") }}</th></tr></thead>
+    <tbody>
+      {% for i in integrations %}
+      <tr>
+        <td><strong>{{ i.name }}</strong><span class="admin-about">{{ i.about }}</span></td>
+        <td>{% if i.state == "attention" %}<span class="tag is-invalid">{{ tr.t("integrations-attention") }}</span>{% else if i.state == "setup" %}<span class="tag is-warning is-light">{{ tr.t("integrations-setup-open") }}</span>{% else if i.enabled %}<span class="tag is-success is-light">{{ tr.t("integrations-on") }}</span>{% else %}<span class="tag is-light">{{ tr.t("integrations-off") }}</span>{% endif %}</td>
+        <td><div class="admin-actions">
+          {% if !i.setup_url.is_empty() %}<p><a class="button is-small is-link" href="{{ i.setup_url }}" aria-label="{{ tr.t_var("integrations-set-up-named", "name", i.name) }}">{{ tr.t("integrations-set-up") }}</a></p>{% endif %}
+          <form method="post" action="/admin/integrations/{{ i.id }}">
+            {% if i.enabled %}
+            <input type="hidden" name="enabled" value="false">
+            <button class="button is-small is-light" type="submit" aria-label="{{ tr.t_var("integrations-switch-off-named", "name", i.name) }}">{{ tr.t("integrations-switch-off") }}</button>
+            {% else %}
+            <input type="hidden" name="enabled" value="true">
+            <button class="button is-small is-link" type="submit" aria-label="{{ tr.t_var("integrations-switch-on-named", "name", i.name) }}">{{ tr.t("integrations-switch-on") }}</button>
+            {% endif %}
+          </form>
+        </div></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  </div>
+</section>
+{% endblock %}

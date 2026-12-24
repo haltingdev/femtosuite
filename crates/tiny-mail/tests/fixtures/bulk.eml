@@ -1,0 +1,9 @@
+From: News <news@shop.example>
+To: support@example.com
+Subject: Our December deals
+Message-ID: <news.9@shop.example>
+Precedence: bulk
+List-Unsubscribe: <mailto:unsub@shop.example>
+Content-Type: text/plain
+
+Big sale.

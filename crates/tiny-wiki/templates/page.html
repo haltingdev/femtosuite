@@ -1,0 +1,114 @@
+{% extends "base.html" %}
+{% block title %}{{ title }} · Tiny Wiki{% endblock %}
+{% block current_page %}{{ id }}{% endblock %}
+{% block head %}
+<script type="application/json" id="wiki-editor-config">{{ self.editor_config()|safe }}</script>
+<script type="application/json" id="wiki-page-source">{{ self.source_json()|safe }}</script>
+{% endblock %}
+{% block content %}
+<nav class="wiki-crumbs" aria-label="{{ tr.t("crumbs-label") }}">
+  <a href="/">{{ tr.t("crumbs-home") }}</a>
+  {% for c in crumbs %}<span aria-hidden="true">/</span> <a href="{{ c.path }}">{{ c.title }}</a> {% endfor %}
+</nav>
+
+{% if let Some(b) = trash_blocked %}
+<div class="notification is-danger is-light" role="alert">
+  <p><strong>{{ tr.t("trash-blocked-title") }}</strong></p>
+  {% if b.names_any() %}
+  <p>{{ tr.t("trash-blocked-visible") }}</p>
+  <ul class="wiki-list">
+    {% for l in b.live %}<li><a href="{{ l.path }}">{{ l.title }}</a></li>{% endfor %}
+    {% for t in b.trashed %}<li>{{ t }} (<a href="/trash">{{ tr.t("trash-blocked-in-trash") }}</a>)</li>{% endfor %}
+  </ul>
+  {% if !b.live.is_empty() %}<p>{{ tr.t("trash-blocked-todo") }}</p>{% endif %}
+  {% if !b.trashed.is_empty() %}<p>{{ tr.t("trash-blocked-todo-trashed") }}</p>{% endif %}
+  {% if b.hidden %}<p>{{ tr.t("trash-blocked-hidden-too") }}</p>{% endif %}
+  {% else %}
+  <p>{{ tr.t("trash-blocked-hidden") }}</p>
+  {% endif %}
+</div>
+{% endif %}
+
+<article class="suite-panel wiki-page" aria-labelledby="page-title"
+         data-inline-page data-path="{{ path }}" data-revision="{{ revision_id }}"
+         data-parent="{{ parent_id }}" data-template="{{ is_template }}"
+         data-editor-js="/static/editor.js?v={{ crate::web::EDITOR_VERSION.as_str() }}"
+         data-editor-css="/static/editor.css?v={{ crate::web::EDITOR_VERSION.as_str() }}">
+<div class="suite-panel-body">
+<header class="wiki-page-head">
+  <div>
+    <h1 class="title is-3" id="page-title">{{ title }}</h1>
+    <p class="wiki-page-meta">{{ meta }}{% if is_template %} · <span class="tag is-light">{{ tr.t("template-tag") }}</span>{% endif %}</p>
+    {% if access.is_restricted() %}
+    <p class="access-line">
+      <svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-lock"/></svg>
+      {% if !access.restricted_to.is_empty() %}{{ tr.t_var("access-only", "groups", access.restricted_to.clone()) }}{% endif %}
+      {% if !access.inherited.is_empty() %}{% if !access.restricted_to.is_empty() %} · {% endif %}{{ access.inherited }}{% endif %}
+    </p>
+    {% endif %}
+  </div>
+  <div class="buttons are-small wiki-editing-only">
+    <span class="wiki-save-status" data-save-status role="status" aria-live="polite"></span>
+    <a class="button is-light" href="{{ path }}/edit" data-open-full hidden>{{ tr.t("inline-open-full") }}</a>
+    <button type="button" class="button is-link" data-inline-done><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-check"/></svg>{{ tr.t("inline-done") }}</button>
+  </div>
+  <div class="buttons are-small wiki-reading-only">
+    <a class="button is-link" href="{{ path }}/edit" data-inline-edit><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-edit"/></svg>{{ tr.t("button-edit") }}</a>
+    <a class="button is-light" href="{{ path }}/history"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-clock"/></svg>{{ tr.t("page-history") }}</a>
+    {% if access.is_member %}
+    <a class="button is-light" href="{{ path }}/share"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-share"/></svg>{% if share_count > 0 %}{{ tr.t_var("page-shared-count", "count", share_count) }}{% else %}{{ tr.t("page-share") }}{% endif %}</a>
+    <details class="access-menu">
+      <summary class="button is-light"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-lock"/></svg>{{ tr.t("access-button") }}</summary>
+      <form method="post" action="{{ path }}/access" class="access-panel">
+        <p class="access-title">{{ tr.t("access-title") }}</p>
+        {% if !access.inherited.is_empty() %}<p class="access-note">{{ access.inherited }}</p>{% endif %}
+        {% if access.directory_missing %}
+        <p class="access-note">{{ tr.t("access-no-directory") }}</p>
+        {% else %}
+        {% if access.groups.is_empty() %}<p class="access-note">{{ tr.t("access-no-groups") }}</p>{% endif %}
+        {% for g in access.groups %}
+        <label class="checkbox access-check"><input type="checkbox" name="group_{{ g.id }}" value="1"{% if g.checked %} checked{% endif %}> {{ g.name }}</label>
+        {% endfor %}
+        <p class="access-note">{{ tr.t("access-hint") }}</p>
+        <button type="submit" class="button is-small is-link">{{ tr.t("access-save") }}</button>
+        {% endif %}
+      </form>
+    </details>
+    {% endif %}
+    <a class="button is-light" href="/new?parent={{ id }}"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-plus"/></svg>{{ tr.t("page-add-child") }}</a>
+    {% if can_delete %}
+    <form method="post" action="{{ path }}/delete" class="inline-form">
+      <button type="submit" class="button is-danger is-light" data-confirm="{{ tr.t("page-delete-confirm") }}"
+              title="{{ tr.t("button-delete") }}" aria-label="{{ tr.t("button-delete") }}"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-trash"/></svg></button>
+    </form>
+    {% endif %}
+  </div>
+</header>
+<div class="wiki-content" data-inline-target>
+{% if html.is_empty() %}<p class="suite-empty">{{ tr.t("page-empty") }}</p>{% else %}{{ html|safe }}{% endif %}
+</div>
+</div>
+</article>
+
+{% if !children.is_empty() || !backlinks.is_empty() %}
+<div class="columns">
+{% if !children.is_empty() %}
+<div class="column">
+<section class="suite-panel" aria-labelledby="sec-children">
+  <header class="suite-panel-head"><h2 class="suite-panel-title" id="sec-children">{{ tr.t("page-children") }}</h2><span class="suite-panel-meta">{{ children.len() }}</span></header>
+  <ul class="wiki-list">{% for c in children %}<li><a href="{{ c.path }}">{{ c.title }}</a></li>{% endfor %}</ul>
+</section>
+</div>
+{% endif %}
+{% if !backlinks.is_empty() %}
+<div class="column">
+<section class="suite-panel" aria-labelledby="sec-backlinks">
+  <header class="suite-panel-head"><h2 class="suite-panel-title" id="sec-backlinks">{{ tr.t("page-backlinks") }}</h2><span class="suite-panel-meta">{{ backlinks.len() }}</span></header>
+  <ul class="wiki-list">{% for c in backlinks %}<li><a href="{{ c.path }}">{{ c.title }}</a></li>{% endfor %}</ul>
+</section>
+</div>
+{% endif %}
+</div>
+{% endif %}
+<div hx-get="/web/attachments?target=wiki:page:{{ id }}" hx-trigger="load" hx-swap="outerHTML"></div>
+{% endblock %}

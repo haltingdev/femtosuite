@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+{% block title %}{{ tr.t("nav-mailboxes") }} · Tiny CRM{% endblock %}
+{% block content %}
+<h1 class="title is-4">{{ tr.t("mailboxes-heading") }}</h1>
+<p class="has-text-grey mb-4">{{ tr.t("mailboxes-intro") }}</p>
+{% if !has_key %}
+<div class="notification is-warning is-light py-2 px-3">{{ tr.t("mailboxes-no-key") }}</div>
+{% endif %}
+
+{% if !flash.is_empty() %}
+<div class="notification {% if flash_is_error %}is-danger is-light{% else %}is-success is-light{% endif %} py-2 px-3" role="status">
+  {{ flash }}
+</div>
+{% endif %}
+
+{% if !legacy_notice.is_empty() %}
+<div class="notification is-info is-light py-2 px-3 is-flex is-align-items-center is-justify-content-space-between is-flex-wrap-wrap" role="status">
+  <span>{{ legacy_notice }}</span>
+  {% if can_convert %}
+  <form method="post" action="/mailboxes/convert-members" class="ml-3">
+    <button class="button is-small is-link" type="submit">{{ tr.t("mailbox-convert") }}</button>
+  </form>
+  {% else %}
+  <span class="has-text-grey is-size-7">{{ tr.t("mailbox-convert-admins-only") }}</span>
+  {% endif %}
+</div>
+{% endif %}
+
+<section class="suite-panel" aria-labelledby="list-title">
+  <header class="suite-panel-head">
+    <h2 class="suite-panel-title" id="list-title">{{ tr.t("mailboxes-all") }}</h2>
+    <span class="suite-panel-meta">{{ mailboxes.len() }}</span>
+    <div class="suite-panel-actions">
+      <a class="button is-small is-link" href="/mailboxes/new"
+         hx-get="/mailboxes/new" hx-target="#modal-container" hx-swap="innerHTML"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-plus"/></svg>{{ tr.t("mailbox-add") }}</a>
+    </div>
+  </header>
+{% if mailboxes.is_empty() %}
+<p class="suite-empty">{{ tr.t("mailboxes-empty") }}</p>
+{% else %}
+{% for m in mailboxes %}
+<div class="suite-source">
+  <div class="is-flex is-justify-content-space-between is-align-items-center is-flex-wrap-wrap">
+    <div>
+      <span class="has-text-weight-semibold">{{ m.name }}</span>
+      <span class="has-text-grey ml-1">&lt;{{ m.address }}&gt;</span>
+      <span class="tag is-light ml-2">{{ m.auth_label }}</span>
+      {% if m.enabled %}<span class="tag is-success is-light ml-1">{{ tr.t("mailbox-enabled") }}</span>{% else %}<span class="tag is-warning is-light ml-1">{{ tr.t("mailbox-disabled") }}</span>{% endif %}
+      {% if m.members_only %}<span class="tag is-info is-light ml-1">{{ tr.t("mailbox-members-only") }}</span>{% endif %}
+      {% if m.needs_reconnect %}<span class="tag is-danger is-light ml-1">{{ tr.t("mailbox-needs-reconnect") }}</span>{% endif %}
+      {% if m.paused %}<span class="tag is-warning is-light ml-1">{{ tr.t("mailbox-daily-limit") }}</span>{% endif %}
+    </div>
+    <div class="buttons are-small mb-0">
+      {% if m.is_oauth %}
+      <form method="post" action="/mailboxes/{{ m.id }}/oauth/start" class="mb-0">
+        <button class="button is-small is-link is-light" type="submit">{% if m.oauth_connected %}{{ tr.t("mailbox-reconnect") }}{% else %}{{ tr.t("mailbox-connect") }}{% endif %}</button>
+      </form>
+      {% endif %}
+      {% if m.can_fetch %}
+      <form method="post" action="/mailboxes/{{ m.id }}/test" class="mb-0">
+        <button class="button is-small is-light" type="submit">{{ tr.t("mailbox-test") }}</button>
+      </form>
+      <form method="post" action="/mailboxes/{{ m.id }}/fetch" class="mb-0">
+        <button class="button is-small is-link is-light" type="submit">{{ tr.t("mailbox-fetch-now") }}</button>
+      </form>
+      {% endif %}
+      <a class="button is-small is-light" href="/mailboxes/{{ m.id }}/edit"
+         hx-get="/mailboxes/{{ m.id }}/edit" hx-target="#modal-container" hx-swap="innerHTML"
+         title="{{ tr.t("mailbox-edit-action") }}" aria-label="{{ tr.t("mailbox-edit-action") }}">
+        <svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-edit"/></svg>
+      </a>
+      <form method="post" action="/mailboxes/{{ m.id }}/delete" class="mb-0"
+            data-confirm="{{ tr.t_var("mailbox-delete-confirm", "name", m.name) }}">
+        <button class="button is-small is-light" type="submit" title="{{ tr.t("mailbox-delete-action") }}" aria-label="{{ tr.t("mailbox-delete-action") }}">
+          <svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-trash"/></svg>
+        </button>
+      </form>
+    </div>
+  </div>
+  <p class="is-size-7 mt-2 mb-0 has-text-grey">
+    {% if m.server.is_empty() %}{{ tr.t("mailbox-no-server") }}{% else %}<code>{{ m.server }}</code> · {{ m.after_import_label }}{% endif %}
+    {% if m.is_oauth %} · {% if m.oauth_connected %}{{ tr.t_var("mailbox-oauth-account", "account", m.oauth_account.clone()) }}{% else %}{{ tr.t("mailbox-oauth-not-connected") }}{% endif %}{% endif %}
+    {% if !m.last_polled.is_empty() %} · {{ tr.t_var("mailbox-last-polled", "time", m.last_polled.clone()) }}{% endif %}
+  </p>
+  {% if m.paused %}
+  <p class="is-size-7 mt-1 mb-0 has-text-warning-dark">{{ tr.t("mailbox-daily-limit-reached") }}</p>
+  {% endif %}
+  {% if !m.last_error.is_empty() %}
+  <p class="is-size-7 mt-1 mb-0 has-text-danger">{{ tr.t("mailbox-last-error") }} {{ m.last_error }}</p>
+  {% endif %}
+</div>
+{% endfor %}
+{% endif %}
+</section>
+<p class="is-size-7 has-text-grey mt-3">{{ tr.t("mailboxes-redirect-uri") }} <code>{{ redirect_uri }}</code></p>
+{% endblock %}

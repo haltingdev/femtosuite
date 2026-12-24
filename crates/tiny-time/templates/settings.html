@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}{{ tr.t("suite-settings-heading") }} · Tiny Time{% endblock %}
+{% block content %}
+{{ head|safe }}
+<section class="suite-panel time-panel time-form-panel" id="weeks" aria-labelledby="sec-weeks">
+  <header class="suite-panel-head"><h2 class="suite-panel-title" id="sec-weeks">{{ tr.t("settings-weeks") }}</h2></header>
+  <form method="post" action="/settings" class="time-form">
+    <div class="field">
+      <label class="checkbox"><input type="checkbox" name="approval_required"{% if approval_required %} checked{% endif %} aria-describedby="s-approval-help"> {{ tr.t("settings-approval") }}</label>
+      <p class="help" id="s-approval-help">{{ tr.t("settings-approval-help") }}</p>
+    </div>
+    <div class="field">
+      <label class="label" for="s-rounding">{{ tr.t("settings-rounding") }}</label>
+      <div class="select"><select id="s-rounding" name="rounding_minutes" aria-describedby="s-rounding-help">
+        {% for o in rounding %}<option value="{{ o.value }}"{% if o.selected %} selected{% endif %}>{{ o.label }}</option>{% endfor %}
+      </select></div>
+      <p class="help" id="s-rounding-help">{{ tr.t("settings-rounding-help") }}</p>
+    </div>
+    <button type="submit" class="button is-link">{{ tr.t("save") }}</button>
+  </form>
+</section>
+{% endblock %}

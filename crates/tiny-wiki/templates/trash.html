@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}{{ tr.t("trash-heading") }} · Tiny Wiki{% endblock %}
+{% block content %}
+<h1 class="title is-4">{{ tr.t("trash-heading") }}</h1>
+<p class="wiki-hint">{{ tr.t_var("trash-explained", "days", days) }}</p>
+<section class="suite-panel" aria-labelledby="sec-trash">
+  <header class="suite-panel-head"><h2 class="suite-panel-title" id="sec-trash">{{ tr.t("trash-pages") }}</h2><span class="suite-panel-meta">{{ rows.len() }}</span></header>
+  {% if rows.is_empty() %}
+  <p class="suite-empty">{{ tr.t("trash-empty") }}</p>
+  {% else %}
+  <div class="table-container">
+  <table class="table is-fullwidth suite-cards">
+    <thead><tr><th>{{ tr.t("table-title") }}</th><th>{{ tr.t("table-deleted") }}</th><th>{{ tr.t("table-actions") }}</th></tr></thead>
+    <tbody>
+    {% for r in rows %}
+    <tr>
+      <td>{{ r.title }}</td>
+      <td>{{ r.at }} · {{ r.by }}</td>
+      <td class="actions-cell">
+        <form method="post" action="/trash/{{ r.id }}/restore" class="inline-form"><button type="submit" class="button is-small is-light">{{ tr.t("trash-restore") }}</button></form>
+      </td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% endif %}
+</section>
+{% endblock %}

@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% block title %}{{ tr.t("search-heading") }}{% if !q.is_empty() %}: {{ q }}{% endif %} · tiny auth{% endblock %}
+{% block search %}{{ tiny_ui::search_bar(tr)|safe }}{% endblock %}
+{% block content %}
+<h1 class="title is-4">{{ tr.t("search-heading") }}</h1>
+{{ results|safe }}
+{% endblock %}

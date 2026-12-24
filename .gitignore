@@ -1,0 +1,20 @@
+/target
+**/*.rs.bk
+*.pdb
+
+# Local SQLite databases
+*.db
+*.db-shm
+*.db-wal
+
+# tiny-files contents in dev (scripts/dev.sh, local folder store)
+/tiny-files-data/
+
+.DS_Store
+
+# Local environment / secrets (compose reads .env for TINY_DEV,
+# TINY_STACK_SECRET, TINY_ADMIN_EMAIL — never commit these)
+.env
+.env.*
+!.env.example
+.cache/

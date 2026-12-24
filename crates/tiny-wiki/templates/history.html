@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}{{ tr.t("page-history") }}: {{ title }} · Tiny Wiki{% endblock %}
+{% block content %}
+<p class="mb-4"><a href="{{ path }}" class="has-text-grey">&larr; {{ title }}</a></p>
+<h1 class="title is-4">{{ tr.t_var("history-heading", "title", title.clone()) }}</h1>
+<section class="suite-panel" aria-labelledby="sec-revs">
+  <header class="suite-panel-head"><h2 class="suite-panel-title" id="sec-revs">{{ tr.t("history-revisions") }}</h2><span class="suite-panel-meta">{{ revisions.len() }}</span></header>
+  <div class="table-container">
+  <table class="table is-fullwidth is-hoverable suite-cards">
+    <thead><tr><th>{{ tr.t("table-when") }}</th><th>{{ tr.t("table-author") }}</th><th>{{ tr.t("table-note") }}</th><th>{{ tr.t("table-actions") }}</th></tr></thead>
+    <tbody>
+    {% for r in revisions %}
+    <tr>
+      <td class="suite-data"><a href="{{ path }}/revisions/{{ r.id }}">{{ r.at }}</a>{% if r.current %} <span class="tag is-active">{{ tr.t("revision-current") }}</span>{% endif %}</td>
+      <td>{{ r.author }}</td>
+      <td>{{ r.note }}</td>
+      <td class="actions-cell">
+        <a class="button is-small is-light" href="{{ path }}/revisions/{{ r.id }}">{{ tr.t("revision-show") }}</a>
+        {% if !r.current %}
+        <form method="post" action="{{ path }}/revisions/{{ r.id }}/restore" class="inline-form">
+          <button type="submit" class="button is-small is-light" data-confirm="{{ tr.t("revision-restore-confirm") }}">{{ tr.t("revision-restore") }}</button>
+        </form>
+        {% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+{% endblock %}

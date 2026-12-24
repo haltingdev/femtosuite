@@ -1,0 +1,26 @@
+target/
+.git/
+.gitignore
+
+# Tool folders and what no build step reads: agent worktrees (each with
+# a target/ of its own, tens of GB) and the editor's npm packages (the
+# bundle in crates/tiny-wiki/assets is committed).
+.claude/
+**/node_modules/
+
+# Secrets never go into the build context (or an image layer).
+.env
+.env.*
+**/.env
+**/.env.*
+deploy/.env
+
+# Local data: databases (with WAL files and backups) and stored files.
+*.db
+*.db-shm
+*.db-wal
+**/*.db
+**/*.db-*
+**/*.db.*
+tiny-files-data/
+**/tiny-files-data/

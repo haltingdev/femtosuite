@@ -1,0 +1,47 @@
+<form method="post" action="{{ form.action }}"
+      {% if form.in_modal %}hx-post="{{ form.action }}" hx-target="#modal-container" hx-swap="innerHTML"{% endif %}>
+  <input type="hidden" name="next" value="{{ form.next }}">
+  {% if form.has_error %}<p class="has-text-danger">{{ form.error }}</p>{% endif %}
+  <div class="field">
+    <label class="label" for="deal-title">{{ tr.t("field-title") }}</label>
+    <div class="control"><input id="deal-title" class="input" name="title" value="{{ form.title }}" required></div>
+  </div>
+  <div class="field is-grouped is-grouped-multiline">
+    <div class="control">
+      <label class="label" for="deal-contact-id">{{ tr.t("field-contact") }}</label>
+      <div class="select">
+        <select id="deal-contact-id" name="contact_id">
+          {% for o in form.contact_options %}<option value="{{ o.value }}"{% if o.selected %} selected{% endif %}>{{ o.label }}</option>{% endfor %}
+        </select>
+      </div>
+    </div>
+    <div class="control">
+      <label class="label" for="deal-value">{{ tr.t("field-value") }}</label>
+      <input id="deal-value" class="input" name="value" value="{{ form.value }}" inputmode="decimal">
+    </div>
+    <div class="control">
+      <label class="label" for="deal-currency">{{ tr.t("field-currency") }}</label>
+      <div class="select">
+        <select id="deal-currency" name="currency">
+          {% for o in form.currency_options %}<option value="{{ o.value }}"{% if o.selected %} selected{% endif %}>{{ o.label }}</option>{% endfor %}
+        </select>
+      </div>
+    </div>
+    <div class="control">
+      <label class="label" for="deal-stage">{{ tr.t("field-stage") }}</label>
+      <div class="select">
+        <select id="deal-stage" name="stage">
+          {% for o in form.stage_options %}<option value="{{ o.value }}"{% if o.selected %} selected{% endif %}>{{ o.label }}</option>{% endfor %}
+        </select>
+      </div>
+    </div>
+  </div>
+  {% include "_tag_field.html" %}
+  <div class="field is-grouped mt-4">
+    <div class="control"><button class="button is-link" type="submit">{{ form.submit_label }}</button></div>
+    <div class="control">
+      <a class="button is-light" href="{{ form.cancel_url }}"
+         {% if form.in_modal %}hx-get="/web/modal/close" hx-target="#modal-container" hx-swap="innerHTML"{% endif %}>{{ tr.t("button-cancel") }}</a>
+    </div>
+  </div>
+</form>

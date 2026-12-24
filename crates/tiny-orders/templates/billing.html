@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% block title %}{{ tr.t("billing-title") }} · Tiny Orders{% endblock %}
+{% block content %}
+<p class="mb-4"><a href="/invoices" class="has-text-grey">&larr; {{ tr.t("nav-invoices") }}</a></p>
+<h1 class="title is-4">{{ tr.t("billing-title") }}</h1>
+<p class="has-text-grey mb-3 invoice-note">{{ tr.t("billing-intro") }}</p>
+{% if has_error %}<p class="notification is-danger is-light" role="alert">{{ error }}</p>{% endif %}
+
+<section class="suite-panel" aria-labelledby="sec-run">
+<header class="suite-panel-head"><h2 class="suite-panel-title" id="sec-run">{{ tr.t("billing-what") }}</h2></header>
+<div class="suite-panel-body">
+  {% if crm_down || projects_down %}<p class="has-text-warning-dark mb-3">{% if crm_down %}{{ tr.t("rates-crm-down") }} {% endif %}{% if projects_down %}{{ tr.t("rates-projects-down") }}{% endif %}</p>{% endif %}
+  <form method="get" action="/billing" class="rates-add rates-add-grid">
+    <div class="field"><label class="label" for="b-company">{{ tr.t("rates-customer") }}</label><div class="select is-fullwidth"><select id="b-company" name="crm_company_id" required>
+      {% for o in company_options %}<option value="{{ o.value }}"{% if o.selected %} selected{% endif %}>{{ o.label }}</option>{% endfor %}
+    </select></div></div>
+    <div class="field"><label class="label" for="b-project">{{ tr.t("rates-project") }}</label><div class="select is-fullwidth"><select id="b-project" name="project_id">
+      {% for o in project_options %}<option value="{{ o.value }}"{% if o.selected %} selected{% endif %}>{{ o.label }}</option>{% endfor %}
+    </select></div></div>
+    <div class="field"><label class="label" for="b-from">{{ tr.t("billing-from") }}</label><input class="input" type="date" id="b-from" name="from" value="{{ from }}" required></div>
+    <div class="field"><label class="label" for="b-to">{{ tr.t("billing-to") }}</label><input class="input" type="date" id="b-to" name="to" value="{{ to }}" required></div>
+    <div class="field"><label class="label" for="b-group">{{ tr.t("billing-group-label") }}</label><div class="select is-fullwidth"><select id="b-group" name="group">
+      {% for o in group_options %}<option value="{{ o.value }}"{% if o.selected %} selected{% endif %}>{{ o.label }}</option>{% endfor %}
+    </select></div></div>
+    <div class="field"><label class="label" for="b-currency">{{ tr.t("field-currency") }}</label><input class="input invoice-currency" id="b-currency" name="currency" value="{{ currency }}" maxlength="3"></div>
+    <div class="field"><button class="button is-link" type="submit">{{ tr.t("billing-preview") }}</button></div>
+  </form>
+</div>
+</section>
+
+{% if has_preview %}
+{% if !unpriced.is_empty() %}
+<section class="suite-panel" aria-labelledby="sec-unpriced">
+<header class="suite-panel-head"><h2 class="suite-panel-title has-text-warning-dark" id="sec-unpriced">{{ tr.t("billing-unpriced-heading") }}</h2></header>
+<div class="suite-panel-body is-flush">
+  <p class="rates-notice mb-3">{{ tr.t("billing-unpriced-help") }} <a href="/settings/rates#rates">{{ tr.t("billing-to-rates") }}</a></p>
+  <div class="table-container"><table class="table is-fullwidth rates-table">
+    <thead><tr><th>{{ tr.t("billing-date") }}</th><th class="has-text-right">{{ tr.t("billing-hours") }}</th><th>{{ tr.t("billing-who") }}</th><th>{{ tr.t("billing-work-col") }}</th></tr></thead>
+    <tbody>{% for u in unpriced %}<tr><td class="suite-data">{{ u.date }}</td><td class="suite-data has-text-right">{{ u.hours }}</td><td>{{ u.who }}</td><td>{{ u.what }}</td></tr>{% endfor %}</tbody>
+  </table></div>
+</div>
+</section>
+{% endif %}
+
+<section class="suite-panel" aria-labelledby="sec-preview">
+<header class="suite-panel-head"><h2 class="suite-panel-title" id="sec-preview">{{ tr.t("billing-preview-heading") }}</h2></header>
+<div class="suite-panel-body{% if !lines.is_empty() %} is-flush{% endif %}">
+{% if lines.is_empty() %}
+  <p class="has-text-grey">{{ tr.t("billing-none") }}</p>
+{% else %}
+  <div class="table-container"><table class="table is-fullwidth rates-table">
+    <thead><tr><th>{{ tr.t("table-description") }}</th><th>{{ tr.t("billing-period") }}</th><th class="has-text-right">{{ tr.t("billing-recorded") }}</th><th class="has-text-right">{{ tr.t("billing-billed") }}</th><th class="has-text-right">{{ tr.t("rates-price") }}</th><th class="has-text-right">{{ tr.t("table-net") }}</th></tr></thead>
+    <tbody>
+    {% for l in lines %}
+      <tr><td>{{ l.text }}<br><span class="has-text-grey is-size-7">{{ tr.t_var("billing-entries", "count", l.entries) }}</span></td>
+        <td class="suite-data is-size-7">{{ l.period }}</td>
+        <td class="suite-data has-text-right">{{ l.hours }}</td>
+        <td class="suite-data has-text-right">{{ l.billed }}</td>
+        <td class="suite-data has-text-right">{{ l.price }}</td>
+        <td class="suite-data has-text-right">{{ l.net }}</td></tr>
+    {% endfor %}
+    </tbody>
+    <tfoot><tr><th colspan="2">{{ tr.t("billing-total") }}</th><th class="suite-data has-text-right">{{ total_hours }}</th><th class="suite-data has-text-right">{{ total_billed }}</th><th></th><th class="suite-data has-text-right">{{ total_net }}</th></tr></tfoot>
+  </table></div>
+  <p class="help rates-help">{{ rounding }}</p>
+{% endif %}
+{% if !lines.is_empty() %}
+  <form method="post" action="/billing" class="billing-create">
+    <input type="hidden" name="crm_company_id" value="{{ company_id }}">
+    <input type="hidden" name="project_id" value="{{ project_id }}">
+    <input type="hidden" name="from" value="{{ from }}">
+    <input type="hidden" name="to" value="{{ to }}">
+    <input type="hidden" name="group" value="{{ group }}">
+    <input type="hidden" name="currency" value="{{ currency }}">
+    <button class="button is-link" type="submit"{% if !unpriced.is_empty() %} disabled{% endif %}>{{ tr.t("billing-create") }}</button>
+    <span class="help">{% if unpriced.is_empty() %}{{ tr.t("billing-create-help") }}{% else %}{{ tr.t_var("billing-unpriced-block", "count", unpriced.len()) }}{% endif %}</span>
+  </form>
+{% endif %}
+</div>
+</section>
+{% endif %}
+{% endblock %}

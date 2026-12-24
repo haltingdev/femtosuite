@@ -1,0 +1,266 @@
+{% extends "base.html" %}
+{% block title %}{{ heading }} · Tiny Orders{% endblock %}
+{% block content %}
+<p class="mb-4"><a href="/invoices" class="has-text-grey">&larr; {{ tr.t("invoice-back") }}</a></p>
+
+<section class="suite-panel suite-record">
+<div class="suite-panel-body">
+<div class="ticket-header">
+  <h1 class="title is-4">{{ heading }}</h1>
+  <span class="tag is-{{ status }}">{{ status_label }}</span>
+</div>
+<p class="suite-record-meta">
+  {% if !recipient.is_empty() %}{{ recipient }} · {% endif %}{% if !issued_at.is_empty() %}{{ tr.t("invoice-meta-issued") }} {{ issued_at }} · {% endif %}{% if is_credit %}{{ tr.t("credit-meta-corrects") }} <a href="/invoices/{{ corrects_id }}">{{ corrects_number }}</a>{% else %}{{ tr.t("invoice-meta-due") }} {{ due }}{% endif %}{% if has_order %} · {{ tr.t("invoice-meta-order") }} <a href="/orders/{{ order_id }}">{{ order_external_id }}</a>{% endif %}{% if quote_id != 0 %} · {{ tr.t("invoice-meta-quote") }} <a href="/quotes/{{ quote_id }}">{{ quote_number }}</a>{% endif %}
+</p>
+{% if !notice.is_empty() %}<p class="notification is-success is-light mt-3" role="status">{{ notice }}</p>{% endif %}
+{% if has_error %}<p class="notification is-danger is-light mt-3" role="alert">{{ error }}</p>{% endif %}
+</div>
+</section>
+
+{% if editing %}
+<form method="post" action="/invoices/{{ id }}" class="invoice-editor">
+{% if is_credit %}
+<section class="suite-panel" aria-labelledby="sec-recipient">
+<header class="suite-panel-head"><h2 class="suite-panel-title" id="sec-recipient">{{ tr.t("credit-draft-heading") }}</h2></header>
+<div class="suite-panel-body">
+  <p class="mb-3">{{ tr.t("credit-draft-help") }}</p>
+  <input type="hidden" name="crm_company_id" value="{{ form.company_id }}">
+  <input type="hidden" name="crm_contact_id" value="{{ form.contact_id }}">
+  <input type="hidden" name="currency" value="{{ form.currency }}">
+  <input type="hidden" name="tax_case" value="{{ form.tax_case }}">
+  <input type="hidden" name="due_date" value="{{ form.due_date }}">
+  <div class="invoice-fields">
+    <div class="field">
+      <label class="label" for="f-from">{{ tr.t("field-service-from") }}</label>
+      <input class="input" type="date" id="f-from" name="service_from" value="{{ form.service_from }}">
+    </div>
+    <div class="field">
+      <label class="label" for="f-to">{{ tr.t("field-service-to") }}</label>
+      <input class="input" type="date" id="f-to" name="service_to" value="{{ form.service_to }}">
+    </div>
+  </div>
+</div>
+</section>
+{% else %}
+<section class="suite-panel" aria-labelledby="sec-recipient">
+<header class="suite-panel-head"><h2 class="suite-panel-title" id="sec-recipient">{{ tr.t("invoice-recipient-heading") }}</h2></header>
+<div class="suite-panel-body">
+  {% if crm_down %}<p class="has-text-warning-dark mb-3">{{ tr.t("invoice-crm-down") }}</p>{% endif %}
+  <div class="invoice-fields">
+    {% include "_recipient_fields.html" %}
+    <div class="field">
+      <label class="label" for="f-from">{{ tr.t("field-service-from") }}</label>
+      <input class="input" type="date" id="f-from" name="service_from" value="{{ form.service_from }}">
+    </div>
+    <div class="field">
+      <label class="label" for="f-to">{{ tr.t("field-service-to") }}</label>
+      <input class="input" type="date" id="f-to" name="service_to" value="{{ form.service_to }}">
+    </div>
+    <div class="field">
+      <label class="label" for="f-due">{{ tr.t("field-due-date") }}</label>
+      <input class="input" type="date" id="f-due" name="due_date" value="{{ form.due_date }}" required>
+    </div>
+    {% include "_currency_tax_fields.html" %}
+  </div>
+</div>
+</section>
+{% endif %}
+
+{% include "_lines_editor.html" %}
+
+<section class="suite-panel" aria-labelledby="sec-note">
+<header class="suite-panel-head"><h2 class="suite-panel-title" id="sec-note">{{ tr.t("field-note") }}</h2></header>
+<div class="suite-panel-body">
+  <textarea class="textarea" name="note" rows="2" aria-labelledby="sec-note">{{ form.note }}</textarea>
+  <p class="help">{{ tr.t("invoice-note-help") }}</p>
+</div>
+</section>
+
+<div class="buttons invoice-actions">
+  <button class="button is-link" type="submit" name="intent" value="save">{{ tr.t("invoice-save-draft") }}</button>
+  {% if is_credit %}
+  <button class="button is-success" type="submit" name="intent" value="issue">{{ tr.t("credit-issue") }}</button>
+  <span class="has-text-grey is-size-7">{{ tr.t("credit-issue-help") }}</span>
+  {% else %}
+  <button class="button is-success" type="submit" name="intent" value="issue">{{ tr.t("invoice-issue") }}</button>
+  <span class="has-text-grey is-size-7">{{ tr.t("invoice-issue-help") }}</span>
+  {% endif %}
+</div>
+</form>
+<form method="post" action="/web/invoices/{{ id }}/delete" class="mt-3">
+  <input type="hidden" name="next" value="/invoices">
+  <button type="submit" class="button is-small is-danger is-light"
+          hx-post="/web/invoices/{{ id }}/delete" hx-confirm="{{ tr.t("invoice-delete-confirm") }}">{{ tr.t("invoice-delete-draft") }}</button>
+</form>
+{% else %}
+{% if !seller_lines.is_empty() || !buyer_lines.is_empty() %}
+<section class="suite-panel" aria-labelledby="sec-parties">
+<header class="suite-panel-head"><h2 class="suite-panel-title" id="sec-parties">{{ tr.t("invoice-parties-heading") }}</h2></header>
+<div class="suite-panel-body invoice-parties">
+  <div><h3 class="time-subhead">{{ tr.t("invoice-party-seller") }}</h3><p>{% for l in seller_lines %}{{ l }}<br>{% endfor %}</p></div>
+  <div><h3 class="time-subhead">{{ tr.t("invoice-party-buyer") }}</h3><p>{% for l in buyer_lines %}{{ l }}<br>{% endfor %}</p></div>
+</div>
+{% if !seller_lines.is_empty() %}
+<div class="suite-panel-body invoice-downloads">
+  <div class="buttons mb-1">
+    <a class="button is-small is-link" href="/invoices/{{ id }}/invoice.pdf" target="_blank" rel="noopener">{{ tr.t("invoice-download-pdf") }}</a>
+    <a class="button is-small" href="/invoices/{{ id }}/xrechnung.xml" download>{{ tr.t("invoice-download-xrechnung") }}</a>
+  </div>
+  <p class="help">{{ tr.t("invoice-download-pdf-help") }} {{ tr.t("invoice-download-xrechnung-help") }}</p>
+</div>
+{% endif %}
+</section>
+{% endif %}
+<section class="suite-panel" aria-labelledby="sec-lines">
+<header class="suite-panel-head"><h2 class="suite-panel-title" id="sec-lines">{{ tr.t("invoice-lines-heading") }}</h2></header>
+<div class="suite-panel-body is-flush">
+{% if lines.is_empty() %}
+<p class="has-text-grey">{{ tr.t("invoice-no-lines") }}</p>
+{% else %}
+{% include "_lines_table.html" %}
+{% endif %}
+<div class="invoice-editor-foot">
+  <p class="has-text-grey is-size-7">{{ tax_case_label }}{% if !service_period.is_empty() %} · {{ tr.t("invoice-meta-service") }} {{ service_period }}{% endif %}</p>
+  {% include "_invoice_totals.html" %}
+</div>
+</div>
+</section>
+{% if !note.is_empty() %}
+<section class="suite-panel" aria-labelledby="sec-note">
+<header class="suite-panel-head"><h2 class="suite-panel-title" id="sec-note">{{ tr.t("field-note") }}</h2></header>
+<div class="suite-panel-body"><p class="invoice-note">{{ note }}</p></div>
+</section>
+{% endif %}
+{% if let Some(b) = balance %}
+<section class="suite-panel" id="payments" aria-labelledby="sec-payments">
+<header class="suite-panel-head"><h2 class="suite-panel-title" id="sec-payments">{{ tr.t("payments-heading") }}</h2></header>
+<div class="suite-panel-body invoice-payments">
+  <dl class="invoice-totals">
+    <dt>{{ tr.t("payments-gross") }}</dt><dd class="suite-data">{{ b.gross }}</dd>
+    {% if b.has_credit %}<dt>{{ tr.t("payments-credited") }}</dt><dd class="suite-data">− {{ b.credited }}</dd>{% endif %}
+    <dt>{{ tr.t("payments-paid") }}</dt><dd class="suite-data">− {{ b.paid }}</dd>
+    <dt class="invoice-gross">{% if b.owed_back %}{{ tr.t("payments-owed-back") }}{% else %}{{ tr.t("payments-open") }}{% endif %}</dt>
+    <dd class="suite-data invoice-gross{% if b.owed_back %} has-text-danger-dark{% endif %}">{{ b.open }}</dd>
+  </dl>
+  <div class="invoice-payments-main">
+  {% if payments.is_empty() %}
+  <p class="has-text-grey">{{ tr.t("payments-none") }}</p>
+  {% else %}
+  <table class="table is-fullwidth is-narrow">
+    <thead><tr><th>{{ tr.t("payments-date") }}</th><th class="has-text-right">{{ tr.t("table-amount") }}</th><th>{{ tr.t("field-note") }}</th><th class="is-hidden-mobile">{{ tr.t("payments-by") }}</th>{% if can_record %}<th><span class="is-sr-only">{{ tr.t("table-remove") }}</span></th>{% endif %}</tr></thead>
+    <tbody>
+    {% for p in payments %}
+      <tr>
+        <td class="suite-data">{{ p.date }}</td>
+        <td class="suite-data has-text-right">{% if p.is_refund %}{{ tr.t("payments-refund") }} {% endif %}{{ p.amount }}</td>
+        <td>{{ p.note }}{% if p.from_bank %} <span class="tag is-light">{{ tr.t("bank-from-bank") }}</span>{% endif %}</td>
+        <td class="has-text-grey is-size-7 is-hidden-mobile">{{ p.by }}</td>
+        {% if can_record %}<td class="actions-cell">
+          <form method="post" action="/web/invoices/{{ id }}/payments/{{ p.id }}/delete" class="inline-form">
+            <button type="submit" class="button is-small is-danger is-light"
+                    hx-post="/web/invoices/{{ id }}/payments/{{ p.id }}/delete" hx-confirm="{{ tr.t("payments-delete-confirm") }}"
+                    title="{{ tr.t("payments-delete") }}" aria-label="{{ tr.t("payments-delete") }}"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-trash"/></svg></button>
+          </form>
+        </td>{% endif %}
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+  {% if can_record && !b.settled %}
+  <form method="post" action="/web/invoices/{{ id }}/payments" class="invoice-pay">
+    <div class="field"><label class="label" for="pay-date">{{ tr.t("payments-date") }}</label>
+      <input class="input" type="date" id="pay-date" name="paid_on" value="{{ pay_date }}" required></div>
+    <div class="field"><label class="label" for="pay-amount">{{ tr.t("table-amount") }}</label>
+      <input class="input invoice-num" id="pay-amount" name="amount" value="{{ pay_amount }}" inputmode="decimal" required></div>
+    <div class="field invoice-pay-note"><label class="label" for="pay-note">{{ tr.t("field-note") }}</label>
+      <input class="input" id="pay-note" name="note" maxlength="2000"></div>
+    <div class="field"><button class="button is-success" type="submit">{% if b.owed_back %}{{ tr.t("payments-record-refund") }}{% else %}{{ tr.t("payments-record") }}{% endif %}</button></div>
+  </form>
+  <p class="help">{% if b.owed_back %}{{ tr.t("payments-refund-help") }}{% else %}{{ tr.t("payments-help") }}{% endif %}</p>
+  {% endif %}
+  </div>
+</div>
+</section>
+{% if !credit_notes.is_empty() || can_credit_full || can_credit_partial %}
+<section class="suite-panel" aria-labelledby="sec-credits">
+<header class="suite-panel-head"><h2 class="suite-panel-title" id="sec-credits">{{ tr.t("credits-heading") }}</h2></header>
+<div class="suite-panel-body">
+  {% if !credit_notes.is_empty() %}
+  <table class="table is-fullwidth is-narrow">
+    <tbody>
+    {% for c in credit_notes %}
+      <tr>
+        <td class="suite-data"><a href="/invoices/{{ c.id }}"><strong>{{ c.number }}</strong></a></td>
+        <td><span class="tag is-{{ c.status }}">{{ c.status_label }}</span></td>
+        <td class="has-text-grey is-size-7">{{ c.date }}</td>
+        <td class="suite-data has-text-right">{{ c.amount }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+  {% if can_credit_full || can_credit_partial %}
+  <div class="buttons invoice-actions">
+    {% if can_credit_full %}
+    <form method="post" action="/web/invoices/{{ id }}/credit-notes" class="inline-form">
+      <input type="hidden" name="full" value="1">
+      <button class="button is-danger is-light" type="submit"
+              hx-post="/web/invoices/{{ id }}/credit-notes" hx-vals='{"full": "1"}' hx-confirm="{{ tr.t("credit-full-confirm") }}">{{ tr.t("credit-full") }}</button>
+    </form>
+    {% endif %}
+    {% if can_credit_partial %}
+    <form method="post" action="/web/invoices/{{ id }}/credit-notes" class="inline-form">
+      <button class="button is-light" type="submit">{{ tr.t("credit-partial") }}</button>
+    </form>
+    {% endif %}
+  </div>
+  <p class="help">{{ tr.t("credits-help") }}{% if can_credit_full %} {{ tr.t("credits-help-full") }}{% endif %}</p>
+  {% endif %}
+</div>
+</section>
+{% endif %}
+{% endif %}
+{% if can_send || !sends.is_empty() %}
+<section class="suite-panel" aria-labelledby="sec-send">
+<header class="suite-panel-head"><h2 class="suite-panel-title" id="sec-send">{{ tr.t("invoice-send-heading") }}</h2></header>
+<div class="suite-panel-body">
+  {% if can_send %}
+  {% if has_mailbox %}
+  <form method="post" action="/web/invoices/{{ id }}/send" class="invoice-send">
+    <div class="field"><label class="label" for="send-to">{{ tr.t("invoice-send-to") }}</label>
+      <input class="input" type="email" id="send-to" name="to" value="{{ send_to }}" required></div>
+    <label class="checkbox"><input type="checkbox" name="include_xml" value="1" {% if send_xml %}checked{% endif %}> {{ tr.t("invoice-send-xml") }}</label>
+    <p class="help">{{ tr.t("invoice-send-help") }}</p>
+    <div class="buttons mt-2"><button class="button is-link" type="submit">{% if sends.is_empty() %}{{ tr.t("invoice-send-button") }}{% else %}{{ tr.t("invoice-send-again") }}{% endif %}</button></div>
+  </form>
+  {% else %}
+  <p class="has-text-grey">{{ tr.t("invoice-send-no-mailbox-hint") }} <a href="/settings#sending">{{ tr.t("nav-settings") }}</a></p>
+  {% endif %}
+  {% endif %}
+  {% include "_send_log.html" %}
+</div>
+</section>
+{% endif %}
+{% endif %}
+{% if series_id > 0 || can_repeat %}
+<section class="suite-panel" aria-labelledby="sec-series">
+<header class="suite-panel-head"><h2 class="suite-panel-title" id="sec-series">{{ tr.t("recurring-panel-heading") }}</h2></header>
+<div class="suite-panel-body">
+  {% if series_id > 0 %}
+  <p class="mb-2">{{ tr.t("recurring-from-series") }} <a href="/recurring/{{ series_id }}">{{ series_name }}</a></p>
+  {% if can_repeat %}
+  <form method="post" action="/web/recurring/{{ series_id }}/take/{{ id }}">
+    <button class="button is-small" type="submit">{{ tr.t("recurring-take-template") }}</button>
+    <p class="help">{{ tr.t("recurring-take-template-help") }}</p>
+  </form>
+  {% endif %}
+  {% else %}
+  <a class="button is-small" href="/recurring/new?from_invoice={{ id }}">{{ tr.t("recurring-repeat") }}</a>
+  <p class="help">{{ tr.t("recurring-repeat-help") }}</p>
+  {% endif %}
+</div>
+</section>
+{% endif %}
+<div hx-get="/web/attachments?target=orders:invoice:{{ id }}" hx-trigger="load" hx-swap="outerHTML"></div>
+{% endblock %}

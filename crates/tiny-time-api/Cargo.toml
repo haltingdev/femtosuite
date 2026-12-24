@@ -1,0 +1,15 @@
+[package]
+name = "tiny-time-api"
+description = "REST API contract types for tiny-time — shared by the server, its client and apps showing hours"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+schemars.workspace = true
+serde.workspace = true
+# Only for the FromRow derive on row types; no runtime needed here.
+sqlx = { version = "0.9", default-features = false, features = ["macros", "sqlite"] }
+
+[lints]
+workspace = true

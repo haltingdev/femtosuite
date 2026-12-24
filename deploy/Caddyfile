@@ -1,0 +1,59 @@
+# Reverse proxy for the Tiny suite on a VPS (ADR 27). One subdomain per
+# app; Caddy obtains and renews the certificates automatically and
+# passes X-Forwarded-Proto / X-Forwarded-Host, which the apps use to
+# build sign-in redirects (ADR 23).
+{
+	email {$ACME_EMAIL}
+}
+
+(common) {
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		# Only where the app set none (the apps set their own). Not
+		# "same-origin": the attachments panel posts uploads to the files
+		# app, and the browser would send them with "Origin: null".
+		?Referrer-Policy "strict-origin-when-cross-origin"
+		X-Frame-Options "DENY"
+		-Server
+	}
+}
+
+crm.{$TINY_DOMAIN} {
+	import common
+	reverse_proxy crm:3000
+}
+
+projects.{$TINY_DOMAIN} {
+	import common
+	reverse_proxy projects:3001
+}
+
+# Also serves public share links (/s/…, ADR 34) to people without an account.
+wiki.{$TINY_DOMAIN} {
+	import common
+	reverse_proxy wiki:3005
+}
+
+# Uploads up to TINY_FILES_MAX_MB per file (5 GB by default); Caddy sets
+# no body limit or read timeout, and both directions stream through.
+files.{$TINY_DOMAIN} {
+	import common
+	reverse_proxy files:3006
+}
+
+time.{$TINY_DOMAIN} {
+	import common
+	reverse_proxy time:3004
+}
+
+orders.{$TINY_DOMAIN} {
+	import common
+	reverse_proxy orders:3002
+}
+
+auth.{$TINY_DOMAIN} {
+	import common
+	reverse_proxy auth:3003
+}

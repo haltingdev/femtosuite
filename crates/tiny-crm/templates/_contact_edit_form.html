@@ -1,0 +1,42 @@
+<form method="post" action="{{ form.action }}"
+      {% if form.in_modal %}hx-post="{{ form.action }}" hx-target="#modal-container" hx-swap="innerHTML"{% endif %}>
+  <input type="hidden" name="next" value="{{ form.next }}">
+  {% if form.has_error %}<p class="has-text-danger">{{ form.error }}</p>{% endif %}
+  <div class="field">
+    <label class="label" for="contact-name">{{ tr.t("field-name") }}</label>
+    <div class="control"><input id="contact-name" class="input" name="name" value="{{ form.name }}" required></div>
+  </div>
+  <div class="field">
+    <label class="label" for="contact-company-id">{{ tr.t("field-company") }}</label>
+    <div class="control">
+      <div class="select">
+        <select id="contact-company-id" name="company_id">
+          {% for o in form.company_options %}<option value="{{ o.value }}"{% if o.selected %} selected{% endif %}>{{ o.label }}</option>{% endfor %}
+        </select>
+      </div>
+    </div>
+  </div>
+  <div class="field is-grouped is-grouped-multiline">
+    <div class="control">
+      <label class="label" for="contact-email">{{ tr.t("field-email") }}</label>
+      <input id="contact-email" class="input" type="email" name="email" value="{{ form.email }}">
+    </div>
+    <div class="control">
+      <label class="label" for="contact-phone">{{ tr.t("field-phone") }}</label>
+      <input id="contact-phone" class="input" name="phone" value="{{ form.phone }}">
+    </div>
+  </div>
+  {% include "_tag_field.html" %}
+  <div class="field">
+    <label class="label" for="contact-notes">{{ tr.t("field-notes") }}</label>
+    <div class="control"><textarea id="contact-notes" class="textarea" name="notes" rows="3">{{ form.notes }}</textarea></div>
+  </div>
+  {% include "_billing_fields.html" %}
+  <div class="field is-grouped mt-4">
+    <div class="control"><button class="button is-link" type="submit">{{ form.submit_label }}</button></div>
+    <div class="control">
+      <a class="button is-light" href="{{ form.cancel_url }}"
+         {% if form.in_modal %}hx-get="/web/modal/close" hx-target="#modal-container" hx-swap="innerHTML"{% endif %}>{{ tr.t("button-cancel") }}</a>
+    </div>
+  </div>
+</form>

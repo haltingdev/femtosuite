@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}{{ tr.t("reminders-title") }} · Tiny Orders{% endblock %}
+{% block content %}
+<p class="mb-4"><a href="/invoices" class="has-text-grey">&larr; {{ tr.t("nav-invoices") }}</a></p>
+<h1 class="title is-4">{{ tr.t("reminders-title") }}</h1>
+<p class="has-text-grey mb-3">{{ tr.t("reminders-intro") }}</p>
+{% if !bank_through.is_empty() %}<p class="mb-3">{% if can_record %}<a href="/bank">{{ bank_through }}</a>{% else %}{{ bank_through }}{% endif %}</p>{% endif %}
+{% if !notice.is_empty() %}<p class="notification is-success is-light" role="status">{{ notice }}</p>{% endif %}
+{% if !error.is_empty() %}<p class="notification is-danger is-light" role="alert">{{ error }}</p>{% endif %}
+{% if can_issue && !has_mailbox %}<p class="has-text-grey mb-3">{{ tr.t("invoice-send-no-mailbox-hint") }} <a href="/settings#sending">{{ tr.t("nav-settings") }}</a></p>{% endif %}
+{% if rows.is_empty() %}
+<p class="suite-empty">{{ tr.t("reminders-empty") }}</p>
+{% else %}
+<div class="table-container">
+  <table class="table is-fullwidth is-striped suite-cards">
+    <thead>
+      <tr><th>{{ tr.t("table-number") }}</th><th>{{ tr.t("table-customer") }}</th><th>{{ tr.t("reminders-open") }}</th><th>{{ tr.t("table-due") }}</th><th>{{ tr.t("reminders-last-heading") }}</th><th>{{ tr.t("table-actions") }}</th></tr>
+    </thead>
+    <tbody>
+      {% for r in rows %}
+      <tr>
+        <td data-label="{{ tr.t("table-number") }}"><a href="/invoices/{{ r.id }}">{{ r.number }}</a></td>
+        <td data-label="{{ tr.t("table-customer") }}">{{ r.customer }}</td>
+        <td data-label="{{ tr.t("reminders-open") }}">{{ r.open }}</td>
+        <td data-label="{{ tr.t("table-due") }}">{{ r.due_date }} <span class="has-text-danger is-size-7">{{ tr.t_var("reminders-days-overdue", "days", r.days_overdue) }}</span></td>
+        <td data-label="{{ tr.t("reminders-last-heading") }}">{% if r.last.is_empty() %}<span class="has-text-grey">{{ tr.t("reminders-none-yet") }}</span>{% else %}{{ r.last }}{% endif %}</td>
+        <td data-label="{{ tr.t("table-actions") }}">
+          {% if r.next_label.is_empty() %}<span class="has-text-grey">{{ tr.t("reminders-all-sent") }}</span>
+          {% else if !r.wait.is_empty() %}<span class="has-text-grey">{{ r.wait }}</span>
+          {% else if can_issue && has_mailbox %}
+          <form method="post" action="/web/invoices/{{ r.id }}/remind"><input type="hidden" name="level" value="{{ r.next_level }}"><button class="button is-small is-link" type="submit">{{ r.next_label }}</button></form>
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+{% endblock %}

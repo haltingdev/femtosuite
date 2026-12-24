@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% block title %}{{ project.name }} · Tiny Projects{% endblock %}
+{% block content %}
+<p class="mb-4"><a href="/projects" class="has-text-grey">&larr; {{ tr.t("projects-all") }}</a></p>
+
+<section class="suite-panel suite-record">
+<div class="suite-panel-body">
+<div class="ticket-header">
+  <h1 class="title is-4">{{ project.name }}</h1>
+  <span class="tag is-{{ project.status }}">{{ tr.t_enum("status", project.status) }}</span>
+  {% if access.is_member %}
+  <details class="access-menu">
+    <summary class="button is-small is-light"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-lock"/></svg>{{ tr.t("access-button") }}</summary>
+    <form method="post" action="/projects/{{ project.id }}/access" class="access-panel">
+      <p class="access-title">{{ tr.t("access-title") }}</p>
+      {% if access.directory_missing %}
+      <p class="access-note">{{ tr.t("access-no-directory") }}</p>
+      {% else %}
+      {% if access.groups.is_empty() %}<p class="access-note">{{ tr.t("access-no-groups") }}</p>{% endif %}
+      {% for g in access.groups %}
+      <label class="checkbox access-check"><input type="checkbox" name="group_{{ g.id }}" value="1"{% if g.checked %} checked{% endif %}> {{ g.name }}</label>
+      {% endfor %}
+      <p class="access-note">{{ tr.t("access-hint") }}</p>
+      <button type="submit" class="button is-small is-link">{{ tr.t("access-save") }}</button>
+      {% endif %}
+    </form>
+  </details>
+  <a class="button is-small is-light" href="/projects/{{ project.id }}/edit?edit=/projects/{{ project.id }}"
+     hx-get="/projects/{{ project.id }}/edit?edit=/projects/{{ project.id }}"
+     hx-target="#modal-container" hx-swap="innerHTML" title="{{ tr.t("button-edit") }}" aria-label="{{ tr.t("button-edit") }}"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-edit"/></svg></a>
+  <form method="post" action="/web/projects/{{ project.id }}/delete" class="inline-form">
+    <input type="hidden" name="next" value="/projects">
+    <button type="submit" class="button is-small is-danger is-light"
+            hx-post="/web/projects/{{ project.id }}/delete"
+            hx-confirm="{% if access.restricted_to.is_empty() %}{{ tr.t("project-delete-confirm") }}{% else %}{{ tr.t("project-delete-confirm-restricted") }}{% endif %}" title="{{ tr.t("button-delete") }}" aria-label="{{ tr.t("button-delete") }}"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-trash"/></svg></button>
+  </form>
+  {% endif %}
+</div>
+{% if !access.restricted_to.is_empty() %}
+<p class="access-line project-access-line"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-lock"/></svg>{{ tr.t_var("access-only", "groups", access.restricted_to.clone()) }}</p>
+{% endif %}
+{% if !customer.is_empty() || !budget.is_empty() %}
+<p class="suite-record-meta project-facts">{% if !customer.is_empty() %}<span>{{ tr.t("project-field-customer") }}: <strong>{{ customer }}</strong></span>{% endif %}{% if !budget.is_empty() %}<span>{{ tr.t("project-field-budget") }}: <strong>{{ budget }}</strong></span>{% endif %}</p>
+{% endif %}
+{% if has_description %}
+<p class="suite-record-meta">{{ project.description }}</p>
+{% endif %}
+</div>
+</section>
+
+<section class="suite-panel" aria-labelledby="sec-tasks">
+<header class="suite-panel-head">
+  <h2 class="suite-panel-title" id="sec-tasks">{{ tr.t("nav-tasks") }}</h2>
+  <span class="suite-panel-meta">{{ tasks.len() }}</span>
+  <div class="suite-panel-actions">
+    <a class="button is-small is-link" href="/tasks/new?project_id={{ project.id }}&amp;next=/projects/{{ project.id }}"
+       hx-get="/tasks/new?project_id={{ project.id }}&amp;next=/projects/{{ project.id }}" hx-target="#modal-container" hx-swap="innerHTML"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-plus"/></svg>{{ tr.t("task-add") }}</a>
+  </div>
+</header>
+<div class="suite-panel-body is-flush">
+<div class="table-container">
+  <table class="table is-fullwidth is-striped is-hoverable suite-cards">
+    <thead>
+      <tr><th>{{ tr.t("table-title") }}</th><th>{{ tr.t("table-project") }}</th><th>{{ tr.t("table-priority") }}</th><th>{{ tr.t("table-due") }}</th><th>{{ tr.t("table-status") }}</th>{% if crm_up %}<th>{{ tr.t("table-crm-contact") }}</th><th class="is-hidden-mobile">{{ tr.t("table-crm-deal") }}</th>{% endif %}<th>{{ tr.t("table-actions") }}</th></tr>
+    </thead>
+    <tbody id="task-rows">
+      {% for task in tasks %}{% include "_task_row.html" %}{% endfor %}
+    </tbody>
+  </table>
+</div>
+</div>
+</section>
+<div hx-get="/web/time-hours?project={{ project.id }}" hx-trigger="load" hx-swap="outerHTML"></div>
+<div hx-get="/web/attachments?target=projects:project:{{ project.id }}" hx-trigger="load" hx-swap="outerHTML"></div>
+<div hx-get="/web/wiki-mentions?target=projects:project:{{ project.id }}" hx-trigger="load" hx-swap="outerHTML"></div>
+{% endblock %}

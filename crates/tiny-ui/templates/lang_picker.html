@@ -1,0 +1,16 @@
+<div class="app-picker-backdrop" hx-get="/web/lang-picker/close" hx-target="#lang-picker-menu" hx-swap="innerHTML"></div>
+<div class="app-picker-menu" role="menu">
+  <p class="app-picker-title">{{ tr.t("lang-picker-title") }}</p>
+  {% for e in entries %}
+  <form method="post" action="/web/lang/{{ e.tag }}" class="app-picker-form">
+    <button type="submit" class="app-picker-item{% if e.current %} is-current{% endif %}" role="menuitem" lang="{{ e.tag }}"{% if e.current %} aria-current="true"{% endif %}>
+      <svg class="suite-flag" aria-hidden="true"><use href="/static/icons.svg#{{ e.flag }}"/></svg>
+      <span>{{ e.name }}</span>
+      {% if e.current %}<svg class="suite-icon app-picker-check" aria-hidden="true"><use href="/static/icons.svg#i-check"/></svg>{% endif %}
+    </button>
+  </form>
+  {% endfor %}
+  {% if has_settings %}
+  <a class="app-picker-item" href="{{ settings_url }}" role="menuitem">{{ tr.t("lang-picker-settings") }}</a>
+  {% endif %}
+</div>

@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block title %}{{ tr.t("wt-heading") }} {{ month_label }} · Tiny Time{% endblock %}
+{% block content %}
+<section class="suite-panel time-panel" aria-labelledby="wt-heading">
+  <header class="suite-panel-head time-head">
+    <h1 class="suite-panel-title" id="wt-heading">{{ tr.t("wt-heading") }} <span class="time-range">{% if !own %}{{ person }} · {% endif %}{{ month_label }}</span></h1>
+    <nav class="time-weeknav" aria-label="{{ tr.t("month-nav-label") }}">
+      <a class="button is-small is-light" href="/worktime?month={{ prev }}{% if !own %}&amp;user={{ user_id }}{% endif %}" aria-label="{{ tr.t("month-prev") }}" title="{{ tr.t("month-prev") }}">‹</a>
+      <a class="button is-small is-light" href="/worktime?month={{ next }}{% if !own %}&amp;user={{ user_id }}{% endif %}" aria-label="{{ tr.t("month-next") }}" title="{{ tr.t("month-next") }}">›</a>
+      <a class="button is-small is-white" href="{{ csv_url }}">{{ tr.t("statement-csv") }}</a>
+      <button type="button" class="button is-small is-white" data-print>{{ tr.t("statement-print") }}</button>
+    </nav>
+  </header>
+  {% if !people.is_empty() %}
+  <form method="get" action="/worktime" class="time-close time-person-pick">
+    <input type="hidden" name="month" value="{{ month }}">
+    <label class="label is-small" for="wt-user">{{ tr.t("field-person") }}</label>
+    <div class="select is-small"><select id="wt-user" name="user" data-autosubmit>
+      {% for o in people %}<option value="{{ o.value }}"{% if o.selected %} selected{% endif %}>{{ o.label }}</option>{% endfor %}
+    </select></div>
+    <button type="submit" class="button is-small is-light">{{ tr.t("wt-show") }}</button>
+  </form>
+  {% endif %}
+  <dl class="time-figures">
+    <div><dt>{{ tr.t("statement-worked") }}</dt><dd>{{ worked }}</dd></div>
+    <div class="{{ warning_class }}"><dt>{{ tr.t("wt-warning-days") }}</dt><dd>{{ warning_days }}</dd></div>
+  </dl>
+  <div class="table-container">
+  <table class="table is-fullwidth time-table time-days time-worktime">
+    <thead><tr>
+      <th scope="col">{{ tr.t("field-date") }}</th>
+      <th scope="col" class="time-num">{{ tr.t("wt-start") }}</th>
+      <th scope="col" class="time-num">{{ tr.t("wt-end") }}</th>
+      <th scope="col" class="time-num">{{ tr.t("wt-breaks") }}</th>
+      <th scope="col" class="time-num">{{ tr.t("statement-worked") }}</th>
+      <th scope="col" class="time-num">{{ tr.t("wt-rest") }}</th>
+      <th scope="col">{{ tr.t("wt-warnings") }}</th>
+    </tr></thead>
+    <tbody>
+      {% for r in rows %}
+      <tr class="{{ r.class }}">
+        <td class="time-nowrap">{{ r.label }}</td>
+        <td class="time-num">{{ r.start }}</td>
+        <td class="time-num">{{ r.end }}</td>
+        <td class="time-num">{{ r.breaks }}</td>
+        <td class="time-num">{{ r.worked }}</td>
+        <td class="time-num">{{ r.rest }}</td>
+        <td>{% if !r.note.is_empty() %}<span class="time-muted">{{ r.note }}</span> {% endif %}{% for w in r.warnings %}<span class="tag is-warning is-light time-warn">{{ w }}</span> {% endfor %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <p class="time-hint">{{ tr.t("wt-hint") }}</p>
+</section>
+{% endblock %}

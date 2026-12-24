@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}{{ tr.t("entries-heading") }} · Tiny Time{% endblock %}
+{% block content %}
+<section class="suite-panel time-panel" aria-labelledby="entries-heading">
+  <header class="suite-panel-head time-head">
+    <h1 class="suite-panel-title" id="entries-heading">{{ tr.t("entries-heading") }}</h1>
+    <a class="button is-small is-link" href="/entries/new">{{ tr.t("entry-new") }}</a>
+  </header>
+  <form method="get" action="/entries" class="time-filters">
+    <div class="field"><label class="label is-small" for="f-from">{{ tr.t("filter-from") }}</label><input class="input is-small" type="date" id="f-from" name="from" value="{{ from }}"></div>
+    <div class="field"><label class="label is-small" for="f-to">{{ tr.t("filter-to") }}</label><input class="input is-small" type="date" id="f-to" name="to" value="{{ to }}"></div>
+    <div class="field"><label class="label is-small" for="f-status">{{ tr.t("field-status") }}</label><div class="select is-small"><select id="f-status" name="status">
+      {% for o in status_options %}<option value="{{ o.value }}"{% if o.selected %} selected{% endif %}>{{ o.label }}</option>{% endfor %}
+    </select></div></div>
+    {% if show_person %}
+    <div class="field"><label class="label is-small" for="f-user">{{ tr.t("field-person") }}</label><div class="select is-small"><select id="f-user" name="user">
+      {% for o in people %}<option value="{{ o.value }}"{% if o.selected %} selected{% endif %}>{{ o.label }}</option>{% endfor %}
+    </select></div></div>
+    {% endif %}
+    <button type="submit" class="button is-small is-light">{{ tr.t("filter-apply") }}</button>
+  </form>
+  <div class="table-container">
+  <table class="table is-fullwidth time-table suite-cards">
+    <thead><tr>
+      <th scope="col">{{ tr.t("field-date") }}</th>
+      {% if show_person %}<th scope="col">{{ tr.t("field-person") }}</th>{% endif %}
+      <th scope="col">{{ tr.t("field-work") }}</th>
+      <th scope="col">{{ tr.t("field-description") }}</th>
+      <th scope="col" class="time-num">{{ tr.t("field-duration") }}</th>
+      <th scope="col">{{ tr.t("field-status") }}</th>
+      <th scope="col"><span class="is-sr-only">{{ tr.t("actions") }}</span></th>
+    </tr></thead>
+    <tbody>
+      {% for r in rows %}
+      <tr>
+        <td class="time-nowrap">{{ r.date }}{% if !r.times.is_empty() %}<br><span class="time-muted">{{ r.times }}</span>{% endif %}</td>
+        {% if show_person %}<td>{{ r.person }}</td>{% endif %}
+        <td>{{ r.work }}</td>
+        <td>{{ r.description }}{% if !r.return_note.is_empty() %}<br><span class="time-muted">{{ tr.t("week-returned") }} {{ r.return_note }}</span>{% endif %}</td>
+        <td class="time-num">{{ r.duration }}{% if !r.billable %}<br><span class="time-muted">{{ tr.t("not-billable") }}</span>{% endif %}</td>
+        <td><span class="tag time-status is-{{ r.status }}">{{ tr.t_enum("status", r.status) }}</span></td>
+        <td class="time-row-actions">{% if r.can_edit %}<a class="button is-small is-white" href="/entries/{{ r.id }}/edit">{{ tr.t("edit") }}</a>{% endif %}</td>
+      </tr>
+      {% endfor %}
+      {% if rows.is_empty() %}<tr><td colspan="7" class="time-empty">{{ tr.t("entries-empty") }}</td></tr>{% endif %}
+    </tbody>
+    <tfoot><tr>
+      <th scope="row" colspan="{% if show_person %}4{% else %}3{% endif %}">{{ tr.t("total") }} <span class="time-muted">{{ tr.t_var("billable-share", "minutes", billable_total.as_str()) }}</span></th>
+      <td class="time-num"><strong>{{ total }}</strong></td><td colspan="2"></td>
+    </tr></tfoot>
+  </table>
+  </div>
+</section>
+{% endblock %}

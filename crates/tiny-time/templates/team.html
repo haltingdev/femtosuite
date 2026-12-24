@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}{{ tr.t("team-heading") }} · Tiny Time{% endblock %}
+{% block content %}
+<section class="suite-panel time-panel" aria-labelledby="team-heading">
+  <header class="suite-panel-head"><h1 class="suite-panel-title" id="team-heading">{{ tr.t("team-heading") }}</h1></header>
+  <div class="table-container">
+  <table class="table is-fullwidth time-table suite-cards">
+    <thead><tr>
+      <th scope="col">{{ tr.t("field-person") }}</th>
+      <th scope="col">{{ tr.t("team-model") }}</th>
+      <th scope="col" class="time-num">{{ tr.t_var("team-balance", "month", last_month.as_str()) }}</th>
+      <th scope="col">{{ tr.t("team-last-closed") }}</th>
+    </tr></thead>
+    <tbody>
+      {% for r in rows %}
+      <tr>
+        <td><a href="/team/{{ r.user_id }}">{{ r.person }}</a></td>
+        <td>{{ r.model }}</td>
+        <td class="time-num">{{ r.balance }}</td>
+        <td>{{ r.last_closed }}</td>
+      </tr>
+      {% endfor %}
+      {% if rows.is_empty() %}<tr><td colspan="4" class="time-empty">{{ tr.t("team-empty") }}</td></tr>{% endif %}
+    </tbody>
+  </table>
+  </div>
+  <p class="time-hint">{{ tr.t("team-hint") }}</p>
+</section>
+{% endblock %}

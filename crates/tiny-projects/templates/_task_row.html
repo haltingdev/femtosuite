@@ -1,0 +1,37 @@
+<tr id="task-row-{{ task.id }}">
+  <td>{{ task.title }}</td>
+  <td>{{ task.project }}</td>
+  <td><span class="tag is-{{ task.priority }}">{{ tr.t_enum("priority", task.priority) }}</span></td>
+  <td class="suite-data">{{ task.due }}</td>
+  <td class="status-cell">
+    <form method="post" action="/web/tasks/{{ task.id }}/status" class="inline-form"
+          hx-post="/web/tasks/{{ task.id }}/status" hx-trigger="change" hx-swap="none">
+      <input type="hidden" name="next" value="{{ task.next }}">
+      <div class="select is-small">
+        <select name="status" aria-label="{{ tr.t_var("task-status-of", "title", task.title.as_str()) }}">
+          <option value="todo"{% if task.status == "todo" %} selected{% endif %}>{{ tr.t_enum("status", "todo") }}</option>
+          <option value="doing"{% if task.status == "doing" %} selected{% endif %}>{{ tr.t_enum("status", "doing") }}</option>
+          <option value="done"{% if task.status == "done" %} selected{% endif %}>{{ tr.t_enum("status", "done") }}</option>
+        </select>
+      </div>
+      <noscript><button type="submit" class="button is-small is-light">{{ tr.t("button-save") }}</button></noscript>
+    </form>
+  </td>
+  {% if task.show_crm %}
+  <td>{{ task.crm_contact }}</td>
+  <td class="is-hidden-mobile">{{ task.crm_deal }}</td>
+  {% endif %}
+  <td class="actions-cell">
+    <a class="button is-small is-light" href="/tasks/{{ task.id }}/edit?edit={{ task.next }}"
+       hx-get="/tasks/{{ task.id }}/edit?edit={{ task.next }}"
+       hx-target="#modal-container" hx-swap="innerHTML" title="{{ tr.t_var("button-edit-named", "name", task.title.as_str()) }}" aria-label="{{ tr.t_var("button-edit-named", "name", task.title.as_str()) }}"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-edit"/></svg></a>
+    {% if task.can_delete %}
+    <form method="post" action="/web/tasks/{{ task.id }}/delete" class="inline-form">
+      <input type="hidden" name="next" value="{{ task.next }}">
+      <button type="submit" class="button is-small is-danger is-light"
+              hx-post="/web/tasks/{{ task.id }}/delete"
+              hx-confirm="{{ tr.t("task-delete-confirm") }}" title="{{ tr.t_var("button-delete-named", "name", task.title.as_str()) }}" aria-label="{{ tr.t_var("button-delete-named", "name", task.title.as_str()) }}"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-trash"/></svg></button>
+    </form>
+    {% endif %}
+  </td>
+</tr>

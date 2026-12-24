@@ -1,0 +1,31 @@
+<form method="post" action="{{ form.action }}"
+      {% if form.in_modal %}hx-post="{{ form.action }}" hx-target="#modal-container" hx-swap="innerHTML"{% endif %}>
+  <input type="hidden" name="next" value="{{ form.next }}">
+  {% if form.has_error %}<p class="has-text-danger">{{ form.error }}</p>{% endif %}
+  <div class="field">
+    <label class="label" for="company-name">{{ tr.t("field-name") }}</label>
+    <div class="control"><input class="input" id="company-name" name="name" value="{{ form.name }}" required></div>
+  </div>
+  {% include "_tag_field.html" %}
+  {% if !form.primary_options.is_empty() %}
+  <div class="field">
+    <label class="label" for="company-primary-contact">{{ tr.t("field-primary-contact") }}</label>
+    <div class="control">
+      <div class="select">
+        <select id="company-primary-contact" name="primary_contact_id">
+          {% for o in form.primary_options %}<option value="{{ o.value }}"{% if o.selected %} selected{% endif %}>{{ o.label }}</option>{% endfor %}
+        </select>
+      </div>
+    </div>
+    {% if form.primary_options.len() == 1 %}<p class="help">{{ tr.t("primary-contact-none-yet") }}</p>{% endif %}
+  </div>
+  {% endif %}
+  {% include "_billing_fields.html" %}
+  <div class="field is-grouped mt-4">
+    <div class="control"><button class="button is-link" type="submit">{{ form.submit_label }}</button></div>
+    <div class="control">
+      <a class="button is-light" href="{{ form.cancel_url }}"
+         {% if form.in_modal %}hx-get="/web/modal/close" hx-target="#modal-container" hx-swap="innerHTML"{% endif %}>{{ tr.t("button-cancel") }}</a>
+    </div>
+  </div>
+</form>

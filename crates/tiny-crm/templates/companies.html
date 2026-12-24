@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}{{ tr.t("companies-title") }} · Tiny CRM{% endblock %}
+{% block content %}
+<h1 class="title is-4">{{ tr.t("companies-heading") }}</h1>
+
+<section class="suite-panel" aria-labelledby="list-title">
+  <header class="suite-panel-head">
+    <h2 class="suite-panel-title" id="list-title">{{ tr.t("companies-all") }}</h2>
+    <span class="suite-panel-meta">{{ companies.len() }}</span>
+    <div class="suite-panel-actions">
+      <a class="button is-small is-light" href="/contacts/import"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-upload"/></svg>{{ tr.t("import-button") }}</a>
+      <a class="button is-small is-link" href="/companies/new?next=/companies"
+         hx-get="/companies/new?next=/companies" hx-target="#modal-container" hx-swap="innerHTML"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-plus"/></svg>{{ tr.t("company-add") }}</a>
+    </div>
+  </header>
+  {% if !tag.is_empty() %}<p class="suite-panel-body suite-filter-note">{{ tr.t_var("tag-filtered", "tag", tag.as_str()) }} · <a href="/companies">{{ tr.t("button-clear-filter") }}</a></p>{% endif %}
+  {% if companies.is_empty() %}
+  <p class="suite-empty">{{ tr.t("companies-empty") }}</p>
+  {% else %}
+  <div class="table-container">
+    <table class="table is-fullwidth is-striped is-hoverable suite-cards">
+      <thead>
+        <tr><th>{{ tr.t("field-name") }}</th><th>{{ tr.t("field-tags") }}</th><th class="is-hidden-mobile">{{ tr.t("table-created") }}</th><th>{{ tr.t("table-actions") }}</th></tr>
+      </thead>
+      <tbody>
+        {% for company in companies %}
+        <tr id="company-row-{{ company.id }}">
+          <td><a href="/companies/{{ company.id }}">{{ company.name }}</a></td>
+          <td>{% for t in company.tags %}<a class="tag is-rounded" href="/companies?tag={{ t|urlencode }}">{{ t }}</a> {% endfor %}</td>
+          <td class="has-text-grey is-size-7 is-hidden-mobile">{{ company.created_at }}</td>
+          <td class="actions-cell">
+            <a class="button is-small is-light" href="/companies/{{ company.id }}/edit?edit={{ company.next }}"
+             hx-get="/companies/{{ company.id }}/edit?edit={{ company.next }}"
+             hx-target="#modal-container" hx-swap="innerHTML" title="{{ tr.t_var("button-edit-named", "name", company.name.as_str()) }}" aria-label="{{ tr.t_var("button-edit-named", "name", company.name.as_str()) }}"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-edit"/></svg></a>
+          <form method="post" action="/web/companies/{{ company.id }}/delete" class="inline-form">
+              <input type="hidden" name="next" value="{{ company.next }}">
+              <button type="submit" class="button is-small is-danger is-light"
+                      hx-post="/web/companies/{{ company.id }}/delete"
+                      hx-confirm="{{ tr.t("company-delete-confirm") }}" title="{{ tr.t_var("button-delete-named", "name", company.name.as_str()) }}" aria-label="{{ tr.t_var("button-delete-named", "name", company.name.as_str()) }}"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-trash"/></svg></button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+</section>
+{% endblock %}

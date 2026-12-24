@@ -1,0 +1,127 @@
+{% extends "base.html" %}
+{% block title %}{{ subject }} · {{ tr.t("inbox-title") }} · Tiny CRM{% endblock %}
+{% block content %}
+<nav class="breadcrumb is-small" aria-label="breadcrumbs">
+  <ul><li><a href="/inbox">{{ tr.t("inbox-heading") }}</a></li><li class="is-active"><a href="#" aria-current="page">{{ subject }}</a></li></ul>
+</nav>
+<h1 class="title is-4">{{ subject }}</h1>
+<p class="subtitle is-6 has-text-grey">{{ tr.t("field-mailbox") }}: {{ mailbox }}
+  {% if !known_contact.is_empty() %} · <span class="tag is-light">{{ tr.t_var("inbox-known-contact-named", "name", known_contact.as_str()) }}</span>{% endif %}</p>
+{% if !error.is_empty() %}<p class="notification is-danger is-light" role="alert">{{ error }}</p>{% endif %}
+
+<div class="columns">
+  <div class="column is-7">
+    {% for m in mails %}
+    <article class="message is-light">
+      <div class="message-body">
+        <p class="has-text-grey is-size-7 mb-1"><strong>{{ m.from }}</strong> · {{ m.received_at }}</p>
+        <p class="has-text-grey is-size-7 mb-2">{{ tr.t("inbox-to") }} {{ m.to }}{% if !m.cc.is_empty() %} · {{ tr.t("inbox-cc") }} {{ m.cc }}{% endif %}</p>
+        {% if loop.index > 1 %}<p class="is-size-7 mb-1"><strong>{{ m.subject }}</strong></p>{% endif %}
+        <p class="message-text">{{ m.body }}</p>
+        {% if m.attachments > 0 %}<p class="is-size-7 has-text-grey mt-2">{{ tr.t_var("inbox-attachments", "count", m.attachments) }}</p>{% endif %}
+      </div>
+    </article>
+    {% endfor %}
+  </div>
+
+  <div class="column is-5">
+    {% if status == "waiting" %}
+    <section class="suite-panel" aria-labelledby="accept-title">
+      <header class="suite-panel-head"><h2 class="suite-panel-title" id="accept-title">{{ tr.t("inbox-accept-heading") }}</h2></header>
+      <form class="suite-panel-body" method="post" action="/web/inbox/{{ id }}/accept">
+        <fieldset class="field">
+          <legend class="label">{{ tr.t("inbox-target") }}</legend>
+          <label class="radio"><input type="radio" name="target" value="new"{% if target != "existing" %} checked{% endif %}> {{ tr.t("inbox-target-new") }}</label><br>
+          <label class="radio"><input type="radio" name="target" value="existing"{% if target == "existing" %} checked{% endif %}> {{ tr.t("inbox-target-existing") }}</label>
+        </fieldset>
+        <div class="field inbox-if-existing">
+          <label class="label" for="accept-ticket">{{ tr.t("inbox-ticket-number") }}</label>
+          <div class="control"><input class="input" id="accept-ticket" name="ticket_id" inputmode="numeric" value="{{ ticket_id }}" placeholder="#42" aria-describedby="accept-ticket-help"></div>
+          <p class="help" id="accept-ticket-help">{{ tr.t("inbox-ticket-number-help") }}</p>
+        </div>
+        <div class="field">
+          <label class="label" for="accept-category">{{ tr.t("field-category") }}</label>
+          <div class="control"><div class="select is-fullwidth"><select id="accept-category" name="category_id">
+            {% for o in category_options %}<option value="{{ o.value }}"{% if o.selected %} selected{% endif %}>{{ o.label }}</option>{% endfor %}
+          </select></div></div>
+        </div>
+        <div class="field">
+          <label class="label" for="accept-priority">{{ tr.t("field-priority") }}</label>
+          <div class="control"><div class="select is-fullwidth"><select id="accept-priority" name="priority">
+            {% for o in priority_options %}<option value="{{ o.value }}"{% if o.selected %} selected{% endif %}>{{ o.label }}</option>{% endfor %}
+          </select></div></div>
+        </div>
+        <fieldset class="field">
+          <legend class="label">{{ tr.t("inbox-contact") }}</legend>
+          {% if !known_contact.is_empty() %}
+          <label class="radio"><input type="radio" name="contact" value="auto"{% if contact_default == "auto" %} checked{% endif %}> {{ tr.t_var("inbox-contact-known", "name", known_contact.as_str()) }}</label><br>
+          {% else %}
+          <label class="radio"><input type="radio" name="contact" value="create"{% if contact_default == "create" %} checked{% endif %}> {{ tr.t("inbox-contact-create") }}</label><br>
+          {% endif %}
+          <label class="radio"><input type="radio" name="contact" value="link"{% if contact_default == "link" %} checked{% endif %}> {{ tr.t("inbox-contact-link") }}</label><br>
+          <label class="radio"><input type="radio" name="contact" value="none"{% if contact_default == "none" %} checked{% endif %}> {{ tr.t("inbox-contact-none") }}</label>
+        </fieldset>
+        <div class="field inbox-if-link">
+          <label class="label" for="accept-contact">{{ tr.t("inbox-contact-pick") }}</label>
+          <div class="control"><div class="select is-fullwidth"><select id="accept-contact" name="contact_id">
+            {% for o in contact_options %}<option value="{{ o.value }}"{% if o.selected %} selected{% endif %}>{{ o.label }}</option>{% endfor %}
+          </select></div></div>
+        </div>
+        <div class="field"><div class="control"><button class="button is-link" type="submit">{{ tr.t("inbox-accept") }}</button></div></div>
+      </form>
+    </section>
+
+    <section class="suite-panel mt-4" aria-labelledby="dismiss-title">
+      <header class="suite-panel-head"><h2 class="suite-panel-title" id="dismiss-title">{{ tr.t("inbox-dismiss-heading") }}</h2></header>
+      <form class="suite-panel-body" method="post" action="/web/inbox/{{ id }}/dismiss">
+        <div class="field">
+          <label class="label" for="dismiss-reason">{{ tr.t("inbox-reason") }}</label>
+          <div class="control"><div class="select is-fullwidth"><select id="dismiss-reason" name="reason">
+            {% for o in reasons %}<option value="{{ o.value }}"{% if o.selected %} selected{% endif %}>{{ o.label }}</option>{% endfor %}
+          </select></div></div>
+        </div>
+        {% if known_contact.is_empty() %}
+        <div class="field">
+          <label class="checkbox"><input type="checkbox" name="contact" value="create"> {{ tr.t("inbox-dismiss-keep-contact") }}</label>
+        </div>
+        {% endif %}
+        {% if !sender_email.is_empty() && blocked_id == 0 %}
+        <div class="field">
+          <label class="checkbox"><input type="checkbox" name="block_sender" value="1" aria-describedby="block-help"> {{ tr.t_var("inbox-block", "email", sender_email.as_str()) }}</label>
+          <p class="help" id="block-help">{{ tr.t("inbox-block-help") }}</p>
+        </div>
+        {% endif %}
+        <p class="help mb-3">{{ tr.t("inbox-dismiss-help") }}</p>
+        <div class="field"><div class="control"><button class="button is-light" type="submit">{{ tr.t("inbox-dismiss") }}</button></div></div>
+      </form>
+    </section>
+    {% else %}
+    <section class="suite-panel" aria-labelledby="decided-title">
+      <header class="suite-panel-head"><h2 class="suite-panel-title" id="decided-title">{{ tr.t("inbox-decision") }}</h2></header>
+      <div class="suite-panel-body">
+        <p>{% if ticket_link > 0 %}<a href="/tickets/{{ ticket_link }}">{{ decision }}</a>{% else %}{{ decision }}{% endif %}</p>
+        <p class="is-size-7 has-text-grey">{{ decided_by }} · {{ decided_at }}</p>
+        {% if !contact_note.is_empty() %}<p class="is-size-7 mt-2">{{ contact_note }}</p>{% endif %}
+        {% if can_undo %}
+        <form method="post" action="/web/inbox/{{ id }}/undo" class="mt-3">
+          <button type="submit" class="button is-small is-light">{{ tr.t("inbox-undo") }}</button>
+        </form>
+        {% endif %}
+      </div>
+    </section>
+    {% endif %}
+    {% if blocked_id > 0 %}
+    <section class="suite-panel mt-4" aria-labelledby="blocked-title">
+      <header class="suite-panel-head"><h2 class="suite-panel-title" id="blocked-title">{{ tr.t("inbox-sender-blocked") }}</h2></header>
+      <div class="suite-panel-body">
+        <p>{{ tr.t_var("inbox-sender-blocked-note", "email", sender_email.as_str()) }}</p>
+        <form method="post" action="/web/inbox/blocked/{{ blocked_id }}/delete" class="mt-3">
+          <input type="hidden" name="next" value="/inbox/{{ id }}">
+          <button type="submit" class="button is-small is-light">{{ tr.t("inbox-unblock") }}</button>
+        </form>
+      </div>
+    </section>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

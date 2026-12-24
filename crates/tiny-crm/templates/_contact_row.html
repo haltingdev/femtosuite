@@ -1,0 +1,18 @@
+<tr id="contact-row-{{ contact.id }}">
+  <td><a href="/contacts/{{ contact.id }}">{{ contact.name }}</a></td>
+  <td>{{ contact.company }}</td>
+  <td>{{ contact.email }}{% if !contact.consent.is_empty() %} <span class="tag is-light {{ contact.consent_class }}" title="{{ tr.t("consent-heading") }}">{{ tr.t_enum("consent", contact.consent) }}</span>{% endif %}</td>
+  <td class="is-hidden-mobile">{{ contact.phone }}</td>
+  <td>{% for t in contact.tags %}<a class="tag is-rounded" href="/contacts?tag={{ t|urlencode }}">{{ t }}</a> {% endfor %}</td>
+  <td class="actions-cell">
+    <a class="button is-small is-light" href="/contacts/{{ contact.id }}/edit?edit={{ contact.next }}"
+       hx-get="/contacts/{{ contact.id }}/edit?edit={{ contact.next }}"
+       hx-target="#modal-container" hx-swap="innerHTML" title="{{ tr.t_var("button-edit-named", "name", contact.name.as_str()) }}" aria-label="{{ tr.t_var("button-edit-named", "name", contact.name.as_str()) }}"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-edit"/></svg></a>
+    <form method="post" action="/web/contacts/{{ contact.id }}/delete" class="inline-form">
+      <input type="hidden" name="next" value="{{ contact.next }}">
+      <button type="submit" class="button is-small is-danger is-light"
+              hx-post="/web/contacts/{{ contact.id }}/delete"
+              hx-confirm="{{ tr.t("contact-delete-confirm") }}" title="{{ tr.t_var("button-delete-named", "name", contact.name.as_str()) }}" aria-label="{{ tr.t_var("button-delete-named", "name", contact.name.as_str()) }}"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-trash"/></svg></button>
+    </form>
+  </td>
+</tr>

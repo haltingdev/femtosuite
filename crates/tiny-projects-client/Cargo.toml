@@ -1,0 +1,15 @@
+[package]
+name = "tiny-projects-client"
+description = "Typed HTTP client for tiny-projects' REST API — used by other Tiny suite apps to interop with tiny-projects"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+reqwest = { version = "0.13.5", features = ["json", "rustls", "query"] }
+serde.workspace = true
+tiny-core.workspace = true
+tiny-projects-api.workspace = true
+
+[lints]
+workspace = true

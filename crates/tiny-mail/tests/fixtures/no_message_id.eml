@@ -1,0 +1,6 @@
+From: bob@example.net
+To: support@example.com
+Subject: no id
+Content-Type: text/plain
+
+Mail without a Message-ID.

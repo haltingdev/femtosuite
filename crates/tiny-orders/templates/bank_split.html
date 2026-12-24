@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}{{ tr.t("bank-split-title") }} · Tiny Orders{% endblock %}
+{% block content %}
+<p class="mb-4"><a href="/bank" class="has-text-grey">&larr; {{ tr.t("bank-title") }}</a></p>
+<h1 class="title is-4">{{ tr.t("bank-split-title") }}</h1>
+{% if !error.is_empty() %}<p class="notification is-danger is-light" role="alert">{{ error }}</p>{% endif %}
+<section class="suite-panel" aria-labelledby="sec-split">
+<header class="suite-panel-head"><h2 class="suite-panel-title" id="sec-split"><span class="suite-data">{{ date }} · {{ amount }}</span>{% if refund %} <span class="tag is-light">{{ tr.t("bank-refund") }}</span>{% endif %}</h2><span class="suite-panel-source">{{ left }}</span></header>
+<div class="suite-panel-body">
+  <p>{{ payer }}</p>
+  <p class="bank-purpose mb-4">{{ purpose }}</p>
+  <form method="post" action="/bank/{{ id }}/split">
+    <div class="bank-split">
+      <span class="label" aria-hidden="true">{{ tr.t("bank-assign-number") }}</span><span class="label" aria-hidden="true">{{ tr.t("bank-field-amount") }}</span>
+      {% for l in lines %}
+      <input class="input" name="number" value="{{ l.number }}" list="bank-invoices" autocomplete="off" aria-label="{{ tr.t_var("bank-split-number", "n", l.n) }}">
+      <input class="input" name="amount" value="{{ l.amount }}" inputmode="decimal" autocomplete="off" aria-label="{{ tr.t_var("bank-split-amount", "n", l.n) }}">
+      {% endfor %}
+    </div>
+    <p class="mt-2"><button class="button is-small is-light" type="submit" name="more" value="1"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-plus"/></svg>{{ tr.t("bank-split-more") }}</button></p>
+    <p class="help mb-3">{{ tr.t("bank-split-help") }}</p>
+    {% if !refund %}<div class="field"><label class="checkbox"><input type="checkbox" name="overpayment" value="1"{% if overpayment %} checked{% endif %}> {{ tr.t("bank-split-overpayment") }}</label></div>{% endif %}
+    <div class="buttons mt-4"><button class="button is-link" type="submit">{{ tr.t("bank-assign") }}</button><a class="button is-light" href="/bank">{{ tr.t("button-cancel") }}</a></div>
+  </form>
+  <datalist id="bank-invoices">{% for i in open_invoices %}<option value="{{ i.number }}">{{ i.label }}</option>{% endfor %}</datalist>
+</div>
+</section>
+{% endblock %}

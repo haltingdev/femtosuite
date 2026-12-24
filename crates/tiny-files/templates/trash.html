@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}{{ tr.t("nav-trash") }} · Tiny Files{% endblock %}
+{% block content %}
+<section class="suite-panel files-panel" aria-labelledby="trash-heading">
+  <header class="suite-panel-head files-head">
+    <h1 class="suite-panel-title files-title" id="trash-heading"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-trash"/></svg>{{ tr.t("nav-trash") }}</h1>
+    <span class="suite-panel-meta">{{ files.len() }}</span>
+  </header>
+  <p class="files-drop-hint">{{ tr.t_var("trash-hint", "days", days) }}</p>
+  {% if files.is_empty() %}
+  <p class="suite-empty files-empty">{{ tr.t("trash-empty") }}</p>
+  {% else %}
+  <div class="table-container">
+  <table class="table is-fullwidth files-table suite-cards">
+    <thead>
+      <tr>
+        <th scope="col">{{ tr.t("table-name") }}</th>
+        <th scope="col" class="files-num">{{ tr.t("col-size") }}</th>
+        <th scope="col">{{ tr.t("col-deleted") }}</th>
+        <th scope="col">{{ tr.t("col-purge-on") }}</th>
+        <th scope="col"><span class="is-sr-only">{{ tr.t("table-actions") }}</span></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for f in files %}
+      <tr>
+        <td><span class="files-name"><svg class="suite-icon files-icon is-{{ f.kind }}" aria-hidden="true"><use href="/static/icons.svg#i-file"/></svg>{{ f.name }}</span></td>
+        <td class="files-num">{{ f.size }}</td>
+        <td class="files-meta">{{ f.deleted }}</td>
+        <td class="files-meta">{{ f.purge_on }}</td>
+        <td class="files-row-actions actions-cell">
+          {% if can_restore %}
+          <form method="post" action="/trash/{{ f.id }}/restore" class="inline-form">
+            <button type="submit" class="button is-small is-white" title="{{ tr.t_var("trash-restore", "name", f.name.clone()) }}" aria-label="{{ tr.t_var("trash-restore", "name", f.name.clone()) }}"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-rotate-ccw"/></svg></button>
+          </form>
+          {% endif %}
+          {% if can_purge %}
+          <form method="post" action="/trash/{{ f.id }}/purge" class="inline-form">
+            <button type="submit" class="button is-small is-white" data-confirm="{{ tr.t("trash-purge-confirm") }}" title="{{ tr.t_var("trash-purge", "name", f.name.clone()) }}" aria-label="{{ tr.t_var("trash-purge", "name", f.name.clone()) }}"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-x"/></svg></button>
+          </form>
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% endif %}
+</section>
+{% endblock %}

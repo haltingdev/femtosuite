@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block title %}{{ tr.t("dashboard-title") }} · Tiny Projects{% endblock %}
+{% block content %}
+<h1 class="title is-4">{{ tr.t("dashboard-title") }}</h1>
+
+<div class="columns is-multiline is-mobile">
+  <div class="column is-half-mobile">
+    <div class="card"><div class="card-content has-text-centered py-4">
+      <p class="title is-4 mb-1">{{ stats.projects_active }}</p>
+      <p class="heading">{{ tr.t("dashboard-stat-active-projects") }}</p>
+    </div></div>
+  </div>
+  <div class="column is-half-mobile">
+    <div class="card"><div class="card-content has-text-centered py-4">
+      <p class="title is-4 mb-1">{{ stats.tasks_todo }}</p>
+      <p class="heading">{{ tr.t("status-todo") }}</p>
+    </div></div>
+  </div>
+  <div class="column is-half-mobile">
+    <div class="card"><div class="card-content has-text-centered py-4">
+      <p class="title is-4 mb-1">{{ stats.tasks_doing }}</p>
+      <p class="heading">{{ tr.t("status-doing") }}</p>
+    </div></div>
+  </div>
+  <div class="column is-half-mobile">
+    <div class="card"><div class="card-content has-text-centered py-4">
+      <p class="title is-4 mb-1">{{ stats.tasks_done }}</p>
+      <p class="heading">{{ tr.t("status-done") }}</p>
+    </div></div>
+  </div>
+  <div class="column is-half-mobile">
+    <div class="card"><div class="card-content has-text-centered py-4">
+      <p class="title is-4 mb-1">{{ stats.tasks_overdue }}</p>
+      <p class="heading">{{ tr.t("dashboard-stat-overdue") }}</p>
+    </div></div>
+  </div>
+</div>
+
+<section class="suite-panel" aria-labelledby="sec-overdue">
+<header class="suite-panel-head"><h2 class="suite-panel-title" id="sec-overdue">{{ tr.t("dashboard-overdue-heading") }}</h2></header>
+<div class="suite-panel-body is-flush">
+{% if has_overdue %}
+<div class="table-container">
+  <table class="table is-fullwidth is-striped is-hoverable suite-cards">
+    <thead>
+      <tr><th>{{ tr.t("table-title") }}</th><th>{{ tr.t("table-project") }}</th><th>{{ tr.t("table-priority") }}</th><th>{{ tr.t("table-due") }}</th><th>{{ tr.t("table-status") }}</th>{% if crm_up %}<th>{{ tr.t("table-crm-contact") }}</th><th class="is-hidden-mobile">{{ tr.t("table-crm-deal") }}</th>{% endif %}<th>{{ tr.t("table-actions") }}</th></tr>
+    </thead>
+    <tbody>
+      {% for task in overdue %}{% include "_task_row.html" %}{% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<p class="has-text-grey">{{ tr.t("dashboard-no-overdue") }}</p>
+{% endif %}
+</div>
+</section>
+{% endblock %}

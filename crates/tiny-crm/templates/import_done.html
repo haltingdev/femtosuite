@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}{{ tr.t("import-title") }} · Tiny CRM{% endblock %}
+{% block content %}
+<h1 class="title is-4">{{ tr.t("import-done-heading") }}</h1>
+<div class="box">
+  <p class="mb-3" role="status">{{ counts }}{% if !consent_counts.is_empty() %}<br>{{ consent_counts }}{% endif %}</p>
+  {% if !skipped.is_empty() %}
+  <h2 class="title is-6 mt-4">{{ tr.t("import-skipped-heading") }}</h2>
+  {% let rows = skipped.as_slice() %}
+  {% include "_import_rows.html" %}
+  {% if skipped_more > 0 %}<p class="has-text-grey">{{ tr.t_var("import-skipped-more", "count", skipped_more) }}</p>{% endif %}
+  {% endif %}
+  <div class="field is-grouped mt-4">
+    <div class="control"><a class="button is-link" href="/contacts">{{ tr.t("import-to-contacts") }}</a></div>
+    <div class="control"><a class="button is-light" href="/companies">{{ tr.t("import-to-companies") }}</a></div>
+  </div>
+</div>
+{% endblock %}

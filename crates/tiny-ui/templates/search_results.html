@@ -1,0 +1,34 @@
+<div class="suite-search-page">
+  <form method="get" action="/search" role="search" class="suite-search-page-form">
+    <div class="field has-addons">
+      <div class="control is-expanded">
+        <label class="is-sr-only" for="suite-search-page-q">{{ tr.t("search-label") }}</label>
+        <input class="input" type="search" id="suite-search-page-q" name="q" value="{{ q }}" placeholder="{{ tr.t("search-placeholder") }}">
+      </div>
+      <div class="control"><button class="button is-link" type="submit">{{ tr.t("search-button") }}</button></div>
+    </div>
+  </form>
+  {% if too_short %}
+  <p class="suite-empty">{{ tr.t("search-too-short") }}</p>
+  {% else %}
+  <p class="suite-search-summary" role="status">{{ tr.t_var("search-summary", "count", total) }}</p>
+  {% if !missing.is_empty() %}<div class="notification is-warning is-light">{{ tr.t_var("search-not-reached", "apps", missing.join(", ")) }}</div>{% endif %}
+  {% for g in groups %}
+  <section class="suite-panel" aria-labelledby="suite-search-sec-{{ g.id }}">
+    <header class="suite-panel-head">
+      <h2 class="suite-panel-title" id="suite-search-sec-{{ g.id }}"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#{{ g.icon }}"/></svg>{{ g.name }}</h2>
+      <span class="suite-panel-meta">{{ g.hits.len() }}</span>
+    </header>
+    <ul class="suite-search-list">
+      {% for h in g.hits %}
+      <li>
+        <a href="{{ h.url }}" class="suite-search-title">{% for p in h.title_parts %}{% if p.hit %}<mark>{{ p.text }}</mark>{% else %}{{ p.text }}{% endif %}{% endfor %}</a>
+        <span class="suite-search-kind">{{ h.kind }}</span>
+        {% if !h.snippet.is_empty() %}<p class="suite-search-snippet">{% for p in h.snippet %}{% if p.hit %}<mark>{{ p.text }}</mark>{% else %}{{ p.text }}{% endif %}{% endfor %}</p>{% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% endfor %}
+  {% endif %}
+</div>

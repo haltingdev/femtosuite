@@ -1,0 +1,336 @@
+# Tiny suite — run all apps locally with one command:
+#   docker compose up --build
+#
+# Apps find each other by service name on the compose network via the
+# TINY_*_URL env vars. They degrade gracefully when a peer is not up
+# yet (cached availability checks, ADR 6/11), so there is deliberately
+# NO depends_on health-gating (the apps link to each other mutually,
+# which would be circular anyway): dependent UI sections simply appear
+# within one availability-cache window (~5s) after a peer comes up.
+#
+# Data persists in named volumes (crm-data, projects-data, orders-data,
+# auth-data, wiki-data, files-data); file contents in RustFS
+# (rustfs-data), the local S3 stand-in.
+#
+# Dev toolbar + dev mail (ADR 19/21): enabled via TINY_DEV (see the
+# x-dev-mode anchor above) — e.g. `echo TINY_DEV=1 > .env` shows the
+# bottom toolbar on every page and, on auth, the latest magic link.
+# To run a subset only, start the services you need, e.g.:
+#   docker compose up --build crm
+
+# Server-to-server URLs: every app gets the complete peer set (the
+# registry defaults point at 127.0.0.1, which inside a container is
+# the app itself — each service must override all peer URLs).
+x-app-peer-urls: &app-peer-urls
+  TINY_CRM_URL: http://crm:3000
+  TINY_PROJECTS_URL: http://projects:3001
+  TINY_ORDERS_URL: http://orders:3002
+  TINY_AUTH_URL: http://auth:3003
+  TINY_WIKI_URL: http://wiki:3005
+  TINY_FILES_URL: http://files:3006
+  TINY_TIME_URL: http://time:3004
+
+# Browser-facing URLs for the app picker links. Inside the compose
+# network the apps reach each other by service name (TINY_*_URL), but
+# those names don't resolve in the user's browser — the picker uses
+# these public URLs for its hrefs instead (ADR 14).
+x-app-public-urls: &app-public-urls
+  TINY_CRM_PUBLIC_URL: http://localhost:3000
+  TINY_PROJECTS_PUBLIC_URL: http://localhost:3001
+  TINY_ORDERS_PUBLIC_URL: http://localhost:3002
+  TINY_AUTH_PUBLIC_URL: http://localhost:3003
+  TINY_WIKI_PUBLIC_URL: http://localhost:3005
+  TINY_FILES_PUBLIC_URL: http://localhost:3006
+  TINY_TIME_PUBLIC_URL: http://localhost:3004
+
+# Dev mode (ADR 21): the ONLY dev-mode indicator. Off by default.
+# Pass it one of three ways:
+#   .env file:        echo TINY_DEV=1 > .env   (then docker compose up)
+#   shell:            TINY_DEV=1 docker compose up
+#   per service:      add TINY_DEV: "1" under a service's environment
+# Enables the dev toolbar (ADR 19) and, on auth without SMTP, dev-mail
+# display (login page box + toolbar link). Never inferred from missing
+# configuration.
+x-dev-mode: &dev-mode
+  TINY_DEV: ${TINY_DEV:-}
+  # Containers bind 0.0.0.0 but publish only on the host's 127.0.0.1,
+  # so dev mode may run here (ADR 24); keep that port binding if you
+  # keep this line.
+  TINY_DEV_ALLOW_REMOTE: "1"
+
+# Stack auth (ADR 17): every app validates session cookies against
+# tiny-auth and accepts this secret for machine-to-machine inter-app
+# calls. All apps in the stack must share the same value. The
+# fallback below is a public placeholder: the apps refuse to start
+# with it unless TINY_DEV=1 (ADR 22). For anything else, set a random
+# value via the TINY_STACK_SECRET environment variable or a .env file
+# (e.g. `echo TINY_STACK_SECRET=$(openssl rand -hex 32) >> .env`).
+#
+# Ports are published on 127.0.0.1 only (ADR 22): the stack is
+# reachable from this machine, not from the network.
+x-stack-auth: &stack-auth
+  TINY_STACK_SECRET: ${TINY_STACK_SECRET:-dev-stack-secret-change-me}
+  # Only while the secret is being changed (ADR 68).
+  TINY_STACK_SECRET_PREVIOUS: ${TINY_STACK_SECRET_PREVIOUS:-}
+  # Where the source of a changed version is (AGPL, ADR 72); empty: the
+  # project's own repository. Every page links it.
+  TINY_SOURCE_URL: ${TINY_SOURCE_URL:-}
+
+# Every app runs as an unprivileged user (uid 10001, Dockerfile), binds
+# a high port and writes only to its /data volume, so it needs no Linux
+# capability and must not be able to gain one (setuid binaries).
+x-app-hardening: &app-hardening
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+
+services:
+  crm:
+    <<: *app-hardening
+    build:
+      context: .
+      args:
+        APP: tiny-crm
+        GIT_SHA: ${GIT_SHA:-unknown}
+    environment:
+      <<: [*app-peer-urls, *app-public-urls, *stack-auth, *dev-mode]
+      TINY_ADDR: 0.0.0.0:3000
+      TINY_DB: sqlite:/data/tiny-crm.db
+      # Raw mail from before ADR 65, imported into the database.
+      TINY_MAIL_DIR: /data/mail
+      # Seals mailbox passwords and OAuth tokens (ADR 24/32); needed
+      # once a mailbox has a stored secret. openssl rand -hex 32
+      TINY_CRM_SECRET_KEY: ${TINY_CRM_SECRET_KEY:-}
+      TINY_MAIL_POLL_SECS: ${TINY_MAIL_POLL_SECS:-60}
+      TINY_MAIL_DAILY_MAX_MAILS: ${TINY_MAIL_DAILY_MAX_MAILS:-5000}
+      TINY_MAIL_DAILY_MAX_BYTES: ${TINY_MAIL_DAILY_MAX_BYTES:-1073741824}
+      # Local stack only: mailboxes may use the mail server on this network (greenmail).
+      TINY_ALLOW_INTERNAL_HOSTS: "1"
+    ports:
+      - "127.0.0.1:3000:3000"
+    volumes:
+      - crm-data:/data
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:3000/api/v1/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  projects:
+    <<: *app-hardening
+    build:
+      context: .
+      args:
+        APP: tiny-projects
+        GIT_SHA: ${GIT_SHA:-unknown}
+    environment:
+      <<: [*app-peer-urls, *app-public-urls, *stack-auth, *dev-mode]
+      TINY_ADDR: 0.0.0.0:3001
+      TINY_DB: sqlite:/data/tiny-projects.db
+    ports:
+      - "127.0.0.1:3001:3001"
+    volumes:
+      - projects-data:/data
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:3001/api/v1/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  wiki:
+    <<: *app-hardening
+    build:
+      context: .
+      args:
+        APP: tiny-wiki
+        GIT_SHA: ${GIT_SHA:-unknown}
+    environment:
+      <<: [*app-peer-urls, *app-public-urls, *stack-auth, *dev-mode]
+      TINY_ADDR: 0.0.0.0:3005
+      TINY_DB: sqlite:/data/tiny-wiki.db
+    ports:
+      - "127.0.0.1:3005:3005"
+    volumes:
+      - wiki-data:/data
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:3005/api/v1/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  # Documents (ADR 36). Contents go to S3: RustFS here, any
+  # S3-compatible storage in production (deploy/compose.prod.yml).
+  files:
+    <<: *app-hardening
+    build:
+      context: .
+      args:
+        APP: tiny-files
+        GIT_SHA: ${GIT_SHA:-unknown}
+    environment:
+      <<: [*app-peer-urls, *app-public-urls, *stack-auth, *dev-mode]
+      TINY_ADDR: 0.0.0.0:3006
+      TINY_DB: sqlite:/data/tiny-files.db
+      # Uploads (up to 5 GB each) are staged on the volume, not in /tmp.
+      TINY_FILES_TMP_DIR: /data/tmp
+      TINY_FILES_S3_BUCKET: tiny-files
+      TINY_FILES_S3_ENDPOINT: http://rustfs:9000
+      TINY_FILES_S3_ACCESS_KEY_ID: ${TINY_RUSTFS_ACCESS_KEY:-rustfs-dev}
+      TINY_FILES_S3_SECRET_ACCESS_KEY: ${TINY_RUSTFS_SECRET_KEY:-rustfs-dev-secret}
+    ports:
+      - "127.0.0.1:3006:3006"
+    volumes:
+      - files-data:/data
+    depends_on:
+      rustfs-bucket:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:3006/api/v1/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  # Time tracking (ADR 38).
+  time:
+    <<: *app-hardening
+    build:
+      context: .
+      args:
+        APP: tiny-time
+        GIT_SHA: ${GIT_SHA:-unknown}
+    environment:
+      <<: [*app-peer-urls, *app-public-urls, *stack-auth, *dev-mode]
+      TINY_ADDR: 0.0.0.0:3004
+      TINY_DB: sqlite:/data/tiny-time.db
+    ports:
+      - "127.0.0.1:3004:3004"
+    volumes:
+      - time-data:/data
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:3004/api/v1/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  # S3-compatible storage for tiny-files in development (MinIO stopped
+  # publishing images in 2025). Console on http://localhost:9001.
+  rustfs:
+    image: rustfs/rustfs:latest
+    environment:
+      RUSTFS_ACCESS_KEY: ${TINY_RUSTFS_ACCESS_KEY:-rustfs-dev}
+      RUSTFS_SECRET_KEY: ${TINY_RUSTFS_SECRET_KEY:-rustfs-dev-secret}
+      RUSTFS_CONSOLE_ENABLE: "true"
+    ports:
+      - "127.0.0.1:9000:9000"
+      - "127.0.0.1:9001:9001"
+    volumes:
+      - rustfs-data:/data
+
+  # Creates the bucket once (an S3 PUT signed by curl itself).
+  rustfs-bucket:
+    image: curlimages/curl:latest
+    depends_on: [rustfs]
+    environment:
+      KEY: ${TINY_RUSTFS_ACCESS_KEY:-rustfs-dev}
+      SECRET: ${TINY_RUSTFS_SECRET_KEY:-rustfs-dev-secret}
+    entrypoint: ["sh", "-c"]
+    command:
+      - |
+        for i in $$(seq 1 30); do
+          code=$$(curl -s -o /dev/null -w '%{http_code}' --aws-sigv4 aws:amz:us-east-1:s3 --user "$$KEY:$$SECRET" -X PUT http://rustfs:9000/tiny-files)
+          case "$$code" in 200|409) echo "bucket tiny-files ready ($$code)"; exit 0;; esac
+          sleep 1
+        done
+        echo "could not create bucket (last status $$code)" >&2; exit 1
+
+  orders:
+    <<: *app-hardening
+    build:
+      context: .
+      args:
+        APP: tiny-orders
+        GIT_SHA: ${GIT_SHA:-unknown}
+    environment:
+      <<: [*app-peer-urls, *app-public-urls, *stack-auth, *dev-mode]
+      TINY_ADDR: 0.0.0.0:3002
+      TINY_DB: sqlite:/data/tiny-orders.db
+      # Local stack only: order sources may point at the mock shop on this network (mock-external).
+      TINY_ALLOW_INTERNAL_HOSTS: "1"
+    ports:
+      - "127.0.0.1:3002:3002"
+    volumes:
+      - orders-data:/data
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:3002/api/v1/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  # The stack's auth authority (ADR 17): magic links + codes, sessions,
+  # invite-only accounts. All other apps fail CLOSED when this is down.
+  # Initial admin: set TINY_ADMIN_EMAIL (default admin@example.com) —
+  # on first start with an empty user table, a one-time sign-in link is
+  # logged (no SMTP configured in compose; configure TINY_SMTP_* to
+  # send real mail). That link expires after 15 min — for a FRESH link,
+  # open http://localhost:3003/login and enter the admin email; the
+  # link + code are shown on the page (dev mode).
+  auth:
+    <<: *app-hardening
+    build:
+      context: .
+      args:
+        APP: tiny-auth
+        GIT_SHA: ${GIT_SHA:-unknown}
+    environment:
+      <<: [*app-peer-urls, *app-public-urls, *stack-auth, *dev-mode]
+      TINY_ADDR: 0.0.0.0:3003
+      TINY_DB: sqlite:/data/tiny-auth.db
+      TINY_ADMIN_EMAIL: ${TINY_ADMIN_EMAIL:-admin@example.com}
+    ports:
+      - "127.0.0.1:3003:3003"
+    volumes:
+      - auth-data:/data
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:3003/api/v1/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  # Demo stand-in for a real external orders API: serves the JSON file
+  # docker/mock-external/orders at GET /orders (the ADR 13/18 contract).
+  # Not published to the host — only reachable inside the compose
+  # network. To try fetch syncing: open tiny-orders -> Sources, add a
+  # source with base URL http://mock-external:9000 (service name —
+  # fetched server-side), then press "Sync now" (ADR 18). Remove this
+  # service when you connect a real system.
+  # Local mail server for trying email tickets (ADR 32), only with
+  # `docker compose --profile mail up`. Mailbox support@example.com,
+  # login "support" / "secret"; IMAP localhost:3143, SMTP :3025, both
+  # plaintext (allowed for stack-local hosts: use host "greenmail"
+  # from the crm container, "localhost" from the host).
+  greenmail:
+    image: greenmail/standalone:2.1.5
+    profiles: ["mail"]
+    environment:
+      GREENMAIL_OPTS: >-
+        -Dgreenmail.setup.test.all -Dgreenmail.hostname=0.0.0.0
+        -Dgreenmail.users=support:secret@example.com,customer:secret@customer.test
+        -Dgreenmail.users.login=local_part
+    ports:
+      - "127.0.0.1:3025:3025"
+      - "127.0.0.1:3143:3143"
+
+  mock-external:
+    image: python:3.12-alpine
+    command: ["python", "-m", "http.server", "9000", "--directory", "/mock"]
+    volumes:
+      - ./docker/mock-external:/mock:ro
+
+volumes:
+  crm-data:
+  projects-data:
+  orders-data:
+  auth-data:
+  wiki-data:
+  files-data:
+  time-data:
+  rustfs-data:

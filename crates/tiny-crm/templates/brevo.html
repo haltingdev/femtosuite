@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% block title %}{{ tr.t("brevo-title") }} · Tiny CRM{% endblock %}
+{% block content %}
+<p class="mb-4"><a href="/settings" class="has-text-grey">&larr; {{ tr.t("settings-heading") }}</a></p>
+<h1 class="title is-4">{{ tr.t("brevo-title") }}</h1>
+{% if !notice.is_empty() %}<div class="notification is-success is-light" role="status">{{ notice }}</div>{% endif %}
+<section class="suite-panel" aria-labelledby="brevo-setup-title">
+  <header class="suite-panel-head">
+    <h2 class="suite-panel-title" id="brevo-setup-title">{{ tr.t("brevo-setup") }}</h2>
+    <span class="suite-panel-meta">{% if confirmed %}<span class="tag is-success is-light">{{ tr.t("brevo-state-confirmed") }}</span>{% else %}<span class="tag is-warning is-light">{{ tr.t("brevo-state-open") }}</span>{% endif %}</span>
+  </header>
+  <div class="suite-panel-body">
+    <p class="mb-3">{% if confirmed %}{{ confirmed_note }}{% else if has_list %}{{ tr.t("brevo-open-preview") }}{% else %}{{ tr.t("brevo-open-list") }}{% endif %}</p>
+    <div class="table-container">
+      <table class="table is-fullwidth">
+        <tbody>
+          <tr><th scope="row">{{ tr.t("brevo-account") }}</th><td>{{ account }}</td><td><a href="/settings/brevo/key">{{ tr.t("brevo-key-change") }}</a></td></tr>
+          <tr><th scope="row">{{ tr.t("brevo-list") }}</th><td>{% if has_list %}{{ list_name }}{% else %}–{% endif %}</td><td>{% if has_list %}<a href="/settings/brevo/list">{{ tr.t("brevo-list-change") }}</a>{% endif %}</td></tr>
+          {% if has_list %}
+          <tr><th scope="row">{{ tr.t("brevo-fields") }}</th><td colspan="2">{{ tr.t("field-email") }}{% for f in fields %}<br>{{ f.label }} → <code>{{ f.attribute }}</code>{% endfor %}</td></tr>
+          {% endif %}
+        </tbody>
+      </table>
+    </div>
+    {% if has_list %}
+    <a class="button {% if confirmed %}is-light{% else %}is-link{% endif %}" href="/settings/brevo/preview">{{ tr.t("brevo-preview-show") }}</a>
+    {% else %}
+    <a class="button is-link" href="/settings/brevo/list">{{ tr.t("brevo-continue") }}</a>
+    {% endif %}
+  </div>
+</section>
+{% if let Some(s) = sync %}
+<section class="suite-panel mt-5" aria-labelledby="brevo-sync-title">
+  <header class="suite-panel-head">
+    <h2 class="suite-panel-title" id="brevo-sync-title">{{ tr.t("brevo-sync") }}</h2>
+    <span class="suite-panel-meta">{% if s.attention %}<span class="tag is-invalid">{{ tr.t("brevo-sync-attention") }}</span>{% else if s.running %}<span class="tag is-active">{{ tr.t("brevo-sync-running") }}</span>{% endif %}</span>
+  </header>
+  <div class="suite-panel-body">
+    {% if !s.problem.is_empty() %}
+    <p class="notification {% if s.attention %}is-danger{% else %}is-warning{% endif %} is-light" role="alert">{{ s.problem }}{% if s.paused %} {{ tr.t("brevo-sync-paused") }}{% endif %}</p>
+    {% endif %}
+    <p class="mb-3">{{ tr.t("brevo-sync-about") }}</p>
+    <div class="table-container">
+      <table class="table is-fullwidth">
+        <tbody>
+          <tr><th scope="row">{{ tr.t("brevo-sync-on-list") }}</th><td>{{ s.on_list }}</td></tr>
+          <tr><th scope="row">{{ tr.t("brevo-sync-last") }}</th><td>{% if s.last_run.is_empty() %}{{ tr.t("brevo-sync-never") }}{% else %}{{ s.last_run }}{% endif %}</td></tr>
+          {% if !s.next_run.is_empty() %}<tr><th scope="row">{{ tr.t("brevo-sync-next") }}</th><td>{{ s.next_run }}</td></tr>{% endif %}
+          {% if s.blocked > 0 %}<tr><th scope="row">{{ tr.t("brevo-sync-blocked") }}</th><td>{{ s.blocked }} · {{ tr.t("brevo-sync-blocked-hint") }}</td></tr>{% endif %}
+        </tbody>
+      </table>
+    </div>
+    {% if !s.refused.is_empty() %}
+    <h3 class="title is-6 mb-2">{{ tr.t("brevo-sync-refused") }}</h3>
+    <p class="mb-2 has-text-grey">{{ tr.t("brevo-sync-refused-hint") }}</p>
+    <ul class="mb-3">
+      {% for x in s.refused %}<li>{{ x.0 }}: {{ x.1 }}</li>{% endfor %}
+    </ul>
+    {% if s.refused_more > 0 %}<p class="mb-3 has-text-grey">{{ tr.t_var("brevo-more", "count", s.refused_more) }}</p>{% endif %}
+    {% endif %}
+    <form method="post" action="/settings/brevo/sync">
+      <button class="button is-light" type="submit">{{ tr.t("brevo-sync-now") }}</button>
+    </form>
+  </div>
+</section>
+{% endif %}
+<section class="suite-panel mt-5" aria-labelledby="brevo-disconnect-title">
+  <header class="suite-panel-head">
+    <h2 class="suite-panel-title" id="brevo-disconnect-title">{{ tr.t("brevo-disconnect") }}</h2>
+  </header>
+  <div class="suite-panel-body">
+    <p class="mb-3">{{ tr.t("brevo-disconnect-hint") }}</p>
+    <form method="post" action="/settings/brevo/disconnect">
+      <button class="button is-danger is-light" type="submit" hx-post="/settings/brevo/disconnect" hx-confirm="{{ tr.t("brevo-disconnect-confirm") }}">{{ tr.t("brevo-disconnect") }}</button>
+    </form>
+  </div>
+</section>
+{% endblock %}

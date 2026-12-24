@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}{{ heading }} · Tiny Time{% endblock %}
+{% block content %}
+<section class="suite-panel time-panel time-form-panel" aria-labelledby="entry-heading">
+  <header class="suite-panel-head"><h1 class="suite-panel-title" id="entry-heading">{{ heading }}</h1></header>
+  <form method="post" action="{{ action }}" class="time-form">
+    {% if !error.is_empty() %}<div class="notification is-danger is-light" role="alert">{{ error }}</div>{% endif %}
+    <div class="field"><label class="label" for="e-date">{{ tr.t("field-date") }}</label><input class="input" type="date" id="e-date" name="date" value="{{ date }}" required></div>
+    <div class="field"><label class="label" for="e-work">{{ tr.t("field-work") }}</label><div class="select is-fullwidth"><select id="e-work" name="work">
+      {% for o in work_options %}<option value="{{ o.value }}"{% if o.selected %} selected{% endif %}>{{ o.label }}</option>{% endfor %}
+    </select></div></div>
+    {% if !customer_options.is_empty() %}
+    <div class="field"><label class="label" for="e-customer">{{ tr.t("report-group-customer") }}</label><div class="select is-fullwidth"><select id="e-customer" name="customer" aria-describedby="e-customer-help">
+      {% for o in customer_options %}<option value="{{ o.value }}"{% if o.selected %} selected{% endif %}>{{ o.label }}</option>{% endfor %}
+    </select></div><p class="help" id="e-customer-help">{{ tr.t("entry-customer-help") }}</p></div>
+    {% endif %}
+    {% if !service_options.is_empty() %}
+    <div class="field"><label class="label" for="e-service">{{ tr.t("field-service") }}</label><div class="select is-fullwidth"><select id="e-service" name="service" aria-describedby="e-service-help">
+      {% for o in service_options %}<option value="{{ o.value }}"{% if o.selected %} selected{% endif %}>{{ o.label }}</option>{% endfor %}
+    </select></div><p class="help" id="e-service-help">{{ tr.t("entry-service-help") }}</p></div>
+    {% endif %}
+    <div class="time-form-row">
+      <div class="field"><label class="label" for="e-duration">{{ tr.t("field-duration") }}</label><input class="input" id="e-duration" name="duration" value="{{ duration }}" placeholder="1:30" inputmode="decimal" aria-describedby="e-duration-help"></div>
+      <div class="field"><label class="label" for="e-start">{{ tr.t("field-start") }}</label><input class="input" type="time" id="e-start" name="start_time" value="{{ start_time }}"></div>
+      <div class="field"><label class="label" for="e-end">{{ tr.t("field-end") }}</label><input class="input" type="time" id="e-end" name="end_time" value="{{ end_time }}"></div>
+    </div>
+    <p class="help" id="e-duration-help">{{ tr.t("duration-help") }}</p>
+    <div class="field"><label class="label" for="e-description">{{ tr.t("field-description") }}</label><textarea class="textarea" id="e-description" name="description" rows="3" maxlength="1000">{{ description }}</textarea></div>
+    <div class="field"><label class="checkbox"><input type="checkbox" name="billable"{% if billable %} checked{% endif %}> {{ tr.t("field-billable") }}</label></div>
+    <div class="buttons">
+      <button type="submit" class="button is-link">{{ tr.t("save") }}</button>
+      <a class="button is-white" href="/entries">{{ tr.t("cancel") }}</a>
+    </div>
+  </form>
+  {% if !delete_action.is_empty() %}
+  <form method="post" action="{{ delete_action }}" class="time-form-delete"><button type="submit" class="button is-small is-danger is-outlined">{{ tr.t("delete") }}</button></form>
+  {% endif %}
+</section>
+{% endblock %}

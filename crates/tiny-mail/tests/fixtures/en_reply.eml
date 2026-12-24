@@ -1,0 +1,13 @@
+From: Ann Example <ann@example.org>
+To: support@example.com
+Subject: Re: Printer does not print [#7]
+Date: Tue, 15 Dec 2026 10:00:00 +0100
+Message-ID: <second.2@mail.example.org>
+In-Reply-To: <tiny.7.00ff@example.com>
+References: <first.1@mail.example.org> <tiny.7.00ff@example.com>
+Content-Type: text/plain; charset=utf-8
+
+Thanks, that worked.
+
+On Mon, 14 Dec 2026 at 11:00, Support <support@example.com> wrote:
+> Please switch it off and on again.

@@ -1,0 +1,102 @@
+{% extends "base.html" %}
+{% import "_bank_row.html" as m %}
+{% block title %}{{ tr.t("bank-title") }} · Tiny Orders{% endblock %}
+{% block content %}
+<p class="mb-4"><a href="/invoices" class="has-text-grey">&larr; {{ tr.t("nav-invoices") }}</a></p>
+<div class="ticket-header mb-4">
+  <h1 class="title is-4">{{ tr.t("bank-title") }}</h1>
+  {% if !through.is_empty() %}<span class="has-text-grey is-size-7">{{ through }}</span>{% endif %}
+</div>
+{% if !notices.is_empty() %}<div class="notification is-success is-light" role="status">{% for n in notices %}<p>{{ n }}</p>{% endfor %}</div>{% endif %}
+{% if !warning.is_empty() %}<p class="notification is-warning is-light" role="status">{{ warning }}</p>{% endif %}
+{% if !errors.is_empty() %}<div class="notification is-danger is-light" role="alert">{% for e in errors %}<p>{{ e }}</p>{% endfor %}</div>{% endif %}
+
+<section class="suite-panel" aria-labelledby="sec-import">
+<header class="suite-panel-head"><h2 class="suite-panel-title" id="sec-import">{{ tr.t("bank-import-heading") }}</h2></header>
+<div class="suite-panel-body">
+  <form method="post" action="/bank/import" enctype="multipart/form-data" class="bank-upload">
+    <div class="field"><label class="label" for="bank-file">{{ tr.t("bank-file") }}</label>
+      <input class="input" id="bank-file" type="file" name="file" accept=".xml,.csv,.txt,text/xml,application/xml,text/csv" multiple required aria-describedby="bank-file-help"></div>
+    <div class="field"><button class="button is-link" type="submit">{{ tr.t("bank-import") }}</button></div>
+    {% if offer_similar %}<div class="field bank-upload-similar"><label class="checkbox"><input type="checkbox" name="take_similar" value="1"> {{ tr.t("bank-take-similar") }}</label></div>{% endif %}
+  </form>
+  <p class="help" id="bank-file-help">{{ tr.t_var("bank-file-help", "max", max_mb) }}</p>
+</div>
+</section>
+
+<div class="tabs is-small bank-views"><ul>
+  <li{% if view == "open" %} class="is-active"{% endif %}><a href="/bank"{% if view == "open" %} aria-current="page"{% endif %}>{{ tr.t("bank-view-open") }}</a></li>
+  <li{% if view == "matched" %} class="is-active"{% endif %}><a href="/bank?view=matched"{% if view == "matched" %} aria-current="page"{% endif %}>{{ tr.t("bank-view-matched") }}</a></li>
+  <li{% if view == "set_aside" %} class="is-active"{% endif %}><a href="/bank?view=set_aside"{% if view == "set_aside" %} aria-current="page"{% endif %}>{{ tr.t("bank-view-set-aside") }}</a></li>
+</ul></div>
+{% if !more.is_empty() %}<p class="has-text-grey mb-3">{{ more }}</p>{% endif %}
+
+{% if view == "open" %}
+{% if sure.is_empty() && likely.is_empty() && unclear.is_empty() %}
+<p class="suite-empty">{% if through.is_empty() %}{{ tr.t("bank-empty-first") }}{% else %}{{ tr.t("bank-empty-open") }}{% endif %}</p>
+{% endif %}
+{% if !sure.is_empty() %}
+<section class="suite-panel" aria-labelledby="sec-sure">
+<header class="suite-panel-head"><h2 class="suite-panel-title" id="sec-sure">{{ tr.t("bank-sure") }}</h2><span class="suite-panel-source">{{ tr.t("bank-sure-help") }}</span></header>
+<div class="suite-panel-body is-flush">
+  <ul class="bank-list">
+  {% for r in sure %}<li class="bank-row">
+    <label class="bank-check"><input type="checkbox" form="bank-confirm" name="match" value="{{ r.value }}" checked aria-label="{{ r.confirm_label }}"></label>
+    {% call m::transaction(tr, r) %}
+    {% call m::suggestion(r) %}
+    <div class="bank-actions">{% call m::other(tr, r) %}</div>
+  </li>{% endfor %}
+  </ul>
+  <form method="post" action="/bank/confirm" id="bank-confirm" class="bank-confirm"><button class="button is-success" type="submit">{{ tr.t("bank-confirm-ticked") }}</button></form>
+</div>
+</section>
+{% endif %}
+{% if !likely.is_empty() %}
+<section class="suite-panel" aria-labelledby="sec-likely">
+<header class="suite-panel-head"><h2 class="suite-panel-title" id="sec-likely">{{ tr.t("bank-likely") }}</h2><span class="suite-panel-source">{{ tr.t("bank-likely-help") }}</span></header>
+<div class="suite-panel-body is-flush">
+  <ul class="bank-list">
+  {% for r in likely %}<li class="bank-row">
+    {% call m::transaction(tr, r) %}
+    {% call m::suggestion(r) %}
+    <div class="bank-actions">
+      <form method="post" action="/bank/confirm"><input type="hidden" name="match" value="{{ r.value }}"><button class="button is-small is-success" type="submit" aria-label="{{ r.confirm_label }}">{{ tr.t("bank-confirm") }}</button></form>
+      {% call m::other(tr, r) %}
+    </div>
+  </li>{% endfor %}
+  </ul>
+</div>
+</section>
+{% endif %}
+{% if !unclear.is_empty() %}
+<section class="suite-panel" aria-labelledby="sec-unclear">
+<header class="suite-panel-head"><h2 class="suite-panel-title" id="sec-unclear">{{ tr.t("bank-unclear") }}</h2><span class="suite-panel-source">{{ tr.t("bank-unclear-help") }}</span></header>
+<div class="suite-panel-body is-flush">
+  <ul class="bank-list">
+  {% for r in unclear %}<li class="bank-row">
+    {% call m::transaction(tr, r) %}
+    <div class="bank-suggestion has-text-grey">{{ r.hint }}</div>
+    <div class="bank-actions is-forms">{% call m::forms(tr, r) %}</div>
+  </li>{% endfor %}
+  </ul>
+</div>
+</section>
+{% endif %}
+<datalist id="bank-invoices">{% for i in open_invoices %}<option value="{{ i.number }}">{{ i.label }}</option>{% endfor %}</datalist>
+{% else if rows.is_empty() %}
+<p class="suite-empty">{{ tr.t("bank-empty-view") }}</p>
+{% else %}
+<section class="suite-panel" aria-label="{{ tr.t("bank-title") }}">
+<div class="suite-panel-body is-flush">
+  <ul class="bank-list">
+  {% for r in rows %}<li class="bank-row">
+    {% call m::transaction(tr, r) %}
+    <div class="bank-suggestion">{% for t in r.targets %}<a href="/invoices/{{ t.id }}#payments">{{ t.number }}</a>{% if !t.amount.is_empty() %} · <span class="suite-data">{{ t.amount }}</span>{% endif %}{% if !loop.last %}, {% endif %}{% endfor %}</div>
+    <div class="bank-actions">{% if view == "set_aside" %}<form method="post" action="/bank/{{ r.id }}/take-back"><button class="button is-small is-light" type="submit">{{ tr.t("bank-take-back") }}</button></form>{% else %}{% call m::undo(tr, r) %}{% endif %}</div>
+  </li>{% endfor %}
+  </ul>
+</div>
+</section>
+{% if view == "matched" %}<p class="help">{{ tr.t("bank-undo-help") }}</p>{% else %}<p class="help">{{ tr.t("bank-set-aside-help") }}</p>{% endif %}
+{% endif %}
+{% endblock %}

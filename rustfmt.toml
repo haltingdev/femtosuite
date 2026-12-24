@@ -1,0 +1,5 @@
+# The suite is written wide: one statement per line where it fits.
+# 140 columns, filled as far as they go, changes the least of the
+# existing code (measured 2026-12-21). CI checks it (scripts/ci.sh fmt).
+max_width = 140
+use_small_heuristics = "Max"

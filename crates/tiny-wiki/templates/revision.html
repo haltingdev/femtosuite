@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}{{ title }} · {{ rev.at }} · Tiny Wiki{% endblock %}
+{% block content %}
+<p class="mb-4"><a href="{{ path }}/history" class="has-text-grey">&larr; {{ tr.t("page-history") }}</a></p>
+<div class="wiki-head">
+  <h1 class="title is-4">{{ title }} <span class="wiki-page-meta">{{ rev.at }} · {{ rev.author }}</span></h1>
+  {% if !rev.current %}
+  <form method="post" action="{{ path }}/revisions/{{ rev.id }}/restore" class="inline-form">
+    <button type="submit" class="button is-small is-link" data-confirm="{{ tr.t("revision-restore-confirm") }}">{{ tr.t("revision-restore") }}</button>
+  </form>
+  {% endif %}
+</div>
+{% if !rev.note.is_empty() %}<p class="wiki-hint">{{ rev.note }}</p>{% endif %}
+<section class="suite-panel" aria-labelledby="sec-diff">
+  <header class="suite-panel-head"><h2 class="suite-panel-title" id="sec-diff">{% if has_previous %}{{ tr.t("revision-changes") }}{% else %}{{ tr.t("revision-first") }}{% endif %}</h2></header>
+  <div class="suite-panel-body">
+  {% if diff.is_empty() %}<p class="suite-empty">{{ tr.t("revision-no-text-change") }}</p>{% else %}
+  <pre class="wiki-diff">{% for l in diff %}<span class="is-{{ l.kind }}">{{ l.text }}</span>
+{% endfor %}</pre>
+  {% endif %}
+  </div>
+</section>
+<section class="suite-panel" aria-labelledby="sec-text">
+  <header class="suite-panel-head"><h2 class="suite-panel-title" id="sec-text">{{ tr.t("revision-text") }}</h2></header>
+  <div class="suite-panel-body"><div class="wiki-content">{{ html|safe }}</div></div>
+</section>
+{% endblock %}

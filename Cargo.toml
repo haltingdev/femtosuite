@@ -1,0 +1,103 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/tiny-core",
+    "crates/tiny-mail",
+    "crates/tiny-ui",
+    "crates/tiny-crm-api",
+    "crates/tiny-crm-client",
+    "crates/tiny-crm",
+    "crates/tiny-projects-api",
+    "crates/tiny-projects-client",
+    "crates/tiny-projects",
+    "crates/tiny-orders-api",
+    "crates/tiny-orders-client",
+    "crates/tiny-orders",
+    "crates/tiny-auth-api",
+    "crates/tiny-auth-client",
+    "crates/tiny-auth",
+    "crates/tiny-wiki-api",
+    "crates/tiny-wiki-client",
+    "crates/tiny-wiki",
+    "crates/tiny-files-api",
+    "crates/tiny-files-client",
+    "crates/tiny-files",
+    "crates/tiny-time-api",
+    "crates/tiny-time-client",
+    "crates/tiny-time",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "AGPL-3.0-only"
+
+[workspace.dependencies]
+anyhow = "1"
+askama = "0.12"
+axum = "0.8"
+rmcp = { version = "3", features = ["server", "transport-streamable-http-server", "macros"] }
+schemars = { version = "1", features = ["derive"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sqlx = { version = "0.9", default-features = false, features = ["runtime-tokio", "sqlite", "macros", "migrate"] }
+tokio = { version = "1", features = ["full"] }
+tower-http = { version = "0.6", features = ["fs", "trace"] }
+tracing = "0.1"
+rand = "0.8"
+sha2 = "0.10"
+jiff = { version = "1", default-features = false, features = ["std", "tz-system", "tzdb-zoneinfo"] }
+fluent-bundle = "0.16"
+unic-langid = "0.9"
+pulldown-cmark = { version = "0.13", default-features = false, features = ["html"] }
+ammonia = "4"
+similar = "2"
+
+# The public base library (MIT OR Apache-2.0), by tag: pool-independent
+# helpers the suite shares with our other services.
+fundament-core = { git = "https://github.com/haltingdev/fundament", tag = "v0.7.0" }
+fundament-db = { git = "https://github.com/haltingdev/fundament", tag = "v0.7.0" }
+fundament-auth = { git = "https://github.com/haltingdev/fundament", tag = "v0.7.0" }
+fundament-files = { git = "https://github.com/haltingdev/fundament", tag = "v0.7.0" }
+
+# Suite-internal libraries
+tiny-core = { path = "crates/tiny-core" }
+tiny-mail = { path = "crates/tiny-mail" }
+tiny-ui = { path = "crates/tiny-ui" }
+tiny-crm-api = { path = "crates/tiny-crm-api" }
+tiny-crm-client = { path = "crates/tiny-crm-client" }
+tiny-projects-api = { path = "crates/tiny-projects-api" }
+tiny-projects-client = { path = "crates/tiny-projects-client" }
+tiny-orders-api = { path = "crates/tiny-orders-api" }
+tiny-orders-client = { path = "crates/tiny-orders-client" }
+tiny-auth-api = { path = "crates/tiny-auth-api" }
+tiny-auth-client = { path = "crates/tiny-auth-client" }
+tiny-wiki-api = { path = "crates/tiny-wiki-api" }
+tiny-wiki-client = { path = "crates/tiny-wiki-client" }
+tiny-files-api = { path = "crates/tiny-files-api" }
+tiny-files-client = { path = "crates/tiny-files-client" }
+tiny-time-api = { path = "crates/tiny-time-api" }
+tiny-time-client = { path = "crates/tiny-time-client" }
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+# Warnings fail CI (`scripts/ci.sh clippy`).
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+dbg_macro = "warn"
+todo = "warn"
+unimplemented = "warn"
+mem_forget = "warn"
+undocumented_unsafe_blocks = "warn"
+# Every exception says why.
+allow_attributes_without_reason = "warn"
+
+[profile.dev]
+debug = 0
+
+# Dependencies built lightly optimized in dev and tests: Typst (ADR 42)
+# unoptimized makes every test binary ~200 MB and slow. Our own crates
+# keep opt-level 0 for fast rebuilds.
+[profile.dev.package."*"]
+opt-level = 1

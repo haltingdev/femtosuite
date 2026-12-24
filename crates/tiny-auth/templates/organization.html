@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block title %}{{ tr.t("admin-organization") }} · tiny auth{% endblock %}
+{% block search %}{{ tiny_ui::search_bar(tr)|safe }}{% endblock %}
+{% block content %}
+{% let admin_tab = "organization" %}
+<h1 class="title is-4 mb-4">{{ tr.t("admin-title") }}</h1>
+{% include "_admin_tabs.html" %}
+
+{% if !error.is_empty() %}<div class="notification is-danger is-light" role="alert">{{ error }}</div>{% endif %}
+{% if !notice.is_empty() %}<div class="notification is-success is-light" role="status">{{ notice }}</div>{% endif %}
+
+<section class="suite-panel" aria-labelledby="org-heading">
+  <header class="suite-panel-head">
+    <h2 class="suite-panel-title" id="org-heading">{{ tr.t("admin-organization") }}</h2>
+  </header>
+  <p class="admin-intro">{{ tr.t("org-intro") }}</p>
+  {% if from_env %}<p class="admin-intro has-text-grey">{{ tr.t("org-from-env") }}</p>{% endif %}
+  <form method="post" action="/admin/organization" class="suite-panel-body org-form">
+    <div class="field">
+      <label class="label" for="org-name">{{ tr.t("org-display-name") }}</label>
+      <input class="input" id="org-name" name="display_name" value="{{ display_name }}" maxlength="100" aria-describedby="org-name-help">
+      <p class="help" id="org-name-help">{{ tr.t("org-display-name-help") }}</p>
+    </div>
+    <div class="field">
+      <label class="label" for="org-locale">{{ tr.t("org-default-locale") }}</label>
+      <div class="select"><select id="org-locale" name="default_locale" aria-describedby="org-locale-help">
+        {% for o in locale_options %}<option value="{{ o.value }}"{% if o.selected %} selected{% endif %}>{{ o.label }}</option>{% endfor %}
+      </select></div>
+      <p class="help" id="org-locale-help">{{ tr.t("org-default-locale-help") }}</p>
+    </div>
+    <div class="field">
+      <label class="label" for="org-tz">{{ tr.t("org-time-zone") }}</label>
+      <input class="input org-tz" id="org-tz" name="time_zone" value="{{ time_zone }}" placeholder="Europe/Berlin" required aria-describedby="org-tz-help">
+      <p class="help" id="org-tz-help">{{ tr.t("org-time-zone-help") }}</p>
+    </div>
+    <div class="field">
+      <label class="label" for="org-currency">{{ tr.t("org-currency") }}</label>
+      <input class="input org-currency" id="org-currency" name="default_currency" value="{{ default_currency }}" maxlength="3" required aria-describedby="org-currency-help">
+      <p class="help" id="org-currency-help">{{ tr.t("org-currency-help") }}</p>
+    </div>
+    <button class="button is-link" type="submit">{{ tr.t("org-save") }}</button>
+  </form>
+</section>
+
+<section class="suite-panel" aria-labelledby="logo-heading">
+  <header class="suite-panel-head">
+    <h2 class="suite-panel-title" id="logo-heading">{{ tr.t("org-logo") }}</h2>
+  </header>
+  <div class="suite-panel-body org-logo">
+    {% if logo_path.is_empty() %}
+    <p class="has-text-grey">{{ tr.t("org-logo-none") }}</p>
+    {% else %}
+    <img class="org-logo-preview" src="{{ logo_path }}" alt="{{ tr.t("org-logo-current") }}">
+    <form method="post" action="/admin/organization/logo/delete">
+      <button class="button is-small is-danger is-light" type="submit">{{ tr.t("org-logo-remove") }}</button>
+    </form>
+    {% endif %}
+    <form method="post" action="/admin/organization/logo" enctype="multipart/form-data" class="org-logo-form">
+      <div class="field">
+        <label class="label" for="org-logo-file">{{ tr.t("org-logo-file") }}</label>
+        <input class="input" type="file" id="org-logo-file" name="logo" accept="image/png,image/svg+xml,.png,.svg" required aria-describedby="org-logo-help">
+        <p class="help" id="org-logo-help">{{ tr.t("org-logo-help") }}</p>
+      </div>
+      <button class="button is-link is-light" type="submit">{{ tr.t("org-logo-upload") }}</button>
+    </form>
+  </div>
+</section>
+{% endblock %}

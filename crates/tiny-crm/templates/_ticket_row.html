@@ -1,0 +1,19 @@
+<tr id="ticket-row-{{ ticket.id }}">
+  <td class="suite-data"><a href="/tickets/{{ ticket.id }}">#{{ ticket.id }}</a></td>
+  <td><div>{{ ticket.subject }}{% if !ticket.tags.is_empty() %}<div class="suite-row-tags">{% for t in ticket.tags %}<a class="tag is-rounded" href="/tickets?tag={{ t|urlencode }}">{{ t }}</a> {% endfor %}</div>{% endif %}</div></td>
+  <td>{{ ticket.contact }}</td>
+  <td class="is-hidden-mobile">{{ ticket.category }}</td>
+  <td><span class="tag is-{{ ticket.status }}">{{ tr.t_enum("status", ticket.status) }}</span>{% if !ticket.priority_class.is_empty() %} <span class="tag {{ ticket.priority_class }}">{{ tr.t_enum("priority", ticket.priority) }}</span>{% endif %}</td>
+  <td class="has-text-grey is-size-7 is-hidden-mobile">{{ ticket.created_at }}</td>
+  <td class="actions-cell">
+    <a class="button is-small is-light" href="/tickets/{{ ticket.id }}/edit?edit={{ ticket.next }}"
+       hx-get="/tickets/{{ ticket.id }}/edit?edit={{ ticket.next }}"
+       hx-target="#modal-container" hx-swap="innerHTML" title="{{ tr.t_var("button-edit-named", "name", ticket.subject.as_str()) }}" aria-label="{{ tr.t_var("button-edit-named", "name", ticket.subject.as_str()) }}"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-edit"/></svg></a>
+    <form method="post" action="/web/tickets/{{ ticket.id }}/delete" class="inline-form">
+      <input type="hidden" name="next" value="{{ ticket.next }}">
+      <button type="submit" class="button is-small is-danger is-light"
+              hx-post="/web/tickets/{{ ticket.id }}/delete"
+              hx-confirm="{{ tr.t("ticket-delete-confirm") }}" title="{{ tr.t_var("button-delete-named", "name", ticket.subject.as_str()) }}" aria-label="{{ tr.t_var("button-delete-named", "name", ticket.subject.as_str()) }}"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-trash"/></svg></button>
+    </form>
+  </td>
+</tr>

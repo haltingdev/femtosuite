@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}{{ tr.t("contacts-title") }} · Tiny CRM{% endblock %}
+{% block content %}
+<h1 class="title is-4">{{ tr.t("contacts-heading") }}</h1>
+
+<section class="suite-panel" aria-labelledby="list-title">
+  <header class="suite-panel-head">
+    <h2 class="suite-panel-title" id="list-title">{{ tr.t("contacts-all") }}</h2>
+    <span class="suite-panel-meta">{{ contacts.len() }}</span>
+    <div class="suite-panel-actions">
+      <a class="button is-small is-light" href="/contacts/import"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-upload"/></svg>{{ tr.t("import-button") }}</a>
+      <a class="button is-small is-link" href="/contacts/new?next=/contacts"
+         hx-get="/contacts/new?next=/contacts" hx-target="#modal-container" hx-swap="innerHTML"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-plus"/></svg>{{ tr.t("contact-add") }}</a>
+    </div>
+  </header>
+  <form class="suite-panel-body suite-filter-form" method="get" action="/contacts" aria-label="{{ tr.t("contacts-filter") }}">
+    {% if !tag.is_empty() %}<input type="hidden" name="tag" value="{{ tag }}"><p class="mb-2">{{ tr.t_var("tag-filtered", "tag", tag.as_str()) }}</p>{% endif %}
+    <div class="field is-grouped is-grouped-multiline mb-0">
+      <div class="control">
+        <label class="is-sr-only" for="filter-consent">{{ tr.t("consent-heading") }}</label>
+        <div class="select is-small"><select id="filter-consent" name="consent">
+          {% for o in consent_filter %}<option value="{{ o.value }}"{% if o.selected %} selected{% endif %}>{{ o.label }}</option>{% endfor %}
+        </select></div>
+      </div>
+      <div class="control"><button class="button is-small" type="submit">{{ tr.t("button-filter") }}</button></div>
+      {% if filtered %}<div class="control"><a class="button is-small is-white" href="/contacts">{{ tr.t("button-clear-filter") }}</a></div>{% endif %}
+    </div>
+  </form>
+  {% if contacts.is_empty() %}
+  <p class="suite-empty">{% if filtered %}{{ tr.t("contacts-none-match") }}{% else %}{{ tr.t("contacts-empty") }}{% endif %}</p>
+  {% else %}
+  <div class="table-container">
+    <table class="table is-fullwidth is-striped is-hoverable suite-cards">
+      <thead>
+        <tr><th>{{ tr.t("field-name") }}</th><th>{{ tr.t("field-company") }}</th><th>{{ tr.t("field-email") }}</th><th class="is-hidden-mobile">{{ tr.t("field-phone") }}</th><th>{{ tr.t("field-tags") }}</th><th>{{ tr.t("table-actions") }}</th></tr>
+      </thead>
+      <tbody id="contact-rows">
+        {% for contact in contacts %}{% include "_contact_row.html" %}{% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+</section>
+{% endblock %}

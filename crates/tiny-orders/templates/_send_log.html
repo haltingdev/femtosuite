@@ -1,0 +1,10 @@
+  {% if !sends.is_empty() %}
+  <table class="table is-fullwidth is-narrow mt-3">
+    <thead><tr><th>{{ tr.t("invoice-send-when") }}</th><th>{{ tr.t("invoice-send-to") }}</th><th>{{ tr.t("invoice-send-result") }}</th></tr></thead>
+    <tbody>
+    {% for s in sends %}
+      <tr><td>{{ s.when }}</td><td>{{ s.to }}</td><td>{% if s.ok %}<span class="has-text-success">{{ tr.t("invoice-send-ok") }}</span>{% else %}<span class="has-text-danger">{{ tr.t("invoice-send-failed-label") }}</span>{% endif %} · {{ s.detail }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}

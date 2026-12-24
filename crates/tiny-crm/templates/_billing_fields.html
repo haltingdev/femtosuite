@@ -1,0 +1,17 @@
+{% if form.show_billing %}
+<fieldset class="crm-billing">
+  <legend class="label">{{ tr.t("billing-heading") }}</legend>
+  <p class="help mb-3">{{ tr.t("billing-intro") }}</p>
+  <div class="crm-billing-grid">
+    <div class="field crm-billing-wide"><label class="label" for="b-name">{{ tr.t("billing-name") }}</label><input class="input" id="b-name" name="billing_name" value="{{ form.billing.name }}" placeholder="{{ form.name }}"></div>
+    <div class="field crm-billing-wide"><label class="label" for="b-street">{{ tr.t("billing-street") }}</label><input class="input" id="b-street" name="billing_street" value="{{ form.billing.street }}"></div>
+    <div class="field"><label class="label" for="b-postcode">{{ tr.t("billing-postcode") }}</label><input class="input" id="b-postcode" name="billing_postcode" value="{{ form.billing.postcode }}"></div>
+    <div class="field"><label class="label" for="b-city">{{ tr.t("billing-city") }}</label><input class="input" id="b-city" name="billing_city" value="{{ form.billing.city }}"></div>
+    <div class="field"><label class="label" for="b-country">{{ tr.t("billing-country") }}</label><input class="input" id="b-country" name="billing_country" value="{{ form.billing.country }}" maxlength="2" placeholder="DE"></div>
+    <div class="field"><label class="label" for="b-vat">{{ tr.t("billing-vat-id") }}</label><input class="input" id="b-vat" name="billing_vat_id" value="{{ form.billing.vat_id }}"></div>
+    <div class="field"><label class="label" for="b-email">{{ tr.t("billing-email") }}</label><input class="input" type="email" id="b-email" name="billing_email" value="{{ form.billing.email }}"></div>
+    <div class="field"><label class="label" for="b-terms">{{ tr.t("billing-terms") }}</label><input class="input" id="b-terms" name="billing_terms" value="{{ form.billing.terms }}" inputmode="numeric"></div>
+    <div class="field crm-billing-wide"><label class="label" for="b-ref">{{ tr.t("billing-reference") }}</label><input class="input" id="b-ref" name="billing_reference" value="{{ form.billing.reference }}"><p class="help">{{ tr.t("billing-reference-help") }}</p></div>
+  </div>
+</fieldset>
+{% endif %}

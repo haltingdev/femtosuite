@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}{{ tr.t("dev-mail-title") }} · Tiny CRM{% endblock %}
+{% block content %}
+<h1 class="title is-4">{{ tr.t("dev-mail-title") }}</h1>
+<section class="suite-panel" aria-labelledby="dev-mail-head">
+  <header class="suite-panel-head">
+    <h2 class="suite-panel-title" id="dev-mail-head">{{ tr.t_var("dev-mail-into", "mailbox", mailbox) }}</h2>
+  </header>
+  <form class="suite-panel-body" method="post" action="/dev/mail">
+    <p class="has-text-grey is-size-7 mb-3">{{ tr.t("dev-mail-hint") }}</p>
+    <div class="field">
+      <label class="label" for="dev-from-email">{{ tr.t("field-email") }}</label>
+      <div class="control"><input class="input" id="dev-from-email" name="from_email" type="email" value="ann@example.org" required></div>
+    </div>
+    <div class="field">
+      <label class="label" for="dev-from-name">{{ tr.t("field-name") }}</label>
+      <div class="control"><input class="input" id="dev-from-name" name="from_name" value="Ann Example"></div>
+    </div>
+    <div class="field">
+      <label class="label" for="dev-reply">{{ tr.t("dev-mail-reply-to") }}</label>
+      <div class="control"><div class="select">
+        <select id="dev-reply" name="reply_to_ticket">
+          {% for o in ticket_options %}<option value="{{ o.value }}"{% if o.selected %} selected{% endif %}>{{ o.label }}</option>{% endfor %}
+        </select>
+      </div></div>
+    </div>
+    <div class="field">
+      <label class="label" for="dev-subject">{{ tr.t("field-subject") }}</label>
+      <div class="control"><input class="input" id="dev-subject" name="subject"></div>
+    </div>
+    <div class="field">
+      <label class="label" for="dev-body">{{ tr.t("dev-mail-body") }}</label>
+      <div class="control"><textarea class="textarea" id="dev-body" name="body" rows="5" required></textarea></div>
+    </div>
+    <div class="field"><div class="control"><button class="button is-link" type="submit">{{ tr.t("dev-mail-submit") }}</button></div></div>
+  </form>
+</section>
+{% endblock %}

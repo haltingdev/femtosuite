@@ -1,0 +1,15 @@
+# Secret scan (scripts/ci.sh secrets, and the pre-commit hook): the default
+# rules. Exceptions name exact values here, or one finding in
+# .gitleaksignore, and say why.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Compose passes the variables $KEY and $SECRET to curl; no value"
+regexes = ['''^"?\$\$KEY:\$\$SECRET"?$''']
+
+[[allowlists]]
+description = "The cipher's name in a module comment that mentions a secret key"
+condition = "AND"
+paths = ['''^crates/tiny-crm/src/mail/secrets\.rs$''']
+regexes = ['''^ChaCha20-Poly1305$''']

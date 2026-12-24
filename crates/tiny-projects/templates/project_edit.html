@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}{{ form.heading }} · Tiny Projects{% endblock %}
+{% block content %}
+<p class="mb-4"><a href="{{ form.cancel_url }}" class="has-text-grey">&larr; {{ tr.t("link-back") }}</a></p>
+<h1 class="title is-4">{{ form.heading }}</h1>
+<div class="box">
+  {% include "_project_edit_form.html" %}
+</div>
+{% endblock %}

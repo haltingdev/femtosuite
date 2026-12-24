@@ -1,0 +1,26 @@
+<section class="suite-panel mt-5" aria-labelledby="sec-deal-quotes">
+<header class="suite-panel-head">
+  <h2 class="suite-panel-title" id="sec-deal-quotes">{{ tr.t("deal-quotes") }}</h2><span class="suite-panel-source">{{ tr.t("contact-source-orders") }}</span>
+  {% if !new_url.is_empty() %}<div class="suite-panel-actions"><a class="button is-small is-light" href="{{ new_url }}"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-plus"/></svg>{{ tr.t("deal-quote-new") }}</a></div>{% endif %}
+</header>
+<div class="suite-panel-body{% if !quotes.is_empty() %} is-flush{% endif %}">
+{% if quotes.is_empty() %}
+<p class="has-text-grey">{{ tr.t("deal-quotes-empty") }}</p>
+{% else %}
+<div class="table-container">
+  <table class="table is-fullwidth is-striped is-hoverable suite-cards">
+    <thead><tr><th>{{ tr.t("deal-quote") }}</th><th>{{ tr.t("field-status") }}</th><th>{{ tr.t("deal-quote-amount") }}</th></tr></thead>
+    <tbody>
+    {% for q in quotes %}
+      <tr>
+        <td class="suite-data"><a href="{{ q.url }}">{{ q.number }}</a></td>
+        <td data-label="{{ tr.t("field-status") }}"><span class="tag is-{{ q.tag }}">{{ q.status_label }}</span></td>
+        <td class="suite-data" data-label="{{ tr.t("deal-quote-amount") }}">{{ q.amount }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+</div>
+</section>

@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="{{ tr.lang() }}" data-theme="light" data-app="wiki">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Tiny Wiki{% endblock %}</title>
+  <link rel="stylesheet" href="/static/suite.css">
+  <script src="/static/htmx.js" defer></script>
+  <script src="/static/nav.js" defer></script>
+  <script src="/static/wiki.js" defer></script>
+  {% block head %}{% endblock %}
+  <noscript><style>@media screen and (max-width: 1023px) { .navbar-menu { display: block !important; } }</style></noscript>
+</head>
+<body>
+  <a class="skip-link" href="#main">{{ tr.t("skip-link") }}</a>
+  <nav class="navbar has-shadow" role="navigation" aria-label="{{ tr.t("nav-main-label") }}">
+    <div class="navbar-brand">
+      <a class="navbar-item has-text-weight-bold has-text-link" href="/"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-book-open"/></svg>tiny&nbsp;wiki</a>
+      {{ tiny_ui::org_mark()|safe }}
+      <a role="button" class="navbar-burger" aria-label="{{ tr.t("nav-menu") }}" aria-expanded="false" aria-controls="navbar-menu">
+        <span aria-hidden="true"></span>
+        <span aria-hidden="true"></span>
+        <span aria-hidden="true"></span>
+        <span aria-hidden="true"></span>
+      </a>
+    </div>
+    <div class="navbar-menu" id="navbar-menu">
+      <div class="navbar-start">
+        <a class="navbar-item" href="/pages">{{ tr.t("nav-pages") }}</a>
+        <a class="navbar-item" href="/new">{{ tr.t("nav-new-page") }}</a>
+      </div>
+      <div class="navbar-end">
+        {{ tiny_ui::search_bar(tr)|safe }}
+        <div class="navbar-item app-picker">
+          <button type="button" class="button is-small is-light"
+                  hx-get="/web/lang-picker"
+                  hx-target="#lang-picker-menu" hx-swap="innerHTML"
+                  title="{{ tr.t("lang-picker-title") }}" aria-label="{{ tr.t("lang-picker-label") }}"><svg class="suite-flag" aria-hidden="true"><use href="/static/icons.svg#{{ tr.locale().flag_icon() }}"/></svg></button>
+          <div id="lang-picker-menu"></div>
+        </div>
+        <noscript>
+          <form method="post" action="/web/lang/en" class="navbar-item"><button type="submit" class="button is-small is-white" lang="en"><svg class="suite-flag" aria-hidden="true"><use href="/static/icons.svg#flag-en"/></svg>&nbsp;EN</button></form>
+          <form method="post" action="/web/lang/de" class="navbar-item"><button type="submit" class="button is-small is-white" lang="de"><svg class="suite-flag" aria-hidden="true"><use href="/static/icons.svg#flag-de"/></svg>&nbsp;DE</button></form>
+        </noscript>
+        <div class="navbar-item app-picker">
+          <button type="button" class="button is-small is-light"
+                  hx-get="/web/app-picker?current=wiki"
+                  hx-target="#app-picker-menu" hx-swap="innerHTML"
+                  title="{{ tr.t("app-picker-title") }}" aria-label="{{ tr.t("app-picker-title") }}"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-grid"/></svg></button>
+          <div id="app-picker-menu"></div>
+        </div>
+      </div>
+    </div>
+  </nav>
+  <div class="wiki-layout">
+    <aside class="wiki-sidebar" aria-label="{{ tr.t("sidebar-label") }}">
+      <nav id="wiki-sidebar" hx-get="/web/sidebar?current={% block current_page %}{% endblock %}" hx-trigger="load" hx-swap="innerHTML">
+        <div class="wiki-nav-head"><a class="wiki-nav-heading" href="/pages">{{ tr.t("nav-pages") }}</a></div>
+      </nav>
+    </aside>
+    <main class="section wiki-main" id="main" tabindex="-1">
+      <div class="container">
+        {% block content %}{% endblock %}
+      </div>
+    </main>
+  </div>
+  {{ tiny_ui::source_footer(tr)|safe }}
+  <div id="modal-container"></div>
+  <div id="suite-toast" class="suite-toast" role="alert" hidden>
+    <button type="button" class="delete suite-toast-close" aria-label="{{ tr.t("toast-dismiss") }}"></button>
+    <span class="suite-toast-text"></span>
+  </div>
+</body>
+</html>

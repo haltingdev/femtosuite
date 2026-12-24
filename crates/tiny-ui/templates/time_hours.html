@@ -1,0 +1,26 @@
+<section class="suite-panel suite-hours" aria-labelledby="sec-time-hours">
+  <header class="suite-panel-head">
+    <h2 class="suite-panel-title" id="sec-time-hours"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-clock"/></svg>{{ heading }}</h2>
+    <span class="suite-panel-source">{{ tr.t("time-hours-source") }}</span>
+    <div class="suite-panel-actions"><a class="button is-small is-white" href="{{ report_url }}">{{ tr.t("time-hours-report") }}</a></div>
+  </header>
+  <div class="suite-panel-body">
+    <dl class="suite-hours-figures">
+      <div><dt>{{ tr.t("time-hours-total") }}</dt><dd>{{ total }}</dd></div>
+      <div><dt>{{ tr.t("time-hours-month") }}</dt><dd>{{ month }}</dd></div>
+      <div><dt>{{ tr.t("time-hours-billable") }}</dt><dd>{{ billable }}</dd></div>
+    </dl>
+    {% if !budget.is_empty() %}
+    <div class="suite-hours-budget is-{{ level }}">
+      <div class="suite-hours-bar" role="img" aria-label="{{ budget }}"><span style="width: {{ percent }}%"></span></div>
+      <p>{{ budget }}{% if level == "near" %} · {{ tr.t("time-hours-near") }}{% endif %}{% if level == "over" %} · {{ tr.t("time-hours-over") }}{% endif %}</p>
+    </div>
+    {% endif %}
+    {% if !lines.is_empty() %}
+    <ul class="suite-hours-lines">
+      {% for l in lines %}<li><span>{{ l.label }}</span><span class="suite-hours-num">{{ l.hours }}</span></li>{% endfor %}
+    </ul>
+    {% if more > 0 %}<p class="suite-hours-more">{{ tr.t_var("time-hours-more", "count", more) }}</p>{% endif %}
+    {% endif %}
+  </div>
+</section>

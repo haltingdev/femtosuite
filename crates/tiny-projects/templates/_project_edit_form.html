@@ -1,0 +1,49 @@
+<form method="post" action="{{ form.action }}"
+      {% if form.in_modal %}hx-post="{{ form.action }}" hx-target="#modal-container" hx-swap="innerHTML"{% endif %}>
+  <input type="hidden" name="next" value="{{ form.next }}">
+  {% if form.has_error %}<p class="has-text-danger">{{ form.error }}</p>{% endif %}
+  <div class="field">
+    <label class="label" for="project-name">{{ tr.t("project-field-name") }}</label>
+    <div class="control"><input id="project-name" class="input" name="name" value="{{ form.name }}" required></div>
+  </div>
+  <div class="field">
+    <label class="label" for="project-description">{{ tr.t("project-field-description") }}</label>
+    <div class="control"><textarea id="project-description" class="textarea" name="description" rows="3">{{ form.description }}</textarea></div>
+  </div>
+  <div class="field">
+    <label class="label" for="project-status">{{ tr.t("project-field-status") }}</label>
+    <div class="control">
+      <div class="select">
+        <select id="project-status" name="status">
+          {% for o in form.status_options %}<option value="{{ o.value }}"{% if o.selected %} selected{% endif %}>{{ o.label }}</option>{% endfor %}
+        </select>
+      </div>
+    </div>
+  </div>
+  {% if !form.customer_options.is_empty() %}
+  <div class="field">
+    <label class="label" for="project-customer">{{ tr.t("project-field-customer") }}</label>
+    <div class="control">
+      <div class="select">
+        <select name="customer" id="project-customer">
+          {% for o in form.customer_options %}<option value="{{ o.value }}"{% if o.selected %} selected{% endif %}>{{ o.label }}</option>{% endfor %}
+        </select>
+      </div>
+    </div>
+  </div>
+  {% else %}
+  <input type="hidden" name="customer" value="keep">
+  {% endif %}
+  <div class="field">
+    <label class="label" for="project-budget">{{ tr.t("project-field-budget") }}</label>
+    <div class="control"><input class="input project-budget-input" name="budget" id="project-budget" value="{{ form.budget }}" inputmode="decimal" aria-describedby="project-budget-help"></div>
+    <p class="help" id="project-budget-help">{{ tr.t("project-budget-help") }}</p>
+  </div>
+  <div class="field is-grouped mt-4">
+    <div class="control"><button class="button is-link" type="submit">{{ form.submit_label }}</button></div>
+    <div class="control">
+      <a class="button is-light" href="{{ form.cancel_url }}"
+         {% if form.in_modal %}hx-get="/web/modal/close" hx-target="#modal-container" hx-swap="innerHTML"{% endif %}>{{ tr.t("button-cancel") }}</a>
+    </div>
+  </div>
+</form>

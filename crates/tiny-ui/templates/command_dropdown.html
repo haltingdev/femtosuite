@@ -1,0 +1,11 @@
+<div class="suite-search-results" id="suite-search-listbox" role="listbox" aria-label="{{ tr.t("command-list-label") }}">
+  {% for c in commands %}
+  <a class="suite-search-item suite-command" role="option" id="suite-cmd-o-{{ loop.index }}" href="{{ c.href }}"
+     data-cmd="{{ c.key }}" data-cmd-label="{{ c.label }}" data-title="{{ c.title }}"{% if !c.pick.is_empty() %} data-pick="{{ c.pick }}" data-prompt="{{ c.prompt }}"{% endif %}{% if !c.post.is_empty() %} data-post="{{ c.post }}"{% endif %}>
+    <svg class="suite-icon suite-command-icon" aria-hidden="true"><use href="/static/icons.svg#{{ c.icon }}"/></svg>
+    <span class="suite-search-title">{{ c.label }}{% if !c.title.is_empty() %} <span class="suite-command-title">“{{ c.title }}”</span>{% endif %}</span>
+    <span class="suite-search-kind">{% if c.pick == "required" %}{{ c.prompt }} ›{% else %}{% if c.pick == "optional" %}<span class="suite-command-tab">{{ tr.t("command-tab-hint") }}</span>{% endif %}<span class="suite-command-app">{{ c.app_name }}</span>{% endif %}</span>
+  </a>
+  {% endfor %}
+  {% if commands.is_empty() %}<p class="suite-search-empty">{{ tr.t_var("command-none", "q", line.clone()) }}</p>{% endif %}
+</div>

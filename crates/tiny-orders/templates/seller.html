@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% block title %}{{ tr.t("suite-settings-heading") }} · Tiny Orders{% endblock %}
+{% block content %}
+{{ head|safe }}
+<p class="has-text-grey mb-3 invoice-note">{{ tr.t("seller-intro") }}</p>
+{% if rates_link %}<p class="mb-3"><a href="/settings/rates">{{ tr.t("rates-nav") }}</a></p>{% endif %}
+{% if has_error %}<p class="notification is-danger is-light" role="alert">{{ error }}</p>{% endif %}
+{% if editable %}
+<form method="post" action="/settings">
+<section class="suite-panel" id="company" aria-labelledby="sec-company">
+<header class="suite-panel-head"><h2 class="suite-panel-title" id="sec-company">{{ tr.t("seller-company-heading") }}</h2></header>
+<div class="suite-panel-body">
+  <div class="invoice-fields">
+    <div class="field invoice-wide"><label class="label" for="s-name">{{ tr.t("seller-name") }}</label><input class="input" id="s-name" name="name" value="{{ s.name }}"></div>
+    <div class="field invoice-wide"><label class="label" for="s-street">{{ tr.t("field-street") }}</label><input class="input" id="s-street" name="street" value="{{ s.street }}" autocomplete="street-address"></div>
+    <div class="field"><label class="label" for="s-postcode">{{ tr.t("field-postcode") }}</label><input class="input" id="s-postcode" name="postcode" value="{{ s.postcode }}" autocomplete="postal-code"></div>
+    <div class="field"><label class="label" for="s-city">{{ tr.t("field-city") }}</label><input class="input" id="s-city" name="city" value="{{ s.city }}"></div>
+    <div class="field"><label class="label" for="s-country">{{ tr.t("field-country") }}</label><input class="input invoice-currency" id="s-country" name="country" value="{{ s.country }}" maxlength="2"><p class="help">{{ tr.t("field-country-help") }}</p></div>
+    <div class="field"><label class="label" for="s-email">{{ tr.t("seller-email") }}</label><input class="input" type="email" id="s-email" name="email" value="{{ s.email }}"><p class="help">{{ tr.t("seller-email-help") }}</p></div>
+    <div class="field"><label class="label" for="s-phone">{{ tr.t("field-phone") }}</label><input class="input" id="s-phone" name="phone" value="{{ s.phone }}" autocomplete="tel"></div>
+  </div>
+</div>
+</section>
+<section class="suite-panel" id="tax" aria-labelledby="sec-tax">
+<header class="suite-panel-head"><h2 class="suite-panel-title" id="sec-tax">{{ tr.t("seller-tax-heading") }}</h2></header>
+<div class="suite-panel-body">
+  <div class="invoice-fields">
+    <div class="field"><label class="label" for="s-vat">{{ tr.t("field-vat-id") }}</label><input class="input" id="s-vat" name="vat_id" value="{{ s.vat_id }}"></div>
+    <div class="field"><label class="label" for="s-taxno">{{ tr.t("seller-tax-number") }}</label><input class="input" id="s-taxno" name="tax_number" value="{{ s.tax_number }}"></div>
+    <div class="field invoice-wide"><label class="checkbox"><input type="checkbox" name="small_business" value="1"{% if s.small_business %} checked{% endif %}> {{ tr.t("seller-small-business-label") }}</label><p class="help">{{ tr.t("seller-small-business-help") }}</p></div>
+  </div>
+</div>
+</section>
+<section class="suite-panel" id="bank" aria-labelledby="sec-bank">
+<header class="suite-panel-head"><h2 class="suite-panel-title" id="sec-bank">{{ tr.t("seller-bank-heading") }}</h2></header>
+<div class="suite-panel-body">
+  <div class="invoice-fields">
+    <div class="field"><label class="label" for="s-holder">{{ tr.t("seller-account-holder") }}</label><input class="input" id="s-holder" name="account_holder" value="{{ s.account_holder }}"></div>
+    <div class="field"><label class="label" for="s-iban">{{ tr.t("field-iban") }}</label><input class="input" id="s-iban" name="iban" value="{{ iban_display }}" spellcheck="false"></div>
+    <div class="field"><label class="label" for="s-bic">{{ tr.t("field-bic") }}</label><input class="input" id="s-bic" name="bic" value="{{ s.bic }}" spellcheck="false"></div>
+    <div class="field"><label class="label" for="s-terms">{{ tr.t("field-payment-terms") }}</label><input class="input invoice-num" id="s-terms" name="payment_terms_days" value="{{ terms }}" inputmode="numeric"><p class="help">{{ tr.t("seller-terms-help") }}</p></div>
+    <div class="field invoice-wide"><label class="label" for="s-footer">{{ tr.t("seller-footer") }}</label><textarea class="textarea" id="s-footer" name="footer" rows="3">{{ s.footer }}</textarea><p class="help">{{ tr.t("seller-footer-help") }}</p></div>
+  </div>
+</div>
+</section>
+<section class="suite-panel" id="sending" aria-labelledby="sec-send">
+<header class="suite-panel-head"><h2 class="suite-panel-title" id="sec-send">{{ tr.t("seller-send-heading") }}</h2></header>
+<div class="suite-panel-body">
+  <div class="field"><label class="label" for="s-mailbox">{{ tr.t("seller-send-mailbox") }}</label>
+    <div class="select"><select id="s-mailbox" name="send_mailbox_id">
+      <option value="">{{ tr.t("seller-send-none") }}</option>
+      {% for m in mailboxes %}<option value="{{ m.id }}" {% if m.selected %}selected{% endif %}>{{ m.label }}</option>{% endfor %}
+    </select></div>
+    <p class="help">{% if crm_down %}{{ tr.t("seller-send-crm-down") }}{% else %}{{ tr.t("seller-send-help") }}{% endif %}</p>
+  </div>
+</div>
+</section>
+<section class="suite-panel" id="quotes" aria-labelledby="sec-quotes">
+<header class="suite-panel-head"><h2 class="suite-panel-title" id="sec-quotes">{{ tr.t("nav-quotes") }}</h2></header>
+<div class="suite-panel-body">
+  <div class="field"><label class="label" for="s-quote-days">{{ tr.t("seller-quote-days") }}</label><input class="input invoice-num" id="s-quote-days" name="quote_valid_days" value="{{ quote_days }}" inputmode="numeric" aria-describedby="s-quote-days-help"><p class="help" id="s-quote-days-help">{{ tr.t("seller-quote-days-help") }}</p></div>
+  <div class="field"><label class="label" for="s-quote-before">{{ tr.t("quote-text-before") }}</label><textarea class="textarea" id="s-quote-before" name="quote_text_before" rows="3" maxlength="4000">{{ quote.quote_text_before }}</textarea></div>
+  <div class="field"><label class="label" for="s-quote-after">{{ tr.t("quote-text-after") }}</label><textarea class="textarea" id="s-quote-after" name="quote_text_after" rows="3" maxlength="4000">{{ quote.quote_text_after }}</textarea><p class="help">{{ tr.t("seller-quote-texts-help") }}</p></div>
+</div>
+</section>
+<div class="buttons"><button class="button is-link" type="submit">{{ tr.t("button-save") }}</button></div>
+</form>
+{% else %}
+<section class="suite-panel">
+<div class="suite-panel-body">
+  <p><strong>{{ s.name }}</strong><br>{{ s.street }}<br>{{ s.postcode }} {{ s.city }} · {{ s.country }}</p>
+  <dl class="time-figures">
+    <div><dt>{{ tr.t("field-vat-id") }}</dt><dd>{{ s.vat_id }}</dd></div>
+    <div><dt>{{ tr.t("seller-tax-number") }}</dt><dd>{{ s.tax_number }}</dd></div>
+    <div><dt>{{ tr.t("seller-email") }}</dt><dd>{{ s.email }}</dd></div>
+    <div><dt>{{ tr.t("field-iban") }}</dt><dd>{{ iban_display }}</dd></div>
+    <div><dt>{{ tr.t("seller-send-mailbox") }}</dt><dd>{% if mailbox_label.is_empty() %}{{ tr.t("seller-send-none") }}{% else %}{{ mailbox_label }}{% endif %}</dd></div>
+  </dl>
+</div>
+</section>
+{% endif %}
+{% endblock %}

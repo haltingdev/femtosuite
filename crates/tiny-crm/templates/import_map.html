@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% block title %}{{ tr.t("import-title") }} · Tiny CRM{% endblock %}
+{% block content %}
+<p class="mb-4"><a href="/contacts/import" class="has-text-grey">&larr; {{ tr.t("import-other-file") }}</a></p>
+<h1 class="title is-4">{{ tr.t("import-heading") }}</h1>
+<form method="post" action="/contacts/import/preview">
+  <textarea name="data" hidden>{{ data }}</textarea>
+  <section class="suite-panel" aria-labelledby="map-title">
+    <header class="suite-panel-head">
+      <h2 class="suite-panel-title" id="map-title">{{ tr.t("import-map-heading") }}</h2>
+    </header>
+    <div class="suite-panel-body">
+      {% if !file_note.is_empty() %}<p class="mb-3">{{ file_note }}</p>{% endif %}
+      <p class="mb-3 has-text-grey">{{ tr.t("import-map-hint") }}</p>
+      <div class="field">
+        <label class="label" for="import-delimiter">{{ tr.t("import-delimiter") }}</label>
+        <div class="control"><div class="select">
+          <select id="import-delimiter" name="delimiter">
+            {% for o in delimiter_options %}<option value="{{ o.value }}"{% if o.selected %} selected{% endif %}>{{ o.label }}</option>{% endfor %}
+          </select>
+        </div></div>
+      </div>
+      <div class="table-container">
+        <table class="table is-fullwidth suite-cards">
+          <thead><tr><th>{{ tr.t("import-column") }}</th><th>{{ tr.t("import-sample") }}</th><th>{{ tr.t("import-becomes") }}</th></tr></thead>
+          <tbody>
+            {% for c in columns %}
+            <tr>
+              <td data-label="{{ tr.t("import-column") }}"><label for="col-{{ c.index }}"><strong>{{ c.header }}</strong></label></td>
+              <td data-label="{{ tr.t("import-sample") }}" class="has-text-grey">{{ c.sample }}</td>
+              <td data-label="{{ tr.t("import-becomes") }}"><div class="select is-small">
+                <select id="col-{{ c.index }}" name="col_{{ c.index }}">
+                  {% for o in c.options %}<option value="{{ o.value }}"{% if o.selected %} selected{% endif %}>{{ o.label }}</option>{% endfor %}
+                </select>
+              </div></td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <fieldset class="mb-4">
+        <legend class="title is-6 mb-2">{{ tr.t("consent-heading") }}</legend>
+        <p class="mb-3 has-text-grey">{{ tr.t("import-consent-intro") }}</p>
+        <div class="field">
+          <label class="checkbox" for="consent-all"><input type="checkbox" id="consent-all" name="consent_all" value="1"{% if consent.all_agreed %} checked{% endif %}> {{ tr.t("import-consent-all") }}</label>
+        </div>
+        <div class="field">
+          <label class="label" for="consent-source">{{ tr.t("consent-source") }}</label>
+          <input class="input" id="consent-source" name="consent_source" value="{{ consent.source }}" maxlength="{{ max_source }}" aria-describedby="consent-source-hint">
+          <p class="help" id="consent-source-hint">{{ tr.t("import-consent-source-hint") }}</p>
+        </div>
+        <div class="field">
+          <label class="label" for="consent-date">{{ tr.t("import-consent-date") }}</label>
+          <input class="input" type="date" id="consent-date" name="consent_date" value="{{ consent.happened_on }}" max="{{ today }}" aria-describedby="consent-date-hint">
+          <p class="help" id="consent-date-hint">{{ tr.t("consent-date-hint") }}</p>
+        </div>
+      </fieldset>
+      <button class="button is-light" type="submit">{{ tr.t("import-update-preview") }}</button>
+    </div>
+  </section>
+
+  <section class="suite-panel mt-5" aria-labelledby="preview-title">
+    <header class="suite-panel-head">
+      <h2 class="suite-panel-title" id="preview-title">{{ tr.t("import-preview-heading") }}</h2>
+    </header>
+    <div class="suite-panel-body">
+      {% if !error.is_empty() %}
+      <p class="has-text-danger" role="alert">{{ error }}</p>
+      {% else %}
+      <p class="mb-3">{{ counts }}{% if !consent_counts.is_empty() %}<br>{{ consent_counts }}{% endif %}</p>
+      {% if !consent_unread.is_empty() %}<p class="mb-3 has-text-warning-dark">{{ consent_unread }}</p>{% endif %}
+      {% let rows = preview.as_slice() %}
+      {% include "_import_rows.html" %}
+      {% if rows_total > preview.len() %}<p class="has-text-grey mb-3">{{ tr.t_var("import-preview-more", "count", rows_total - preview.len()) }}</p>{% endif %}
+      {% if !skipped.is_empty() %}
+      <h3 class="title is-6 mt-4">{{ tr.t("import-skipped-heading") }}</h3>
+      {% let rows = skipped.as_slice() %}
+      {% include "_import_rows.html" %}
+      {% if skipped_more > 0 %}<p class="has-text-grey">{{ tr.t_var("import-skipped-more", "count", skipped_more) }}</p>{% endif %}
+      {% endif %}
+      <div class="field is-grouped mt-4">
+        <div class="control"><button class="button is-link" type="submit" formaction="/contacts/import/run"{% if !can_run %} disabled{% endif %}>{% if contacts == 0 %}{{ tr.t("import-run-other") }}{% else %}{{ tr.t_var("import-run", "count", contacts) }}{% endif %}</button></div>
+        <div class="control"><a class="button is-light" href="/contacts">{{ tr.t("button-cancel") }}</a></div>
+      </div>
+      {% endif %}
+    </div>
+  </section>
+</form>
+{% endblock %}

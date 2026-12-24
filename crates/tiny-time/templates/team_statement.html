@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}{{ s.person }} · {{ s.month_label }} · Tiny Time{% endblock %}
+{% block content %}
+<p class="time-crumbs"><a href="/team">{{ tr.t("team-heading") }}</a> <span aria-hidden="true">›</span> <a href="/team/{{ s.user_id }}">{{ s.person }}</a></p>
+<section class="suite-panel time-panel" aria-labelledby="statement-heading">
+  <header class="suite-panel-head time-head">
+    <h1 class="suite-panel-title" id="statement-heading">{{ s.person }} <span class="time-range">{{ s.month_label }}</span>
+      {% if s.closed %}<span class="tag time-status is-approved">{{ tr.t("month-closed") }}</span>{% endif %}</h1>
+    <nav class="time-weeknav" aria-label="{{ tr.t("month-nav-label") }}">
+      <a class="button is-small is-light" href="/team/{{ s.user_id }}/{{ s.prev }}" aria-label="{{ tr.t("month-prev") }}" title="{{ tr.t("month-prev") }}">‹</a>
+      <a class="button is-small is-light" href="/team/{{ s.user_id }}/{{ s.next }}" aria-label="{{ tr.t("month-next") }}" title="{{ tr.t("month-next") }}">›</a>
+      <a class="button is-small is-white" href="{{ s.csv_url }}">{{ tr.t("statement-csv") }}</a>
+      <button type="button" class="button is-small is-white" data-print>{{ tr.t("statement-print") }}</button>
+    </nav>
+  </header>
+  {% if !error.is_empty() %}<div class="notification is-danger is-light time-note" role="alert">{{ error }}</div>{% endif %}
+  {% if s.closed %}<p class="time-hint time-hint-top">{{ s.closed_info }}</p>{% endif %}
+  {% if can_close %}
+  <form method="post" action="/team/{{ s.user_id }}/{{ s.month }}/close" class="time-close">
+    {% if !s.pending.is_empty() %}<label class="checkbox"><input type="checkbox" name="force"> {{ tr.t("month-close-force") }}</label>{% endif %}
+    <button type="submit" class="button is-small is-link">{{ tr.t("month-close") }}</button>
+    <span class="time-muted">{{ tr.t("month-close-hint") }}</span>
+  </form>
+  {% endif %}
+  {% if can_reopen %}
+  <form method="post" action="/team/{{ s.user_id }}/{{ s.month }}/reopen" class="time-close">
+    <button type="submit" class="button is-small is-light">{{ tr.t("month-reopen") }}</button>
+  </form>
+  {% endif %}
+  {% include "_statement.html" %}
+</section>
+{% endblock %}

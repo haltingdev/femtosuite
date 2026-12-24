@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% block title %}{{ tr.t("nav-sources") }} · Tiny Orders{% endblock %}
+{% block content %}
+<h1 class="title is-4">{{ tr.t("sources-heading") }}</h1>
+<p class="has-text-grey is-size-7 mb-3">
+  {{ tr.t("sources-intro-a") }} <strong>{{ tr.t("sources-intro-fetch") }}</strong> {{ tr.t("sources-intro-fetch-desc") }}
+  <code>GET {base_url}/orders</code> {{ tr.t("sources-intro-on-demand") }} <strong>{{ tr.t("sources-intro-push") }}</strong>
+  {{ tr.t("sources-intro-push-desc") }} {{ tr.t("sources-intro-upsert") }}
+  <code>external_id</code> {{ tr.t("sources-intro-match") }} {{ tr.t("sources-intro-readonly") }}
+</p>
+
+{% if flash.show %}
+<div class="notification {% if flash.is_error %}is-danger is-light{% else %}is-success is-light{% endif %} py-2 px-3">
+  {{ flash.message }}
+</div>
+{% endif %}
+{% if new_token.show %}{% include "_source_new_token.html" %}{% endif %}
+
+<section class="suite-panel" aria-labelledby="list-title">
+  <header class="suite-panel-head">
+    <h2 class="suite-panel-title" id="list-title">{{ tr.t("sources-all") }}</h2>
+    <span class="suite-panel-meta">{{ sources.len() }}</span>
+    <div class="suite-panel-actions">
+      <a class="button is-small is-link" href="/sources/new"
+         hx-get="/sources/new" hx-target="#modal-container" hx-swap="innerHTML"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-plus"/></svg>{{ tr.t("source-add") }}</a>
+    </div>
+  </header>
+{% if has_sources %}
+{% for source in sources %}
+<div class="suite-source">
+  <div class="is-flex is-justify-content-space-between is-align-items-center is-flex-wrap-wrap">
+    <div>
+      <span class="has-text-weight-semibold">{{ source.name }}</span>
+      <span class="tag is-light ml-2">{{ source.mode_label }}</span>
+      {% if source.enabled %}<span class="tag is-success is-light ml-1">{{ tr.t("source-enabled") }}</span>{% else %}<span class="tag is-warning is-light ml-1">{{ tr.t("source-disabled") }}</span>{% endif %}
+    </div>
+    <div class="buttons are-small mb-0">
+      {% if source.can_fetch %}
+      <form method="post" action="/sources/{{ source.id }}/sync" class="mb-0">
+        <button class="button is-small is-link is-light" type="submit" title="{{ tr.t("source-sync-now-title") }}">{{ tr.t("source-sync-now") }}</button>
+      </form>
+      {% endif %}
+      <a class="button is-small is-light" href="/sources/{{ source.id }}/edit?next=/sources"
+         hx-get="/sources/{{ source.id }}/edit?next=/sources" hx-target="#modal-container" hx-swap="innerHTML"
+         title="{{ tr.t("source-edit-action") }}" aria-label="{{ tr.t("source-edit-action") }}">
+        <svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-edit"/></svg>
+      </a>
+      <form method="post" action="/sources/{{ source.id }}/delete" class="mb-0"
+            data-confirm="{{ tr.t_var("source-delete-confirm", "name", source.name) }}">
+        <button class="button is-small is-light" type="submit" title="{{ tr.t("source-delete-action") }}" aria-label="{{ tr.t("source-delete-action") }}">
+          <svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-trash"/></svg>
+        </button>
+      </form>
+    </div>
+  </div>
+  {% if source.can_fetch %}
+  <p class="is-size-7 mt-2 mb-0">{{ tr.t("source-fetch-label") }} <code>GET {{ source.base_url }}/orders</code>{% if source.has_fetch_token %} <span class="tag is-light is-small">{{ tr.t("source-token-set") }}</span>{% endif %}</p>
+  {% endif %}
+  {% if source.can_push %}
+  <div class="mt-2">
+    <p class="is-size-7 mb-1">{{ tr.t("source-push-help") }}</p>
+    <pre class="is-size-7 p-2 mb-1" style="white-space: pre-wrap; word-break: break-all;">curl -X POST {{ source.ingest_url }} \
+  -H "Authorization: Bearer {{ tr.t("source-token-placeholder") }}" \
+  -H "Content-Type: application/json" \
+  -d '{"external_id":"order-123","customer_email":"buyer@example.com","total_cents":4900,"currency":"EUR","ordered_at":"2026-01-15T10:30:00Z"}'</pre>
+    <p class="is-size-7 has-text-grey mb-1">{{ tr.t("source-token-hidden-hint") }}</p>
+    <form method="post" action="/sources/{{ source.id }}/rotate-token" class="mb-0"
+          data-confirm="{{ tr.t("source-token-rotate-confirm") }}">
+      <button class="button is-small is-light" type="submit">{{ tr.t("source-token-rotate") }}</button>
+    </form>
+  </div>
+  {% endif %}
+</div>
+{% endfor %}
+{% else %}
+<p class="suite-empty">
+  {{ tr.t("sources-empty") }}
+</p>
+{% endif %}
+</section>
+
+{% endblock %}

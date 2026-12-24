@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% block title %}{{ tr.t_var("ticket-heading", "id", ticket.id) }} · Tiny CRM{% endblock %}
+{% block content %}
+<p class="mb-4"><a href="/tickets" class="has-text-grey">&larr; {{ tr.t("ticket-back-all") }}</a></p>
+
+<section class="suite-panel suite-record">
+<div class="suite-panel-body">
+<div class="ticket-header">
+  <h1 class="title is-4">{{ tr.t_var("ticket-heading", "id", ticket.id) }}: {{ ticket.subject }}</h1>
+  <span id="status-badge" class="tag is-{{ ticket.status }}">{{ tr.t_enum("status", ticket.status) }}</span>
+</div>
+<div class="buttons are-small mt-2">
+  <a class="button is-small is-light" href="/tickets/{{ ticket.id }}/edit?edit={{ ticket.next }}"
+     hx-get="/tickets/{{ ticket.id }}/edit?edit={{ ticket.next }}"
+     hx-target="#modal-container" hx-swap="innerHTML" title="{{ tr.t("button-edit") }}" aria-label="{{ tr.t("button-edit") }}"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-edit"/></svg></a>
+  <form method="post" action="/web/tickets/{{ ticket.id }}/delete" class="inline-form">
+    <input type="hidden" name="next" value="/tickets">
+    <button type="submit" class="button is-small is-danger is-light"
+            hx-post="/web/tickets/{{ ticket.id }}/delete"
+            hx-confirm="{{ tr.t("ticket-delete-confirm") }}" title="{{ tr.t("button-delete") }}" aria-label="{{ tr.t("button-delete") }}"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-trash"/></svg></button>
+  </form>
+</div>
+<p class="suite-record-meta">
+  {{ tr.t("field-contact") }}: {% match ticket.contact_id %}{% when Some with (cid) %}<a href="/contacts/{{ cid }}">{{ ticket.contact }}</a>{% when None %}{{ ticket.contact }}{% endmatch %}
+  {% if !ticket.requester.is_empty() %} · {{ tr.t("field-requester") }}: {{ ticket.requester }}{% endif %}
+  {% if !ticket.mailbox.is_empty() %} · {{ tr.t("field-mailbox") }}: {{ ticket.mailbox }}{% endif %}
+  · {{ tr.t("field-category") }}: {% if ticket.category.is_empty() %}—{% else %}{{ ticket.category }}{% endif %}
+  · {{ tr.t("field-priority") }}: {{ tr.t_enum("priority", ticket.priority) }}
+  · {{ tr.t_var("ticket-opened", "date", ticket.created_at) }}
+  {% if !ticket.tags.is_empty() %}<span class="suite-row-tags">{% for t in ticket.tags %}<a class="tag is-rounded" href="/tickets?tag={{ t|urlencode }}">{{ t }}</a> {% endfor %}</span>{% endif %}
+</p>
+
+<div class="buttons are-small">
+  {% for s in statuses %}
+  <form method="post" action="/web/tickets/{{ ticket.id }}/status" class="inline-form" data-status="{{ s.value }}"
+        hx-post="/web/tickets/{{ ticket.id }}/status"
+        hx-target="#status-badge" hx-swap="outerHTML">
+    <input type="hidden" name="status" value="{{ s.value }}">
+    <button type="submit" class="button is-small is-light">{{ tr.t_var("ticket-mark-status", "status", s.value) }}</button>
+  </form>
+  {% endfor %}
+</div>
+</div>
+</section>
+
+<section class="suite-panel" aria-labelledby="sec-conversation">
+<header class="suite-panel-head"><h2 class="suite-panel-title" id="sec-conversation">{{ tr.t("ticket-conversation") }}</h2></header>
+<div class="suite-panel-body" id="messages">
+  {% for message in messages %}{% include "_message.html" %}{% endfor %}
+</div>
+
+<form class="suite-panel-foot" method="post" action="/web/tickets/{{ ticket.id }}/messages"
+      hx-post="/web/tickets/{{ ticket.id }}/messages"
+      hx-target="#messages" hx-swap="beforeend"
+      data-reset-on-success>
+  <input type="hidden" name="direction" value="outbound">
+  <div class="field">
+    <div class="control">
+      <textarea class="textarea" name="body" rows="3" placeholder="{% if reply_sends_mail %}{{ tr.t("ticket-reply-placeholder") }}{% else %}{{ tr.t("ticket-note-placeholder") }}{% endif %}" required></textarea>
+    </div>
+  </div>
+  <div class="field is-grouped is-align-items-center ticket-reply-actions">
+    <div class="control"><button class="button is-link" type="submit">{% if reply_sends_mail %}{{ tr.t("ticket-send-reply") }}{% else %}{{ tr.t("ticket-add-note") }}{% endif %}</button></div>
+    <p class="control is-size-7 has-text-grey">{{ reply_hint }}</p>
+  </div>
+</form>
+</section>
+{% include "_ticket_history.html" %}
+<div hx-get="/web/attachments?target=crm:ticket:{{ ticket.id }}" hx-trigger="load" hx-swap="outerHTML"></div>
+<div hx-get="/web/wiki-mentions?target=crm:ticket:{{ ticket.id }}" hx-trigger="load" hx-swap="outerHTML"></div>
+{% endblock %}

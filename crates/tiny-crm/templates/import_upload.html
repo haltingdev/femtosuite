@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}{{ tr.t("import-title") }} · Tiny CRM{% endblock %}
+{% block content %}
+<p class="mb-4"><a href="/contacts" class="has-text-grey">&larr; {{ tr.t("link-back") }}</a></p>
+<h1 class="title is-4">{{ tr.t("import-heading") }}</h1>
+<div class="box">
+  <p class="mb-3">{{ tr.t("import-intro") }}</p>
+  <p class="mb-4 has-text-grey">{{ tr.t_var("import-formats", "max", max_mb) }}</p>
+  <form method="post" action="/contacts/import" enctype="multipart/form-data">
+    {% if !error.is_empty() %}<p class="has-text-danger mb-3" role="alert">{{ error }}</p>{% endif %}
+    <div class="field">
+      <label class="label" for="import-file">{{ tr.t("import-file") }}</label>
+      <div class="control"><input id="import-file" class="input" type="file" name="file" accept=".csv,.txt,text/csv,text/plain" required></div>
+    </div>
+    <div class="field is-grouped mt-4">
+      <div class="control"><button class="button is-link" type="submit">{{ tr.t("import-read") }}</button></div>
+      <div class="control"><a class="button is-light" href="/contacts">{{ tr.t("button-cancel") }}</a></div>
+    </div>
+  </form>
+</div>
+{% endblock %}

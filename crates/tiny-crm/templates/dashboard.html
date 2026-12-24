@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block title %}{{ tr.t("dashboard-title") }} · Tiny CRM{% endblock %}
+{% block content %}
+<h1 class="title is-4">{{ tr.t("dashboard-heading") }}</h1>
+
+<div class="columns is-multiline is-mobile">
+  <div class="column is-half-mobile">
+    <div class="card"><div class="card-content has-text-centered py-4">
+      <p class="title is-4 mb-1">{{ stats.contacts }}</p>
+      <p class="heading">{{ tr.t("dashboard-stat-contacts") }}</p>
+    </div></div>
+  </div>
+  <div class="column is-half-mobile">
+    <div class="card"><div class="card-content has-text-centered py-4">
+      <p class="title is-4 mb-1">{{ stats.companies }}</p>
+      <p class="heading">{{ tr.t("dashboard-stat-companies") }}</p>
+    </div></div>
+  </div>
+  <div class="column is-half-mobile">
+    <div class="card"><div class="card-content has-text-centered py-4">
+      <p class="title is-4 mb-1">{{ stats.deals }}</p>
+      <p class="heading">{{ tr.t("dashboard-stat-deals") }}</p>
+    </div></div>
+  </div>
+  <div class="column is-half-mobile">
+    <div class="card"><div class="card-content has-text-centered py-4">
+      {% if has_open_value %}
+        {% for line in open_value_lines %}<p class="title is-4 mb-1">{{ line }}</p>{% endfor %}
+      {% else %}
+        <p class="title is-4 mb-1">—</p>
+      {% endif %}
+      <p class="heading">{{ tr.t("dashboard-stat-open-pipeline") }}</p>
+    </div></div>
+  </div>
+  <div class="column is-half-mobile">
+    <div class="card"><div class="card-content has-text-centered py-4">
+      <p class="title is-4 mb-1">{{ stats.tickets_open }}</p>
+      <p class="heading">{{ tr.t("dashboard-stat-open-tickets") }}</p>
+    </div></div>
+  </div>
+  <div class="column is-half-mobile">
+    <div class="card"><div class="card-content has-text-centered py-4">
+      <p class="title is-4 mb-1">{{ stats.tickets_pending }}</p>
+      <p class="heading">{{ tr.t("dashboard-stat-pending-tickets") }}</p>
+    </div></div>
+  </div>
+</div>
+
+<section class="suite-panel" aria-labelledby="sec-recent">
+<header class="suite-panel-head"><h2 class="suite-panel-title" id="sec-recent">{{ tr.t("dashboard-recent-tickets") }}</h2></header>
+<div class="suite-panel-body is-flush">
+{% if has_recent %}
+<div class="table-container">
+  <table class="table is-fullwidth is-striped is-hoverable suite-cards">
+    <thead>
+      <tr><th>#</th><th>{{ tr.t("field-subject") }}</th><th>{{ tr.t("field-contact") }}</th><th class="is-hidden-mobile">{{ tr.t("field-category") }}</th><th>{{ tr.t("field-status") }}</th><th class="is-hidden-mobile">{{ tr.t("table-created") }}</th><th>{{ tr.t("table-actions") }}</th></tr>
+    </thead>
+    <tbody>
+      {% for ticket in recent_tickets %}{% include "_ticket_row.html" %}{% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<p class="has-text-grey">{{ tr.t("tickets-empty") }} <a href="/tickets">{{ tr.t("dashboard-create-first") }}</a>.</p>
+{% endif %}
+</div>
+</section>
+{% endblock %}

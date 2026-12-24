@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}{{ form.heading }} · Tiny CRM{% endblock %}
+{% block content %}
+<p class="mb-4"><a href="{{ form.cancel_url }}" class="has-text-grey">&larr; {{ tr.t("link-back") }}</a></p>
+<h1 class="title is-4">{{ form.heading }}</h1>
+<div class="box">
+  {% include "_deal_edit_form.html" %}
+</div>
+{% if !form.quotes_url.is_empty() %}<div hx-get="{{ form.quotes_url }}" hx-trigger="load" hx-swap="outerHTML"></div>{% endif %}
+{% if !form.attachments_target.is_empty() %}<div hx-get="/web/attachments?target={{ form.attachments_target }}" hx-trigger="load" hx-swap="outerHTML"></div>{% endif %}
+{% endblock %}

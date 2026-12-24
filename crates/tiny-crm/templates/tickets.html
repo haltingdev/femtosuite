@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block title %}{{ tr.t("tickets-title") }} · Tiny CRM{% endblock %}
+{% block content %}
+<h1 class="title is-4">{{ tr.t("tickets-heading") }}</h1>
+
+<section class="suite-panel" aria-labelledby="list-title">
+  <header class="suite-panel-head">
+    <h2 class="suite-panel-title" id="list-title">{{ tr.t("tickets-all") }}</h2>
+    {% if !mailbox_tabs.is_empty() %}
+    <nav class="suite-filter" aria-label="{{ tr.t("tickets-mailbox-filter") }}">
+      <a href="/tickets"{% if mailbox_filter.is_empty() %} aria-current="page"{% endif %}>{{ tr.t("tickets-mailbox-all") }}</a>
+      {% for tab in mailbox_tabs %}<a href="/tickets?mailbox={{ tab.value }}"{% if mailbox_filter == tab.value %} aria-current="page"{% endif %}>{{ tab.label }}</a>
+      {% endfor %}
+    </nav>
+    {% endif %}
+    <span class="suite-panel-meta">{{ tickets.len() }}</span>
+    <div class="suite-panel-actions">
+      <a class="button is-small is-link" href="/tickets/new?next=/tickets"
+         hx-get="/tickets/new?next=/tickets" hx-target="#modal-container" hx-swap="innerHTML"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-plus"/></svg>{{ tr.t("ticket-open") }}</a>
+    </div>
+  </header>
+  <form class="suite-panel-body suite-filter-form" method="get" action="/tickets" aria-label="{{ tr.t("tickets-filter") }}">
+    {% if !mailbox_filter.is_empty() %}<input type="hidden" name="mailbox" value="{{ mailbox_filter }}">{% endif %}
+    <div class="field is-grouped is-grouped-multiline mb-0">
+      <div class="control">
+        <label class="is-sr-only" for="filter-category">{{ tr.t("field-category") }}</label>
+        <div class="select is-small"><select id="filter-category" name="category">
+          {% for o in category_filter %}<option value="{{ o.value }}"{% if o.selected %} selected{% endif %}>{{ o.label }}</option>{% endfor %}
+        </select></div>
+      </div>
+      <div class="control">
+        <label class="is-sr-only" for="filter-priority">{{ tr.t("field-priority") }}</label>
+        <div class="select is-small"><select id="filter-priority" name="priority">
+          {% for o in priority_filter %}<option value="{{ o.value }}"{% if o.selected %} selected{% endif %}>{{ o.label }}</option>{% endfor %}
+        </select></div>
+      </div>
+      {% if !tag_filter.is_empty() %}
+      <div class="control">
+        <label class="is-sr-only" for="filter-tag">{{ tr.t("field-tags") }}</label>
+        <div class="select is-small"><select id="filter-tag" name="tag">
+          {% for o in tag_filter %}<option value="{{ o.value }}"{% if o.selected %} selected{% endif %}>{{ o.label }}</option>{% endfor %}
+        </select></div>
+      </div>
+      {% endif %}
+      <div class="control">
+        <label class="is-sr-only" for="filter-sort">{{ tr.t("tickets-sort") }}</label>
+        <div class="select is-small"><select id="filter-sort" name="sort">
+          {% for o in sort_options %}<option value="{{ o.value }}"{% if o.selected %} selected{% endif %}>{{ o.label }}</option>{% endfor %}
+        </select></div>
+      </div>
+      <div class="control"><button class="button is-small" type="submit">{{ tr.t("button-filter") }}</button></div>
+      {% if filtered %}<div class="control"><a class="button is-small is-white" href="/tickets{% if !mailbox_filter.is_empty() %}?mailbox={{ mailbox_filter }}{% endif %}">{{ tr.t("button-clear-filter") }}</a></div>{% endif %}
+    </div>
+  </form>
+  {% if tickets.is_empty() %}
+  <p class="suite-empty">{% if filtered || !mailbox_filter.is_empty() %}{{ tr.t("tickets-none-match") }}{% else %}{{ tr.t("tickets-empty") }}{% endif %}</p>
+  {% else %}
+  <div class="table-container">
+    <table class="table is-fullwidth is-striped is-hoverable suite-cards">
+      <thead>
+        <tr><th>#</th><th>{{ tr.t("field-subject") }}</th><th>{{ tr.t("field-contact") }}</th><th class="is-hidden-mobile">{{ tr.t("field-category") }}</th><th>{{ tr.t("field-status") }}</th><th class="is-hidden-mobile">{{ tr.t("table-created") }}</th><th>{{ tr.t("table-actions") }}</th></tr>
+      </thead>
+      <tbody id="ticket-rows">
+        {% for ticket in tickets %}{% include "_ticket_row.html" %}{% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+</section>
+{% endblock %}

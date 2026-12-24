@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="{{ tr.lang() }}" data-theme="light" data-app="wiki">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <meta name="referrer" content="no-referrer">
+  <title>{{ title }}</title>
+  <link rel="stylesheet" href="/static/suite.css">
+</head>
+<body class="wiki-public">
+  <main class="section" id="main">
+    <div class="container is-max-desktop">
+      <article class="suite-panel wiki-page" aria-labelledby="page-title">
+        <div class="suite-panel-body">
+          <h1 class="title is-3" id="page-title">{{ title }}</h1>
+          <p class="wiki-page-meta">{{ updated }}</p>
+          <div class="wiki-content">{{ html|safe }}</div>
+        </div>
+      </article>
+      <p class="wiki-public-foot">{{ tr.t("public-footer") }}</p>
+    </div>
+  </main>
+  {{ tiny_ui::source_footer(tr)|safe }}
+</body>
+</html>

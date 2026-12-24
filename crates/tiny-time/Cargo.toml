@@ -1,0 +1,36 @@
+[package]
+name = "tiny-time"
+description = "Tiny suite: time tracking — entries, timer, weekly submission and approval"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+askama.workspace = true
+axum.workspace = true
+jiff.workspace = true
+rmcp.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sqlx.workspace = true
+tokio.workspace = true
+tower-http.workspace = true
+tracing.workspace = true
+
+# Suite libraries
+tiny-core.workspace = true
+tiny-ui.workspace = true
+tiny-auth-client.workspace = true # stack auth middleware (ADR 17)
+tiny-projects-client.workspace = true # project and task names, pickers
+tiny-crm-client.workspace = true # customer names (plan step 4)
+tiny-orders-client.workspace = true # service types for the picker (ADR 55)
+tiny-orders-api.workspace = true
+tiny-time-api.workspace = true
+
+[dev-dependencies]
+reqwest = { version = "0.13.5", features = ["json", "rustls", "form"] }
+tiny-time-client.workspace = true
+
+[lints]
+workspace = true

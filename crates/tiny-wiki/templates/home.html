@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% block title %}Tiny Wiki{% endblock %}
+{% block content %}
+<div class="wiki-head">
+  <h1 class="title is-4">{{ tr.t("home-heading") }}</h1>
+  <a class="button is-small is-link" href="/new"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-plus"/></svg>{{ tr.t("page-new") }}</a>
+</div>
+
+<div class="columns">
+<div class="column is-7">
+<section class="suite-panel" aria-labelledby="sec-recent">
+  <header class="suite-panel-head">
+    <h2 class="suite-panel-title" id="sec-recent">{{ tr.t("home-recent") }}</h2>
+  </header>
+  {% if recent.is_empty() %}
+  <p class="suite-empty">{{ tr.t("home-empty") }}</p>
+  {% else %}
+  <ul class="wiki-list">
+    {% for p in recent %}
+    <li><a href="{{ p.path }}">{{ p.title }}</a>{% if p.is_template %} <span class="tag is-light">{{ tr.t("template-tag") }}</span>{% endif %} <span class="wiki-list-meta">{{ p.updated }}</span></li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+</section>
+
+{% if !missing.is_empty() %}
+<section class="suite-panel" aria-labelledby="sec-missing">
+  <header class="suite-panel-head">
+    <h2 class="suite-panel-title" id="sec-missing">{{ tr.t("home-missing") }}</h2>
+    <span class="suite-panel-meta">{{ missing.len() }}</span>
+  </header>
+  <div class="suite-panel-body">
+  <p class="wiki-hint">{{ tr.t("home-missing-hint") }}</p>
+  <ul class="wiki-list">
+    {% for m in missing %}
+    <li><a class="wiki-link is-missing" href="/new?title={{ m.0|urlencode }}">{{ m.0 }}</a> <span class="wiki-list-meta">{{ tr.t_var("linked-from-count", "count", m.1) }}</span></li>
+    {% endfor %}
+  </ul>
+  </div>
+</section>
+{% endif %}
+</div>
+
+<div class="column is-5">
+<section class="suite-panel" aria-labelledby="sec-tree">
+  <header class="suite-panel-head">
+    <h2 class="suite-panel-title" id="sec-tree">{{ tr.t("nav-pages") }}</h2>
+    <span class="suite-panel-meta">{{ tree.len() }}</span>
+  </header>
+  {% if tree.is_empty() %}
+  <p class="suite-empty">{{ tr.t("home-empty") }}</p>
+  {% else %}
+  <ul class="wiki-tree">
+    {% for p in tree %}
+    <li class="depth-{{ p.depth }}"><a href="{{ p.path }}">{{ p.title }}</a></li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+</section>
+</div>
+</div>
+{% endblock %}

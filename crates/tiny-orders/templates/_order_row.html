@@ -1,0 +1,19 @@
+<tr id="order-row-{{ order.id }}">
+  <td class="has-text-grey is-size-7 is-hidden-mobile">{{ order.ordered_at }}</td>
+  <td>{{ order.customer }}</td>
+  <td><span class="tag is-{{ order.status }}">{{ order.status_label }}</span></td>
+  <td class="suite-data">{{ order.total }}</td>
+  <td class="is-hidden-mobile">
+    {% if order.has_invoice %}{{ order.invoice_label }}{% else %}<span class="has-text-grey">—</span>{% endif %}
+  </td>
+  <td class="actions-cell">
+    <a class="button is-small is-light" href="/orders/{{ order.id }}"
+       title="{{ tr.t("order-view-action") }}" aria-label="{{ tr.t("order-view-action") }}"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-eye"/></svg></a>
+    {% if order.has_invoice %}{% else %}
+    <form method="post" action="/web/orders/{{ order.id }}/invoice" class="inline-form">
+      <button type="submit" class="button is-small is-link is-light"
+              title="{{ tr.t("invoice-create-action") }}" aria-label="{{ tr.t("invoice-create-action") }}">{{ tr.t("invoice-button-label") }}</button>
+    </form>
+    {% endif %}
+  </td>
+</tr>

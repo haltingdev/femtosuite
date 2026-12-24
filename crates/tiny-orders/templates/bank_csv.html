@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block title %}{{ tr.t("bank-csv-title") }} · Tiny Orders{% endblock %}
+{% block content %}
+<p class="mb-4"><a href="/bank" class="has-text-grey">&larr; {{ tr.t("bank-title") }}</a></p>
+<h1 class="title is-4">{{ tr.t("bank-csv-title") }}</h1>
+{% if !error.is_empty() %}<p class="notification is-danger is-light" role="alert">{{ error }}</p>{% endif %}
+{% if !warning.is_empty() %}<p class="notification is-warning is-light" role="status">{{ warning }}</p>{% endif %}
+<form method="post" action="/bank/csv/import">
+<textarea name="data" hidden>
+{{ data }}</textarea>
+{% if error.is_empty() %}
+<section class="suite-panel" aria-labelledby="sec-preview">
+<header class="suite-panel-head"><h2 class="suite-panel-title" id="sec-preview">{{ tr.t("bank-csv-preview") }}</h2><span class="suite-panel-source">{{ tr.t("bank-csv-preview-help") }}</span></header>
+<div class="suite-panel-body">
+  {% for c in counts %}<p>{{ c }}</p>{% endfor %}
+  {% if !unreadable.is_empty() %}<p class="has-text-danger-dark">{{ unreadable }}</p>{% endif %}
+  {% if !rows.is_empty() %}
+  <div class="table-container mt-3">
+  <table class="table is-fullwidth is-narrow suite-cards">
+    <thead><tr><th>{{ tr.t("bank-field-date") }}</th><th class="has-text-right">{{ tr.t("bank-field-amount") }}</th><th>{{ tr.t("bank-field-name") }}</th><th>{{ tr.t("bank-field-purpose") }}</th></tr></thead>
+    <tbody>
+    {% for r in rows %}<tr{% if r.known %} class="has-text-grey"{% endif %}>
+      <td class="suite-data" data-label="{{ tr.t("bank-field-date") }}">{{ r.date }}</td>
+      <td class="suite-data has-text-right" data-label="{{ tr.t("bank-field-amount") }}">{{ r.amount }}</td>
+      <td data-label="{{ tr.t("bank-field-name") }}">{{ r.payer }}{% if !r.iban.is_empty() %} <span class="bank-purpose">{{ r.iban }}</span>{% endif %}</td>
+      <td data-label="{{ tr.t("bank-field-purpose") }}">{{ r.purpose }}{% if r.known %} <span class="tag is-light">{{ tr.t("bank-csv-known") }}</span>{% endif %}</td>
+    </tr>{% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% if !more.is_empty() %}<p class="has-text-grey">{{ more }}</p>{% endif %}
+  {% endif %}
+  {% if !similar.is_empty() %}
+  <h3 class="title is-6 mt-4 mb-2">{{ tr.t("bank-csv-similar") }}</h3>
+  <p class="has-text-grey mb-2">{{ tr.t("bank-csv-similar-help") }}</p>
+  {% for r in similar %}<div class="field"><label class="checkbox"><input type="checkbox" name="take" value="{{ r.row }}"> <span class="suite-data">{{ r.date }} · {{ r.amount }}</span> · {{ r.payer }} {{ r.purpose }}</label></div>{% endfor %}
+  {% endif %}
+  <div class="buttons mt-4"><button class="button is-link" type="submit">{{ tr.t("bank-import") }}</button><a class="button is-light" href="/bank">{{ tr.t("button-cancel") }}</a></div>
+</div>
+</section>
+{% endif %}
+<section class="suite-panel" aria-labelledby="sec-columns">
+<header class="suite-panel-head"><h2 class="suite-panel-title" id="sec-columns">{{ tr.t("bank-csv-columns") }}</h2></header>
+<div class="suite-panel-body">
+  <p class="has-text-grey mb-3">{% if remembered %}{{ tr.t("bank-csv-remembered") }}{% else %}{{ tr.t("bank-csv-columns-help") }}{% endif %}</p>
+  <div class="bank-csv-options">
+    <div class="field"><label class="label" for="csv-delimiter">{{ tr.t("bank-csv-delimiter") }}</label>
+      <div class="select"><select id="csv-delimiter" name="delimiter">{% for o in delimiters %}<option value="{{ o.value }}"{% if o.selected %} selected{% endif %}>{{ o.label }}</option>{% endfor %}</select></div></div>
+    {% if !date_orders.is_empty() %}<div class="field"><label class="label" for="csv-order">{{ tr.t("bank-csv-order") }}</label>
+      <div class="select"><select id="csv-order" name="date_order"><option value="">{{ tr.t("bank-csv-order-choose") }}</option>{% for o in date_orders %}<option value="{{ o.value }}"{% if o.selected %} selected{% endif %}>{{ o.label }}</option>{% endfor %}</select></div></div>{% endif %}
+  </div>
+  <div class="table-container">
+  <table class="table is-fullwidth suite-cards">
+    <thead><tr><th>{{ tr.t("bank-csv-column") }}</th><th>{{ tr.t("bank-csv-sample") }}</th><th>{{ tr.t("bank-csv-meaning") }}</th></tr></thead>
+    <tbody>
+    {% for c in columns %}<tr>
+      <td data-label="{{ tr.t("bank-csv-column") }}"><label for="col-{{ c.index }}"><strong>{{ c.header }}</strong></label></td>
+      <td data-label="{{ tr.t("bank-csv-sample") }}" class="has-text-grey bank-csv-sample">{{ c.sample }}</td>
+      <td data-label="{{ tr.t("bank-csv-meaning") }}"><div class="select is-small"><select id="col-{{ c.index }}" name="col_{{ c.index }}">{% for o in c.options %}<option value="{{ o.value }}"{% if o.selected %} selected{% endif %}>{{ o.label }}</option>{% endfor %}</select></div></td>
+    </tr>{% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <button class="button is-light" type="submit" formaction="/bank/csv/preview">{{ tr.t("bank-csv-update") }}</button>
+</div>
+</section>
+</form>
+{% endblock %}

@@ -1,0 +1,10 @@
+<header class="suite-settings-head">
+  <h1 class="title is-4">{{ tr.t("suite-settings-heading") }}</h1>
+  {% if sections.len() > 1 %}
+  <nav class="suite-settings-nav" aria-label="{{ tr.t("suite-settings-sections") }}">
+    <ul>{% for s in sections %}<li><a href="{{ s.href }}">{{ s.label }}</a></li>{% endfor %}</ul>
+  </nav>
+  {% endif %}
+  {% if saved %}<p class="notification is-success is-light" role="status">{{ tr.t("suite-settings-saved") }}</p>{% endif %}
+  {% if read_only %}<p class="suite-settings-note">{{ tr.t("suite-settings-read-only") }}</p>{% endif %}
+</header>

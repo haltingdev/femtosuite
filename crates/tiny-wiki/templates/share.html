@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}{{ tr.t("page-share") }}: {{ title }} · Tiny Wiki{% endblock %}
+{% block content %}
+<p class="mb-4"><a href="{{ path }}" class="has-text-grey">&larr; {{ title }}</a></p>
+<h1 class="title is-4">{{ tr.t_var("share-heading", "title", title.clone()) }}</h1>
+<div class="notification is-light">{{ tr.t("share-explained") }}</div>
+{% if !error.is_empty() %}<div class="notification is-danger is-light" role="alert">{{ error }}</div>{% endif %}
+{% if !new_url.is_empty() %}
+<div class="notification is-success is-light" role="status">
+  <label class="label" for="new-link">{{ tr.t("share-created") }}</label>
+  <input class="input is-family-monospace" id="new-link" value="{{ new_url }}" readonly data-select-on-focus>
+</div>
+{% endif %}
+
+<section class="suite-panel" aria-labelledby="sec-links">
+  <header class="suite-panel-head"><h2 class="suite-panel-title" id="sec-links">{{ tr.t("share-links") }}</h2><span class="suite-panel-meta">{{ links.len() }}</span></header>
+  {% if links.is_empty() %}
+  <p class="suite-empty">{{ tr.t("share-none") }}</p>
+  {% else %}
+  <div class="table-container">
+  <table class="table is-fullwidth suite-cards">
+    <thead><tr><th>{{ tr.t("table-created") }}</th><th>{{ tr.t("table-expires") }}</th><th>{{ tr.t("table-actions") }}</th></tr></thead>
+    <tbody>
+    {% for l in links %}
+    <tr>
+      <td>{{ l.created }} · {{ l.by }}</td>
+      <td class="suite-data">{{ l.expires }}</td>
+      <td class="actions-cell">
+        <form method="post" action="/p/{{ id }}/share/{{ l.id }}/revoke" class="inline-form">
+          <button type="submit" class="button is-small is-danger is-light" data-confirm="{{ tr.t("share-revoke-confirm") }}">{{ tr.t("share-revoke") }}</button>
+        </form>
+      </td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% endif %}
+  <footer class="suite-panel-foot">
+    <form method="post" action="/p/{{ id }}/share" class="field is-grouped is-grouped-multiline">
+      <div class="control">
+        <label class="label is-small" for="expires_on">{{ tr.t("share-expires-on") }}</label>
+        <input class="input is-small" type="date" id="expires_on" name="expires_on">
+      </div>
+      <div class="control wiki-align-end"><button class="button is-small is-link" type="submit">{{ tr.t("share-create") }}</button></div>
+    </form>
+  </footer>
+</section>
+{% endblock %}

@@ -1,0 +1,19 @@
+<tr id="project-row-{{ project.id }}">
+  <td><a href="/projects/{{ project.id }}">{{ project.name }}</a>{% if project.restricted %} <svg class="suite-icon project-lock" role="img" aria-label="{{ tr.t("access-restricted") }}"><title>{{ tr.t("access-restricted") }}</title><use href="/static/icons.svg#i-lock"/></svg>{% endif %}</td>
+  <td><span class="tag is-{{ project.status }}">{{ tr.t_enum("status", project.status) }}</span></td>
+  <td>{{ project.task_count }}</td>
+  <td class="has-text-grey is-size-7 is-hidden-mobile">{{ project.created_at }}</td>
+  <td class="actions-cell">
+    {% if project.can_manage %}
+    <a class="button is-small is-light" href="/projects/{{ project.id }}/edit?edit=/projects"
+       hx-get="/projects/{{ project.id }}/edit?edit=/projects"
+       hx-target="#modal-container" hx-swap="innerHTML" title="{{ tr.t_var("button-edit-named", "name", project.name.as_str()) }}" aria-label="{{ tr.t_var("button-edit-named", "name", project.name.as_str()) }}"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-edit"/></svg></a>
+    <form method="post" action="/web/projects/{{ project.id }}/delete" class="inline-form">
+      <input type="hidden" name="next" value="{{ project.next }}">
+      <button type="submit" class="button is-small is-danger is-light"
+              hx-post="/web/projects/{{ project.id }}/delete"
+              hx-confirm="{{ tr.t("project-delete-confirm") }}" title="{{ tr.t_var("button-delete-named", "name", project.name.as_str()) }}" aria-label="{{ tr.t_var("button-delete-named", "name", project.name.as_str()) }}"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-trash"/></svg></button>
+    </form>
+    {% endif %}
+  </td>
+</tr>

@@ -1,0 +1,95 @@
+name: CI
+
+on:
+  # Text only: nothing to build. Markdown below crates/ is part of the wiki, so it still counts.
+  push:
+    branches: [main]
+    paths-ignore: &text
+      - "docs/**"
+      - "*.md"
+  pull_request:
+    paths-ignore: *text
+  schedule:
+    # Mondays: new advisories against unchanged dependencies.
+    - cron: "23 4 * * 1"
+
+# The jobs only read the repository; nothing here needs to write.
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  rust:
+    name: Format, lint, build and test
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # sqlx links the system SQLite (same as the Dockerfile).
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends pkg-config libsqlite3-dev
+      # The version and components come from rust-toolchain.toml.
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - run: scripts/ci.sh fmt
+      - run: scripts/ci.sh clippy
+      - run: scripts/ci.sh build
+      - run: scripts/ci.sh test
+
+  compose:
+    name: Compose config (base + production overlay)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: scripts/ci.sh compose
+
+  editor:
+    name: Wiki editor (round trip, vendored bundle) and licence texts
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: crates/tiny-wiki/editor/package-lock.json
+      - run: scripts/ci.sh editor
+      # The licence texts cover the crates too: cargo lists them.
+      - run: rustup toolchain install
+      - run: scripts/ci.sh licences
+
+  dependencies:
+    name: Dependencies (advisories, licences, unused)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install
+      - run: scripts/ci.sh deny
+      - run: scripts/ci.sh unused
+
+  repository:
+    name: Secrets, workflows and shell scripts
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # The secret scan reads the whole history.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: scripts/ci.sh secrets
+      - run: scripts/ci.sh workflows
+      - run: scripts/ci.sh shell

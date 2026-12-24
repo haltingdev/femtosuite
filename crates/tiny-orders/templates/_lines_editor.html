@@ -1,0 +1,42 @@
+<section class="suite-panel" aria-labelledby="sec-lines">
+<header class="suite-panel-head"><h2 class="suite-panel-title" id="sec-lines">{{ tr.t("invoice-lines-heading") }}</h2></header>
+<div class="suite-panel-body is-flush">
+<div class="table-container">
+  <table class="table is-fullwidth invoice-lines-edit">
+    <thead>
+      <tr><th>{{ tr.t("table-description") }}</th><th>{{ tr.t("table-qty") }}</th><th>{{ tr.t("table-unit") }}</th><th>{{ tr.t("table-unit-price") }}</th><th>{{ tr.t("table-tax") }}</th><th class="has-text-right">{{ tr.t("table-net") }}</th><th><span class="is-sr-only">{{ tr.t("table-remove") }}</span></th></tr>
+    </thead>
+    <tbody>
+      {% for row in form.rows %}
+      <tr>
+        <td>
+          <input class="input is-small" name="l{{ row.index }}_text" value="{{ row.text }}" aria-label="{{ tr.t("table-description") }}">
+          {% if !service_options.is_empty() %}<div class="select is-small mt-1 invoice-service"><select name="l{{ row.index }}_service" aria-label="{{ tr.t("invoice-service") }}">
+            {% for o in service_options %}<option value="{{ o.value }}"{% if o.value == row.service %} selected{% endif %}>{{ o.label }}</option>{% endfor %}
+          </select></div>{% else %}<input type="hidden" name="l{{ row.index }}_service" value="{{ row.service }}">{% endif %}
+          {% if row.needs_reason %}<input class="input is-small mt-1" name="l{{ row.index }}_reason" value="{{ row.reason }}" placeholder="{{ tr.t("invoice-reason-placeholder") }}" aria-label="{{ tr.t("field-exemption-reason") }}">{% else %}<input type="hidden" name="l{{ row.index }}_reason" value="{{ row.reason }}">{% endif %}
+          <input type="hidden" name="l{{ row.index }}_source_kind" value="{{ row.source_kind }}">
+          <input type="hidden" name="l{{ row.index }}_source_ids" value="{{ row.source_ids }}">
+        </td>
+        <td><input class="input is-small invoice-num" name="l{{ row.index }}_quantity" value="{{ row.quantity }}" inputmode="decimal" aria-label="{{ tr.t("table-qty") }}"></td>
+        <td><div class="select is-small"><select name="l{{ row.index }}_unit" aria-label="{{ tr.t("table-unit") }}">
+          {% for o in row.unit_options %}<option value="{{ o.value }}"{% if o.selected %} selected{% endif %}>{{ o.label }}</option>{% endfor %}
+        </select></div></td>
+        <td><input class="input is-small invoice-num" name="l{{ row.index }}_price" value="{{ row.price }}" inputmode="decimal" aria-label="{{ tr.t("table-unit-price") }}"></td>
+        <td>{% if case_fixes_tax %}<span class="has-text-grey is-size-7">{{ tax_case_label }}</span><input type="hidden" name="l{{ row.index }}_tax" value="{{ row.tax }}">{% else %}<div class="select is-small"><select name="l{{ row.index }}_tax" aria-label="{{ tr.t("table-tax") }}">
+          {% for o in row.tax_options %}<option value="{{ o.value }}"{% if o.selected %} selected{% endif %}>{{ o.label }}</option>{% endfor %}
+        </select></div>{% endif %}</td>
+        <td class="suite-data has-text-right">{{ row.net }}</td>
+        <td>{% if !row.text.is_empty() %}<label class="checkbox is-size-7"><input type="checkbox" name="l{{ row.index }}_remove" value="1"> {{ tr.t("invoice-line-remove") }}</label>{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% if !service_options.is_empty() %}<p class="help invoice-service-help">{{ tr.t("invoice-service-help") }}</p>{% endif %}
+<div class="invoice-editor-foot">
+  <button class="button is-small is-light" type="submit" name="intent" value="more">{{ tr.t("invoice-more-lines") }}</button>
+  {% include "_invoice_totals.html" %}
+</div>
+</div>
+</section>

@@ -1,0 +1,74 @@
+<form method="post" action="{{ form.action }}"
+      {% if form.in_modal %}hx-post="{{ form.action }}" hx-target="#modal-container" hx-swap="innerHTML"{% endif %}>
+  <input type="hidden" name="next" value="{{ form.next }}">
+  {% if form.has_error %}<p class="has-text-danger">{{ form.error }}</p>{% endif %}
+  <div class="field">
+    <label class="label" for="task-title">{{ tr.t("task-field-title") }}</label>
+    <div class="control"><input id="task-title" class="input" name="title" value="{{ form.title }}" required></div>
+  </div>
+  <div class="field is-grouped is-grouped-multiline">
+    <div class="control">
+      <label class="label" for="task-project-id">{{ tr.t("task-field-project") }}</label>
+      <div class="select">
+        <select id="task-project-id" name="project_id">
+          {% for o in form.project_options %}<option value="{{ o.value }}"{% if o.selected %} selected{% endif %}>{{ o.label }}</option>{% endfor %}
+        </select>
+      </div>
+    </div>
+    <div class="control">
+      <label class="label" for="task-status">{{ tr.t("task-field-status") }}</label>
+      <div class="select">
+        <select id="task-status" name="status">
+          {% for o in form.status_options %}<option value="{{ o.value }}"{% if o.selected %} selected{% endif %}>{{ o.label }}</option>{% endfor %}
+        </select>
+      </div>
+    </div>
+    <div class="control">
+      <label class="label" for="task-priority">{{ tr.t("task-field-priority") }}</label>
+      <div class="select">
+        <select id="task-priority" name="priority">
+          {% for o in form.priority_options %}<option value="{{ o.value }}"{% if o.selected %} selected{% endif %}>{{ o.label }}</option>{% endfor %}
+        </select>
+      </div>
+    </div>
+    <div class="control">
+      <label class="label" for="task-due-date">{{ tr.t("task-field-due") }}</label>
+      <input id="task-due-date" class="input" type="date" name="due_date" value="{{ form.due_date }}">
+    </div>
+  </div>
+  <div class="field">
+    <label class="label" for="task-notes">{{ tr.t("task-field-notes") }}</label>
+    <div class="control"><textarea id="task-notes" class="textarea" name="notes" rows="3">{{ form.notes }}</textarea></div>
+  </div>
+  {% if form.crm_up %}
+  <div class="field is-grouped is-grouped-multiline">
+    <div class="control">
+      <label class="label" for="task-crm-contact-id">{{ tr.t("task-field-crm-contact") }}</label>
+      <div class="select">
+        <select id="task-crm-contact-id" name="crm_contact_id">
+          {% for o in form.contact_options %}<option value="{{ o.value }}"{% if o.selected %} selected{% endif %}>{{ o.label }}</option>{% endfor %}
+        </select>
+      </div>
+    </div>
+    <div class="control">
+      <label class="label" for="task-crm-deal-id">{{ tr.t("task-field-crm-deal") }}</label>
+      <div class="select">
+        <select id="task-crm-deal-id" name="crm_deal_id">
+          {% for o in form.deal_options %}<option value="{{ o.value }}"{% if o.selected %} selected{% endif %}>{{ o.label }}</option>{% endfor %}
+        </select>
+      </div>
+    </div>
+  </div>
+  {% else %}
+  <!-- tiny-crm is down: pickers hidden; hidden inputs preserve existing links -->
+  <input type="hidden" name="crm_contact_id" value="{{ form.crm_contact_id }}">
+  <input type="hidden" name="crm_deal_id" value="{{ form.crm_deal_id }}">
+  {% endif %}
+  <div class="field is-grouped mt-4">
+    <div class="control"><button class="button is-link" type="submit">{{ form.submit_label }}</button></div>
+    <div class="control">
+      <a class="button is-light" href="{{ form.cancel_url }}"
+         {% if form.in_modal %}hx-get="/web/modal/close" hx-target="#modal-container" hx-swap="innerHTML"{% endif %}>{{ tr.t("button-cancel") }}</a>
+    </div>
+  </div>
+</form>

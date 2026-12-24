@@ -1,0 +1,58 @@
+<form method="post" action="{{ form.action }}"
+      {% if form.in_modal %}hx-post="{{ form.action }}" hx-target="#modal-container" hx-swap="innerHTML"{% endif %}>
+  <input type="hidden" name="next" value="{{ form.next }}">
+  {% if form.has_error %}<p class="has-text-danger">{{ form.error }}</p>{% endif %}
+  <div class="field is-grouped is-grouped-multiline">
+    <div class="control">
+      <label class="label" for="source-name">{{ tr.t("field-name") }}</label>
+      <input class="input" id="source-name" name="name" value="{{ form.name }}" required placeholder="{{ tr.t("source-name-placeholder") }}">
+    </div>
+    <div class="control">
+      <label class="label" for="source-mode">{{ tr.t("field-mode") }}</label>
+      <div class="select">
+        <select id="source-mode" name="mode">
+          {% for o in form.mode_options %}<option value="{{ o.value }}"{% if o.selected %} selected{% endif %}>{{ o.label }}</option>{% endfor %}
+        </select>
+      </div>
+    </div>
+  </div>
+  <div class="field">
+    <label class="label" for="source-base-url">{{ tr.t("field-base-url") }} <span class="has-text-grey is-size-7">{{ tr.t("source-base-url-hint") }}</span></label>
+    <input class="input" id="source-base-url" name="base_url" value="{{ form.base_url }}" placeholder="https://shop.example.com/api">
+  </div>
+  <div class="field">
+    <label class="label" for="source-fetch-token">{{ tr.t("field-fetch-token") }} <span class="has-text-grey is-size-7">{{ tr.t("source-fetch-token-hint") }}</span></label>
+    <input class="input" type="password" id="source-fetch-token" name="fetch_token" value="" autocomplete="new-password"
+           placeholder="{% if form.is_edit %}{% if form.has_fetch_token %}{{ tr.t("source-token-keep") }}{% else %}{{ tr.t("source-token-none") }}{% endif %}{% else %}{{ tr.t("source-optional") }}{% endif %}">
+    {% if form.is_edit %}
+      {% if form.has_fetch_token %}
+    <label class="checkbox is-size-7 mt-1">
+      <input type="checkbox" name="clear_fetch_token" value="1"> {{ tr.t("source-clear-token") }}
+    </label>
+      {% endif %}
+    {% endif %}
+  </div>
+  <div class="field">
+    <label class="checkbox">
+      <input type="checkbox" name="enabled" value="1"{% if form.enabled %} checked{% endif %}> {{ tr.t("field-enabled") }}
+    </label>
+  </div>
+  {% if form.is_edit %}
+  <div class="field">
+    <p class="label">{{ tr.t("source-ingest-endpoint") }}</p>
+    <p class="is-size-7 mb-1">{{ tr.t("source-ingest-help") }}</p>
+    <pre class="is-size-7 p-2" style="white-space: pre-wrap; word-break: break-all;">{{ form.ingest_url }}
+Authorization: Bearer {{ tr.t("source-token-placeholder") }}</pre>
+    <p class="is-size-7 has-text-grey">{{ tr.t("source-token-hidden-hint") }}</p>
+  </div>
+  {% endif %}
+  <div class="field is-grouped mt-4">
+    <div class="control"><button class="button is-link" type="submit">{% if form.is_edit %}{{ tr.t("button-save") }}{% else %}{{ tr.t("source-add") }}{% endif %}</button></div>
+    {% if form.is_edit %}
+    <div class="control">
+      <a class="button is-light" href="{{ form.cancel_url }}"
+         {% if form.in_modal %}hx-get="/web/modal/close" hx-target="#modal-container" hx-swap="innerHTML"{% endif %}>{{ tr.t("button-cancel") }}</a>
+    </div>
+    {% endif %}
+  </div>
+</form>

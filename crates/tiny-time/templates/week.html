@@ -1,0 +1,114 @@
+{% extends "base.html" %}
+{% block title %}{{ tr.t("week-heading") }} {{ week }} · Tiny Time{% endblock %}
+{% block content %}
+<section class="suite-panel time-panel" aria-labelledby="week-heading">
+  <header class="suite-panel-head time-head">
+    <h1 class="suite-panel-title" id="week-heading">{{ tr.t("week-heading") }} <span class="time-range">{{ range }}</span></h1>
+    <nav class="time-weeknav" aria-label="{{ tr.t("week-nav-label") }}">
+      <a class="button is-small is-light" href="/week?week={{ prev }}" aria-label="{{ tr.t("week-prev") }}" title="{{ tr.t("week-prev") }}">‹</a>
+      {% if week != this_week %}<a class="button is-small is-light" href="/week?week={{ this_week }}">{{ tr.t("week-this") }}</a>{% endif %}
+      <a class="button is-small is-light" href="/week?week={{ next }}" aria-label="{{ tr.t("week-next") }}" title="{{ tr.t("week-next") }}">›</a>
+    </nav>
+  </header>
+
+  <div class="time-timer">
+    {% match timer %}
+    {% when Some with (t) %}
+    <form method="post" action="/timer/stop" class="time-timer-running">
+      <input type="hidden" name="week" value="{{ week }}">
+      <span class="time-timer-dot" aria-hidden="true"></span>
+      <span>{{ tr.t_var("timer-running-since", "time", t.since.as_str()) }}</span>
+      <strong>{{ t.label }}</strong>{% if !t.description.is_empty() %} <span class="time-muted">{{ t.description }}</span>{% endif %}
+      <button type="submit" class="button is-small is-link">{{ tr.t("timer-stop") }}</button>
+      <button type="submit" class="button is-small is-white" formaction="/timer/discard">{{ tr.t("timer-discard") }}</button>
+    </form>
+    {% when None %}
+    <form method="post" action="/timer/start" class="time-timer-start">
+      <input type="hidden" name="week" value="{{ week }}">
+      <label class="is-sr-only" for="timer-work">{{ tr.t("field-work") }}</label>
+      <div class="select is-small"><select id="timer-work" name="work">
+        {% for o in start_options %}<option value="{{ o.value }}"{% if o.selected %} selected{% endif %}>{{ o.label }}</option>{% endfor %}
+      </select></div>
+      {% if !service_options.is_empty() %}
+      <label class="is-sr-only" for="timer-service">{{ tr.t("field-service") }}</label>
+      <div class="select is-small"><select id="timer-service" name="service">
+        {% for o in service_options %}<option value="{{ o.value }}"{% if o.selected %} selected{% endif %}>{{ o.label }}</option>{% endfor %}
+      </select></div>
+      {% endif %}
+      <label class="is-sr-only" for="timer-description">{{ tr.t("field-description") }}</label>
+      <input class="input is-small" id="timer-description" name="description" placeholder="{{ tr.t("timer-description-placeholder") }}" maxlength="1000">
+      <label class="checkbox is-size-7"><input type="checkbox" name="billable" checked> {{ tr.t("field-billable") }}</label>
+      <button type="submit" class="button is-small is-link">{{ tr.t("timer-start") }}</button>
+    </form>
+    {% endmatch %}
+  </div>
+
+  <div id="week-area">
+    {% if !return_note.is_empty() %}
+    <div class="notification is-warning is-light time-note" role="status"><strong>{{ tr.t("week-returned") }}</strong> {{ return_note }}</div>
+    {% endif %}
+    <div id="week-error" role="alert">{% include "_week_error.html" %}</div>
+    <form method="post" action="/week" id="week-grid"
+          hx-post="/week" hx-trigger="change" hx-swap="none" hx-sync="this:queue all">
+      <input type="hidden" name="week" value="{{ week }}">
+      {% for a in added %}<input type="hidden" name="add" value="{{ a }}">{% endfor %}
+      <div class="table-container">
+      <table class="table is-fullwidth time-grid">
+        <caption class="is-sr-only">{{ tr.t("week-grid-caption") }}</caption>
+        <thead>
+          <tr>
+            <th scope="col">{{ tr.t("field-work") }}</th>
+            {% for d in days %}<th scope="col" class="time-day{% if d.is_today %} is-today{% endif %}"><span class="time-weekday">{{ d.weekday }}</span> <span class="time-date">{{ d.label }}</span></th>{% endfor %}
+            <th scope="col" class="time-num">{{ tr.t("total") }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for r in rows %}
+          <tr>
+            <th scope="row" class="time-row-label">{{ r.label }}</th>
+            {% for c in r.cells %}
+            <td class="time-cell">
+              {% if c.editable %}
+              <input class="input is-small time-input" id="{{ c.name }}" name="{{ c.name }}" value="{{ c.value }}" inputmode="decimal" autocomplete="off" aria-label="{{ r.label }}, {{ c.day }}"{% if !c.title.is_empty() %} title="{{ c.title }}"{% endif %}>
+              {% else %}
+              <a class="time-locked" href="{{ c.link }}" title="{{ tr.t("cell-locked") }}">{{ c.value }}</a>
+              {% endif %}
+            </td>
+            {% endfor %}
+            <td class="time-num"><span id="rt-{{ r.key }}">{{ r.total }}</span></td>
+          </tr>
+          {% endfor %}
+          {% if rows.is_empty() %}
+          <tr><td colspan="9" class="time-empty">{{ tr.t("week-empty") }}</td></tr>
+          {% endif %}
+        </tbody>
+        <tfoot>
+          <tr>
+            <th scope="row">{{ tr.t("total") }}</th>
+            {% for d in days %}<td class="time-num"><span id="dt-{{ d.date }}">{{ d.total }}</span></td>{% endfor %}
+            <td class="time-num"><strong id="week-total">{{ total }}</strong></td>
+          </tr>
+          {% if !target.is_empty() %}<tr class="time-target-row"><td colspan="9" class="time-target"><span id="week-target">{{ target }}</span></td></tr>{% endif %}
+        </tfoot>
+      </table>
+      </div>
+      <noscript><button type="submit" class="button is-small is-link">{{ tr.t("save") }}</button></noscript>
+    </form>
+
+    <div class="time-actions">
+      <form method="get" action="/week" class="time-add">
+        <input type="hidden" name="week" value="{{ week }}">
+        {% for a in added %}<input type="hidden" name="add" value="{{ a }}">{% endfor %}
+        <label class="is-sr-only" for="add-row">{{ tr.t("week-add-row") }}</label>
+        <div class="select is-small"><select id="add-row" name="add">
+          {% for o in add_options %}<option value="{{ o.value }}">{{ o.label }}</option>{% endfor %}
+        </select></div>
+        <button type="submit" class="button is-small is-light">{{ tr.t("week-add-row") }}</button>
+        <a class="button is-small is-white" href="/week?week={{ week }}&amp;copy=1">{{ tr.t("week-copy-rows") }}</a>
+      </form>
+      <div class="time-submit" id="week-submit">{% include "_week_submit.html" %}      </div>
+    </div>
+    <p class="time-hint">{{ tr.t("week-hint") }}{% if !approval_required %} {{ tr.t("week-hint-no-approval") }}{% endif %}{% if !projects_up %} {{ tr.t("projects-unavailable") }}{% endif %}</p>
+  </div>
+</section>
+{% endblock %}

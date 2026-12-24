@@ -1,0 +1,147 @@
+{% extends "base.html" %}
+{% block title %}{{ tr.t("rates-title") }} · Tiny Orders{% endblock %}
+{% block content %}
+{{ head|safe }}
+<p class="has-text-grey mb-3 invoice-note">{{ tr.t("rates-intro") }}</p>
+{% if has_error %}<p class="notification is-danger is-light" role="alert">{{ error }}</p>{% endif %}
+
+<section class="suite-panel" id="services" aria-labelledby="sec-services">
+<header class="suite-panel-head"><h2 class="suite-panel-title" id="sec-services">{{ tr.t("services-heading") }}</h2></header>
+<div class="suite-panel-body{% if !services.is_empty() %} is-flush{% endif %}">
+{% if services.is_empty() %}
+  <p class="has-text-grey mb-4">{{ tr.t("services-none") }}</p>
+{% else %}
+<div class="table-container">
+  <table class="table is-fullwidth rates-table">
+    <thead><tr><th>{{ tr.t("services-name") }}</th><th>{{ tr.t("table-unit") }}</th><th><span class="is-sr-only">{{ tr.t("services-archived") }}</span></th>{% if editable %}<th><span class="is-sr-only">{{ tr.t("table-actions") }}</span></th>{% endif %}</tr></thead>
+    <tbody>
+    {% for s in services %}
+      <tr{% if s.archived %} class="has-text-grey"{% endif %}>
+      {% if editable %}
+        <td><input class="input is-small" form="st-{{ s.id }}" name="name" value="{{ s.name }}" aria-label="{{ tr.t("services-name") }}" required></td>
+        <td><div class="select is-small"><select form="st-{{ s.id }}" name="unit" aria-label="{{ tr.t("table-unit") }}">
+          {% for o in s.unit_options %}<option value="{{ o.value }}"{% if o.selected %} selected{% endif %}>{{ o.label }}</option>{% endfor %}
+        </select></div></td>
+        <td><label class="checkbox is-size-7"><input type="checkbox" form="st-{{ s.id }}" name="archived" value="1"{% if s.archived %} checked{% endif %}> {{ tr.t("services-archived") }}</label></td>
+        <td class="actions-cell"><form id="st-{{ s.id }}" method="post" action="/settings/rates/services/{{ s.id }}" class="inline-form"><button class="button is-small is-light" type="submit">{{ tr.t("rates-save") }}</button></form></td>
+      {% else %}
+        <td>{{ s.name }}</td><td>{{ s.unit_label }}</td><td>{% if s.archived %}<span class="tag">{{ tr.t("services-archived") }}</span>{% endif %}</td>
+      {% endif %}
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+{% if editable %}
+<form method="post" action="/settings/rates/services" class="rates-add{% if !services.is_empty() %} rates-add-flush{% endif %}">
+  <div class="field"><label class="label" for="st-name">{{ tr.t("services-new") }}</label><input class="input" id="st-name" name="name" required maxlength="120" placeholder="{{ tr.t("services-placeholder") }}"></div>
+  <div class="field"><label class="label" for="st-unit">{{ tr.t("table-unit") }}</label><div class="select"><select id="st-unit" name="unit">
+    {% for o in unit_options %}<option value="{{ o.value }}"{% if o.selected %} selected{% endif %}>{{ o.label }}</option>{% endfor %}
+  </select></div></div>
+  <div class="field"><button class="button is-link" type="submit">{{ tr.t("services-add") }}</button></div>
+</form>
+{% endif %}
+<p class="help{% if !services.is_empty() %} rates-help{% endif %}">{{ tr.t("services-help") }}</p>
+</div>
+</section>
+
+<section class="suite-panel" id="rates" aria-labelledby="sec-rates">
+<header class="suite-panel-head"><h2 class="suite-panel-title" id="sec-rates">{{ tr.t("rates-heading") }}</h2></header>
+<div class="suite-panel-body{% if !rates.is_empty() %} is-flush{% endif %}">
+{% if crm_down || (editable && projects_down) %}<p class="has-text-warning-dark mb-3{% if !rates.is_empty() %} rates-notice{% endif %}">{% if crm_down %}{{ tr.t("rates-crm-down") }} {% endif %}{% if editable && projects_down %}{{ tr.t("rates-projects-down") }}{% endif %}</p>{% endif %}
+{% if rates.is_empty() %}
+  <p class="has-text-grey mb-4">{{ tr.t("rates-none") }}</p>
+{% else %}
+<div class="table-container">
+  <table class="table is-fullwidth rates-table">
+    <thead><tr><th>{{ tr.t("rates-customer") }}</th><th>{{ tr.t("rates-project") }}</th><th>{{ tr.t("rates-service") }}</th><th class="has-text-right">{{ tr.t("rates-price") }}</th><th>{{ tr.t("rates-valid-from") }}</th><th class="is-hidden-mobile">{{ tr.t("field-note") }}</th>{% if editable %}<th><span class="is-sr-only">{{ tr.t("table-actions") }}</span></th>{% endif %}</tr></thead>
+    <tbody>
+    {% for r in rates %}
+      <tr>
+        <td>{{ r.customer }}</td>
+        <td>{{ r.project }}</td>
+        <td>{{ r.service }}</td>
+        <td class="suite-data has-text-right">{{ r.price }}</td>
+        <td class="suite-data">{{ r.valid_from }}</td>
+        <td class="has-text-grey is-size-7 is-hidden-mobile">{{ r.note }}</td>
+        {% if editable %}<td class="actions-cell">
+          {% if r.used %}<span class="has-text-grey is-size-7" title="{{ tr.t("rates-used-help") }}">{{ tr.t("rates-used") }}</span>{% else %}
+          <form method="post" action="/settings/rates/{{ r.id }}/delete" class="inline-form">
+            <button type="submit" class="button is-small is-danger is-light" title="{{ tr.t("rates-delete") }}" aria-label="{{ tr.t("rates-delete") }}"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-trash"/></svg></button>
+          </form>{% endif %}
+        </td>{% endif %}
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+{% if editable %}
+<form method="post" action="/settings/rates/new" class="rates-add rates-add-grid{% if !rates.is_empty() %} rates-add-flush{% endif %}">
+  <div class="field"><label class="label" for="r-company">{{ tr.t("rates-customer") }}</label><div class="select is-fullwidth"><select id="r-company" name="crm_company_id">
+    {% for o in company_options %}<option value="{{ o.value }}"{% if o.selected %} selected{% endif %}>{{ o.label }}</option>{% endfor %}
+  </select></div></div>
+  <div class="field"><label class="label" for="r-project">{{ tr.t("rates-project") }}</label><div class="select is-fullwidth"><select id="r-project" name="project_id">
+    {% for o in project_options %}<option value="{{ o.value }}"{% if o.selected %} selected{% endif %}>{{ o.label }}</option>{% endfor %}
+  </select></div></div>
+  <div class="field"><label class="label" for="r-service">{{ tr.t("rates-service") }}</label><div class="select is-fullwidth"><select id="r-service" name="service_type_id">
+    {% for o in service_options %}<option value="{{ o.value }}"{% if o.selected %} selected{% endif %}>{{ o.label }}</option>{% endfor %}
+  </select></div></div>
+  <div class="field"><label class="label" for="r-amount">{{ tr.t("rates-price") }}</label><input class="input invoice-num" id="r-amount" name="amount" inputmode="decimal" required></div>
+  <div class="field"><label class="label" for="r-currency">{{ tr.t("field-currency") }}</label><input class="input invoice-currency" id="r-currency" name="currency" value="{{ currency }}" maxlength="3" required></div>
+  <div class="field"><label class="label" for="r-from">{{ tr.t("rates-valid-from") }}</label><input class="input" type="date" id="r-from" name="valid_from" value="{{ today }}" required></div>
+  <div class="field rates-add-wide"><label class="label" for="r-note">{{ tr.t("field-note") }}</label><input class="input" id="r-note" name="note" maxlength="500"></div>
+  <div class="field"><button class="button is-link" type="submit">{{ tr.t("rates-add") }}</button></div>
+</form>
+{% endif %}
+<p class="help{% if !rates.is_empty() %} rates-help{% endif %}">{{ tr.t("rates-help") }}</p>
+</div>
+</section>
+
+<section class="suite-panel" id="rounding" aria-labelledby="sec-rounding">
+<header class="suite-panel-head"><h2 class="suite-panel-title" id="sec-rounding">{{ tr.t("rounding-heading") }}</h2></header>
+<div class="suite-panel-body">
+  {% if editable %}
+  <form method="post" action="/settings/rates/rounding" class="rates-add rates-add-plain">
+    <div class="field"><label class="label" for="ro-mode">{{ tr.t("rounding-default") }}</label><div class="select"><select id="ro-mode" name="mode">
+      {% for o in default_mode_options %}<option value="{{ o.value }}"{% if o.selected %} selected{% endif %}>{{ o.label }}</option>{% endfor %}
+    </select></div></div>
+    <div class="field"><label class="label" for="ro-step">{{ tr.t("rounding-step-label") }}</label><div class="select"><select id="ro-step" name="minutes">
+      {% for o in default_step_options %}<option value="{{ o.value }}"{% if o.selected %} selected{% endif %}>{{ o.label }}</option>{% endfor %}
+    </select></div></div>
+    <div class="field"><button class="button is-link" type="submit">{{ tr.t("rates-save") }}</button></div>
+  </form>
+  {% else %}
+  <p>{{ tr.t("rounding-default") }}: {% for o in default_mode_options %}{% if o.selected %}{{ o.label }}{% endif %}{% endfor %}, {% for o in default_step_options %}{% if o.selected %}{{ o.label }}{% endif %}{% endfor %}</p>
+  {% endif %}
+  {% if !roundings.is_empty() %}
+  <table class="table is-narrow mt-3 rates-table">
+    <thead><tr><th>{{ tr.t("rates-customer") }}</th><th>{{ tr.t("rounding-rule") }}</th>{% if editable %}<th><span class="is-sr-only">{{ tr.t("table-actions") }}</span></th>{% endif %}</tr></thead>
+    <tbody>
+    {% for r in roundings %}
+      <tr><td>{{ r.company }}</td><td>{{ r.rule }}</td>
+      {% if editable %}<td class="actions-cell"><form method="post" action="/settings/rates/rounding/{{ r.company_id }}/delete" class="inline-form">
+        <button type="submit" class="button is-small is-light" title="{{ tr.t("rounding-remove") }}">{{ tr.t("rounding-remove") }}</button></form></td>{% endif %}</tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+  {% if editable && !rounding_company_options.is_empty() %}
+  <form method="post" action="/settings/rates/rounding" class="rates-add rates-add-plain mt-3">
+    <div class="field"><label class="label" for="ro-company">{{ tr.t("rounding-company") }}</label><div class="select"><select id="ro-company" name="crm_company_id">
+      {% for o in rounding_company_options %}<option value="{{ o.value }}">{{ o.label }}</option>{% endfor %}
+    </select></div></div>
+    <div class="field"><label class="label" for="roc-mode">{{ tr.t("rounding-mode-label") }}</label><div class="select"><select id="roc-mode" name="mode">
+      {% for o in mode_options %}<option value="{{ o.value }}"{% if o.selected %} selected{% endif %}>{{ o.label }}</option>{% endfor %}
+    </select></div></div>
+    <div class="field"><label class="label" for="roc-step">{{ tr.t("rounding-step-label") }}</label><div class="select"><select id="roc-step" name="minutes">
+      {% for o in step_options %}<option value="{{ o.value }}"{% if o.selected %} selected{% endif %}>{{ o.label }}</option>{% endfor %}
+    </select></div></div>
+    <div class="field"><button class="button is-light" type="submit">{{ tr.t("rounding-add") }}</button></div>
+  </form>
+  {% endif %}
+  <p class="help mt-2">{{ tr.t("rounding-help") }}</p>
+</div>
+</section>
+{% endblock %}

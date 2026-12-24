@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}{{ tr.t("meeting-send") }} · Tiny CRM{% endblock %}
+{% block content %}
+<p class="mb-4"><a href="/contacts/{{ contact_id }}" class="has-text-grey">&larr; {{ contact_name }}</a></p>
+<h1 class="title is-4">{{ tr.t("meeting-send") }}</h1>
+<div class="box">
+  {% if !error.is_empty() %}<p class="has-text-danger mb-3" role="alert">{{ error }}</p>{% endif %}
+  {% if to.is_empty() %}
+  <p class="mb-3">{{ tr.t("meeting-no-email") }}</p>
+  <a class="button is-light" href="/contacts/{{ contact_id }}">{{ tr.t("link-back") }}</a>
+  {% else if mailboxes.is_empty() %}
+  <p class="mb-3">{{ tr.t("meeting-no-mailbox") }}</p>
+  <a class="button is-light" href="/contacts/{{ contact_id }}">{{ tr.t("link-back") }}</a>
+  {% else %}
+  <form method="post" action="/contacts/{{ contact_id }}/meeting-link">
+    <p class="mb-3">{{ tr.t("meeting-to") }} <strong>{{ to }}</strong></p>
+    <div class="field">
+      <label class="label" for="meeting-mailbox">{{ tr.t("meeting-from") }}</label>
+      <div class="select"><select id="meeting-mailbox" name="mailbox_id">
+        {% for o in mailboxes %}<option value="{{ o.value }}"{% if o.selected %} selected{% endif %}>{{ o.label }}</option>{% endfor %}
+      </select></div>
+    </div>
+    <div class="field">
+      <label class="label" for="meeting-subject">{{ tr.t("field-subject") }}</label>
+      <input class="input" id="meeting-subject" name="subject" value="{{ subject }}" maxlength="300" required>
+    </div>
+    <div class="field">
+      <label class="label" for="meeting-body">{{ tr.t("meeting-text") }}</label>
+      <textarea class="textarea" id="meeting-body" name="body" rows="10" required>{{ body }}</textarea>
+    </div>
+    <div class="field is-grouped mt-4">
+      <div class="control"><button class="button is-link" type="submit">{{ tr.t("meeting-send-now") }}</button></div>
+      <div class="control"><a class="button is-light" href="/contacts/{{ contact_id }}">{{ tr.t("button-cancel") }}</a></div>
+    </div>
+  </form>
+  {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,17 @@
+<div class="app-picker-backdrop" hx-get="/web/app-picker/close" hx-target="#app-picker-menu" hx-swap="innerHTML"></div>
+<div class="app-picker-menu" role="menu">
+  <p class="app-picker-title">tiny suite</p>
+  {% for app in apps %}
+  <a class="app-picker-item{% if app.current %} is-current{% endif %}" href="{{ app.url }}" data-app="{{ app.id }}" role="menuitem">
+    <svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#{{ app.icon }}"/></svg>
+    {{ app.name }}
+  </a>
+  {% endfor %}
+  {% if let Some(url) = settings_url %}
+  <hr class="app-picker-rule">
+  <a class="app-picker-item" href="{{ url }}" role="menuitem">
+    <svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-settings"/></svg>
+    {{ settings_label }}
+  </a>
+  {% endif %}
+</div>

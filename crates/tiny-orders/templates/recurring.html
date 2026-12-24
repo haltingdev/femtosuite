@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}{{ tr.t("recurring-title") }} · Tiny Orders{% endblock %}
+{% block content %}
+<p class="mb-4"><a href="/invoices" class="has-text-grey">&larr; {{ tr.t("nav-invoices") }}</a></p>
+<div class="ticket-header mb-4">
+  <h1 class="title is-4">{{ tr.t("recurring-title") }}</h1>
+  {% if can_issue && !rows.is_empty() %}<form method="post" action="/web/recurring/run"><button class="button is-light is-small" type="submit">{{ tr.t("recurring-run") }}</button></form>{% endif %}
+</div>
+<p class="has-text-grey mb-4">{{ tr.t("recurring-intro") }}</p>
+{% if !notice.is_empty() %}<p class="notification is-success is-light" role="status">{{ notice }}</p>{% endif %}
+{% if rows.is_empty() %}
+<p class="suite-empty">{{ tr.t("recurring-empty") }}</p>
+{% else %}
+<div class="table-container">
+  <table class="table is-fullwidth is-striped is-hoverable suite-cards">
+    <thead>
+      <tr><th>{{ tr.t("field-name") }}</th><th>{{ tr.t("table-customer") }}</th><th>{{ tr.t("recurring-schedule") }}</th><th>{{ tr.t("recurring-next-heading") }}</th></tr>
+    </thead>
+    <tbody>
+      {% for r in rows %}
+      <tr>
+        <td data-label="{{ tr.t("field-name") }}">{% if can_issue %}<a href="/recurring/{{ r.id }}">{{ r.name }}</a>{% else %}{{ r.name }}{% endif %}</td>
+        <td data-label="{{ tr.t("table-customer") }}">{{ r.customer }}</td>
+        <td data-label="{{ tr.t("recurring-schedule") }}">{{ r.schedule }}</td>
+        <td data-label="{{ tr.t("recurring-next-heading") }}">{% if r.paused %}<span class="tag is-light">{{ tr.t("recurring-paused") }}</span>{% else %}{{ r.next }}{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,19 @@
+<div class="table-container">
+  <table class="table is-fullwidth is-striped">
+    <thead>
+      <tr><th class="is-hidden-mobile">{{ tr.t("table-pos") }}</th><th>{{ tr.t("table-description") }}</th><th>{{ tr.t("table-qty") }}</th><th class="is-hidden-mobile">{{ tr.t("table-unit-price") }}</th><th class="is-hidden-mobile">{{ tr.t("table-tax") }}</th><th class="has-text-right">{{ tr.t("table-net") }}</th></tr>
+    </thead>
+    <tbody>
+      {% for line in lines %}
+      <tr>
+        <td class="has-text-grey is-hidden-mobile">{{ line.position }}</td>
+        <td>{{ line.text }}{% if !line.reason.is_empty() %}<br><span class="has-text-grey is-size-7">{{ line.reason }}</span>{% endif %}</td>
+        <td class="suite-data">{{ line.quantity }} {{ line.unit }}</td>
+        <td class="suite-data is-hidden-mobile">{{ line.price }}</td>
+        <td class="is-hidden-mobile">{{ line.tax }}</td>
+        <td class="suite-data has-text-right">{{ line.net }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>

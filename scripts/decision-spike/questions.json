@@ -1,0 +1,40 @@
+{
+  "noise": {
+    "type": "yes_no",
+    "instructions": "Ist diese Nachricht Werbung, ein Newsletter, Spam oder eine automatische Benachrichtigung, auf die niemand antworten muss?",
+    "labels": {
+      "yes": "Werbung, Newsletter, Spam oder automatische Benachrichtigung",
+      "no": "persönliche Nachricht eines Kunden"
+    }
+  },
+  "topic": {
+    "type": "choice",
+    "instructions": "Worum geht es in dieser Nachricht?",
+    "criteria": {
+      "billing": "Rechnung, Zahlung, Mahnung, Gutschrift, Preise, Bankverbindung",
+      "technical": "Fehler, Störung, Login-Probleme, etwas funktioniert nicht",
+      "order": "Bestellung, Lieferung, Termin, Auftrag, Angebot",
+      "account": "Stammdaten, Adresse, Ansprechpartner, Kündigung, Vertrag",
+      "other": "alles andere"
+    }
+  },
+  "urgency": {
+    "type": "score",
+    "instructions": "Wie dringend ist diese Nachricht?",
+    "criteria": [
+      "keine Eile",
+      "in den nächsten Tagen",
+      "bald, diese Woche",
+      "heute",
+      "sofort, etwas steht still"
+    ]
+  },
+  "needs_answer": {
+    "type": "yes_no",
+    "instructions": "Erwartet der Absender eine Antwort oder eine Handlung von uns?",
+    "labels": {
+      "yes": "Anfrage oder Bitte, auf die wir antworten oder handeln müssen",
+      "no": "reine Information oder Dank, keine Antwort nötig"
+    }
+  }
+}

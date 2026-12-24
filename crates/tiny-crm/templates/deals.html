@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}{{ tr.t("deals-title") }} · Tiny CRM{% endblock %}
+{% block content %}
+<h1 class="title is-4">{{ tr.t("deals-heading") }}</h1>
+
+<section class="suite-panel" aria-labelledby="list-title">
+  <header class="suite-panel-head">
+    <h2 class="suite-panel-title" id="list-title">{{ tr.t("deals-all") }}</h2>
+    <span class="suite-panel-meta">{{ deals.len() }}</span>
+    <div class="suite-panel-actions">
+      <a class="button is-small is-link" href="/deals/new?next=/deals"
+         hx-get="/deals/new?next=/deals" hx-target="#modal-container" hx-swap="innerHTML"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-plus"/></svg>{{ tr.t("deal-add") }}</a>
+    </div>
+  </header>
+  {% if !tag.is_empty() %}<p class="suite-panel-body suite-filter-note">{{ tr.t_var("tag-filtered", "tag", tag.as_str()) }} · <a href="/deals">{{ tr.t("button-clear-filter") }}</a></p>{% endif %}
+  {% if deals.is_empty() %}
+  <p class="suite-empty">{% if tag.is_empty() %}{{ tr.t("deals-empty") }}{% else %}{{ tr.t("deals-none-match") }}{% endif %}</p>
+  {% else %}
+  <div class="table-container">
+    <table class="table is-fullwidth is-striped is-hoverable suite-cards">
+      <thead>
+        <tr><th class="is-hidden-mobile">#</th><th>{{ tr.t("field-title") }}</th><th>{{ tr.t("field-contact") }}</th><th>{{ tr.t("field-value") }}</th><th>{{ tr.t("field-stage") }}</th><th class="is-hidden-mobile">{{ tr.t("table-created") }}</th><th>{{ tr.t("table-actions") }}</th></tr>
+      </thead>
+      <tbody>
+        {% for deal in deals %}
+        <tr id="deal-row-{{ deal.id }}">
+          <td class="suite-data has-text-grey is-hidden-mobile">#{{ deal.id }}</td>
+          <td>{{ deal.title }}{% if !deal.tags.is_empty() %}<div class="suite-row-tags">{% for t in deal.tags %}<a class="tag is-rounded" href="/deals?tag={{ t|urlencode }}">{{ t }}</a> {% endfor %}</div>{% endif %}</td>
+          <td>{{ deal.contact }}</td>
+          <td class="suite-data">{{ deal.value }}</td>
+          <td><span class="tag is-{{ deal.stage }}">{{ tr.t_enum("status", deal.stage) }}</span></td>
+          <td class="has-text-grey is-size-7 is-hidden-mobile">{{ deal.created_at }}</td>
+          <td class="actions-cell">
+            <a class="button is-small is-light" href="/deals/{{ deal.id }}/edit?edit={{ deal.next }}"
+               hx-get="/deals/{{ deal.id }}/edit?edit={{ deal.next }}"
+               hx-target="#modal-container" hx-swap="innerHTML" title="{{ tr.t_var("button-edit-named", "name", deal.title.as_str()) }}" aria-label="{{ tr.t_var("button-edit-named", "name", deal.title.as_str()) }}"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-edit"/></svg></a>
+            <form method="post" action="/web/deals/{{ deal.id }}/delete" class="inline-form">
+              <input type="hidden" name="next" value="{{ deal.next }}">
+              <button type="submit" class="button is-small is-danger is-light"
+                      hx-post="/web/deals/{{ deal.id }}/delete"
+                      hx-confirm="{{ tr.t("deal-delete-confirm") }}" title="{{ tr.t_var("button-delete-named", "name", deal.title.as_str()) }}" aria-label="{{ tr.t_var("button-delete-named", "name", deal.title.as_str()) }}"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-trash"/></svg></button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+</section>
+{% endblock %}

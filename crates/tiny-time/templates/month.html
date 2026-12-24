@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}{{ tr.t("month-heading") }} {{ s.month_label }} · Tiny Time{% endblock %}
+{% block content %}
+<section class="suite-panel time-panel" aria-labelledby="month-heading">
+  <header class="suite-panel-head time-head">
+    <h1 class="suite-panel-title" id="month-heading">{{ tr.t("month-heading") }} <span class="time-range">{{ s.month_label }}</span>
+      {% if s.closed %}<span class="tag time-status is-approved">{{ tr.t("month-closed") }}</span>{% endif %}</h1>
+    <nav class="time-weeknav" aria-label="{{ tr.t("month-nav-label") }}">
+      <a class="button is-small is-light" href="/month?month={{ s.prev }}" aria-label="{{ tr.t("month-prev") }}" title="{{ tr.t("month-prev") }}">‹</a>
+      <a class="button is-small is-light" href="/month?month={{ s.next }}" aria-label="{{ tr.t("month-next") }}" title="{{ tr.t("month-next") }}">›</a>
+      <a class="button is-small is-white" href="{{ s.csv_url }}">{{ tr.t("statement-csv") }}</a>
+      <button type="button" class="button is-small is-white" data-print>{{ tr.t("statement-print") }}</button>
+    </nav>
+  </header>
+  {% if !s.closed %}<p class="time-hint time-hint-top">{{ tr.t("month-open-hint") }}</p>{% endif %}
+  {% include "_statement.html" %}
+</section>
+{% endblock %}

@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}{{ tr.t("brevo-title") }} · Tiny CRM{% endblock %}
+{% block content %}
+{% if account.is_empty() %}
+<p class="mb-4"><a href="/settings" class="has-text-grey">&larr; {{ tr.t("settings-heading") }}</a></p>
+<h1 class="title is-4">{{ tr.t("brevo-title") }}</h1>
+<p class="mb-4">{{ tr.t("brevo-intro") }}</p>
+{% else %}
+<p class="mb-4"><a href="/settings/brevo" class="has-text-grey">&larr; {{ tr.t("brevo-title") }}</a></p>
+<h1 class="title is-4">{{ tr.t("brevo-key-change") }}</h1>
+<p class="mb-4">{{ tr.t_var("brevo-key-change-hint", "account", account.as_str()) }}</p>
+{% endif %}
+<section class="suite-panel" aria-labelledby="brevo-key-title">
+  <header class="suite-panel-head">
+    <h2 class="suite-panel-title" id="brevo-key-title">{% if account.is_empty() %}{{ tr.t("brevo-step-key") }}{% else %}{{ tr.t("brevo-key-new") }}{% endif %}</h2>
+  </header>
+  <div class="suite-panel-body">
+    {% if no_secret_key %}<p class="notification is-warning is-light">{{ tr.t("brevo-error-secret-key") }}</p>{% endif %}
+    {% if !error.is_empty() %}<p class="notification is-danger is-light" role="alert">{{ error }}</p>{% endif %}
+    <div class="content">
+      <ol>
+        <li><a href="https://app.brevo.com/settings/keys/api" target="_blank" rel="noopener noreferrer">{{ tr.t("brevo-key-open") }}</a></li>
+        <li>{{ tr.t("brevo-key-generate") }}</li>
+        <li>{{ tr.t("brevo-key-paste") }}</li>
+      </ol>
+    </div>
+    <form method="post" action="/settings/brevo/key" autocomplete="off">
+      <div class="field">
+        <label class="label" for="brevo-api-key">{{ tr.t("brevo-key") }}</label>
+        <input class="input" type="password" id="brevo-api-key" name="api_key" required autocomplete="off" spellcheck="false" aria-describedby="brevo-api-key-hint">
+        <p class="help" id="brevo-api-key-hint">{{ tr.t("brevo-key-hint") }}</p>
+      </div>
+      <div class="buttons">
+        <button class="button is-link" type="submit"{% if no_secret_key %} disabled{% endif %}>{{ tr.t("brevo-key-check") }}</button>
+        <a class="button is-light" href="{% if account.is_empty() %}/settings{% else %}/settings/brevo{% endif %}">{{ tr.t("button-cancel") }}</a>
+      </div>
+    </form>
+  </div>
+</section>
+{% endblock %}

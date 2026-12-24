@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block title %}{{ tr.t("brevo-title") }} · Tiny CRM{% endblock %}
+{% block content %}
+<p class="mb-4"><a href="/settings/brevo" class="has-text-grey">&larr; {{ tr.t("brevo-title") }}</a></p>
+<h1 class="title is-4">{{ tr.t("brevo-step-preview") }}</h1>
+{% if changed %}<p class="notification is-warning is-light" role="alert">{{ tr.t("brevo-preview-changed") }}</p>{% endif %}
+<p class="mb-4 has-text-grey">{{ tr.t_var("brevo-connected-to", "account", account.as_str()) }}</p>
+<section class="suite-panel" aria-labelledby="brevo-send-title">
+  <header class="suite-panel-head">
+    <h2 class="suite-panel-title" id="brevo-send-title">{{ tr.t_var("brevo-preview-sent", "list", list_name.as_str()) }}</h2>
+    <span class="suite-panel-meta">{{ total }}</span>
+  </header>
+  {% if rows.is_empty() %}
+  <p class="suite-empty">{{ tr.t("brevo-preview-none") }}</p>
+  {% else %}
+  <div class="table-container">
+    <table class="table is-fullwidth is-striped suite-cards">
+      <thead><tr><th>{{ tr.t("field-email") }}</th>{% for c in columns %}<th title="{{ c.label }}">{{ c.attribute }}</th>{% endfor %}</tr></thead>
+      <tbody>
+        {% for r in rows %}
+        <tr><td><a href="/contacts/{{ r.contact_id }}">{{ r.email }}</a></td>{% for v in r.values %}<td>{{ v }}</td>{% endfor %}</tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if rows_more > 0 %}<p class="suite-panel-body has-text-grey">{{ tr.t_var("brevo-more", "count", rows_more) }}</p>{% endif %}
+  {% endif %}
+</section>
+{% if skipped_total > 0 %}
+<section class="suite-panel mt-5" aria-labelledby="brevo-skipped-title">
+  <header class="suite-panel-head">
+    <h2 class="suite-panel-title" id="brevo-skipped-title">{{ tr.t("brevo-preview-skipped") }}</h2>
+    <span class="suite-panel-meta">{{ skipped_total }}</span>
+  </header>
+  <div class="table-container">
+    <table class="table is-fullwidth suite-cards">
+      <thead><tr><th>{{ tr.t("brevo-column-reason") }}</th><th>{{ tr.t("brevo-column-count") }}</th><th>{{ tr.t("brevo-column-contacts") }}</th></tr></thead>
+      <tbody>
+        {% for g in skipped %}
+        <tr>
+          <td>{{ g.reason }}</td>
+          <td class="suite-data">{{ g.count }}</td>
+          <td><span>{% for c in g.contacts %}<a href="/contacts/{{ c.0 }}">{{ c.1 }}</a>{% if !loop.last %}, {% endif %}{% endfor %}{% if g.more > 0 %} <span class="has-text-grey">{{ tr.t_var("brevo-more", "count", g.more) }}</span>{% endif %}</span></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endif %}
+<section class="suite-panel mt-5" aria-labelledby="brevo-confirm-title">
+  <header class="suite-panel-head"><h2 class="suite-panel-title" id="brevo-confirm-title">{{ tr.t("brevo-confirm-heading") }}</h2></header>
+  <div class="suite-panel-body">
+    {% if confirmed %}
+    <p class="mb-3">{{ tr.t("brevo-already-confirmed") }}</p>
+    {% else %}
+    <p class="mb-3">{{ tr.t("brevo-confirm-hint") }}</p>
+    <form method="post" action="/settings/brevo/confirm">
+      <input type="hidden" name="revision" value="{{ revision }}">
+      <div class="buttons">
+        <button class="button is-link" type="submit">{{ tr.t("brevo-confirm") }}</button>
+        <a class="button is-light" href="/settings/brevo/list">{{ tr.t("brevo-list-change") }}</a>
+      </div>
+    </form>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}

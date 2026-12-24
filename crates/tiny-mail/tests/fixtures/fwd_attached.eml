@@ -1,0 +1,22 @@
+From: Kim Staff <kim@example.com>
+To: support@example.com
+Subject: Fwd: Login broken
+Message-ID: <fwd.4@example.com>
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="b1"
+
+--b1
+Content-Type: text/plain; charset=utf-8
+
+See below.
+--b1
+Content-Type: message/rfc822
+Content-Disposition: attachment
+
+From: Carla Customer <carla@customer.example>
+To: kim@example.com
+Subject: Login broken
+Message-ID: <orig.5@customer.example>
+
+I cannot log in.
+--b1--

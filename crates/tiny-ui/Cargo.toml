@@ -1,0 +1,25 @@
+[package]
+name = "tiny-ui"
+description = "Shared design language for the Tiny suite: vendored Pico CSS + suite design layer, embedded and served by every app"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+askama.workspace = true
+axum.workspace = true
+serde.workspace = true
+tiny-core.workspace = true
+tiny-wiki-api.workspace = true # backlinks shape for the "In the wiki" panel
+tiny-time-api.workspace = true # hours shape for the "Hours" panel (tiny-time plan step 4)
+tiny-files-client.workspace = true # the "Attachments" panel (files plan step 2)
+tokio.workspace = true
+tracing.workspace = true
+# The language switch saves a signed-in user's choice in tiny-auth (ADR 30).
+reqwest = { version = "0.13.5", features = ["json", "rustls"] }
+serde_json.workspace = true
+
+[dev-dependencies]
+
+[lints]
+workspace = true

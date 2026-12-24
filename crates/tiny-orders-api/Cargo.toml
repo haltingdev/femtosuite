@@ -1,0 +1,18 @@
+[package]
+name = "tiny-orders-api"
+description = "REST API contract types for tiny-orders — shared by the server and all API clients"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+schemars.workspace = true
+serde.workspace = true
+# Only for the FromRow derive on row types; no runtime needed here.
+sqlx = { version = "0.9", default-features = false, features = ["macros", "sqlite"] }
+
+[dev-dependencies]
+serde_json.workspace = true
+
+[lints]
+workspace = true

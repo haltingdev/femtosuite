@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}{{ form.title }} · Tiny CRM{% endblock %}
+{% block content %}
+<p class="mb-4"><a href="/mailboxes" class="has-text-grey">&larr; {{ tr.t("link-back") }}</a></p>
+<h1 class="title is-4">{{ form.title }}</h1>
+<div class="box">
+  {% include "_mailbox_form.html" %}
+</div>
+{% endblock %}

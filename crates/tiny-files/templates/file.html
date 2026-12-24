@@ -1,0 +1,102 @@
+{% extends "base.html" %}
+{% block title %}{{ file.name }} · Tiny Files{% endblock %}
+{% block content %}
+<nav class="files-crumbs" aria-label="{{ tr.t("crumbs-label") }}">
+  {% for c in crumbs %}{% if !loop.first %}<span aria-hidden="true">/</span> {% endif %}<a href="{{ c.path }}">{{ c.name }}</a> {% endfor %}
+</nav>
+
+<section class="suite-panel files-panel" aria-labelledby="file-heading">
+  <header class="suite-panel-head files-head">
+    <h1 class="suite-panel-title files-title" id="file-heading"><svg class="suite-icon files-icon is-{{ file.kind }}" aria-hidden="true"><use href="/static/icons.svg#i-file"/></svg>{{ file.name }}</h1>
+    <div class="files-actions">
+      <a class="button is-small is-link" href="{{ file.path }}"{% if file.kind == "image" || file.kind == "pdf" %} target="_blank" rel="noopener"{% endif %}><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-eye"/></svg>{{ tr.t("file-open") }}</a>
+      {% if can_delete %}
+      <form method="post" action="/files/{{ file.id }}/delete" class="inline-form">
+        <button type="submit" class="button is-small is-light" data-confirm="{{ tr.t("file-delete-confirm") }}"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-trash"/></svg>{{ tr.t("file-to-trash") }}</button>
+      </form>
+      {% endif %}
+    </div>
+  </header>
+
+  {% if !error.is_empty() %}
+  <div class="notification is-danger is-light files-error" role="alert">{{ error }}</div>
+  {% endif %}
+
+  <div class="files-detail">
+    {% if file.thumb %}<a class="files-detail-thumb" href="{{ file.path }}" target="_blank" rel="noopener"><img src="/t/{{ file.id }}" alt="" width="256" loading="lazy"></a>{% endif %}
+    <div class="files-detail-main">
+    <dl class="files-facts">
+      <div><dt>{{ tr.t("col-size") }}</dt><dd class="files-num-left">{{ file.size }}</dd></div>
+      <div><dt>{{ tr.t("file-type") }}</dt><dd title="{{ content_type }}">{{ type_label }}</dd></div>
+      <div><dt>{{ tr.t("col-uploaded") }}</dt><dd>{{ file.by }} · {{ file.at }}</dd></div>
+      <div><dt>{{ tr.t("file-version") }}</dt><dd class="files-num-left">{{ file.version }}</dd></div>
+    </dl>
+    {% if !move_options.is_empty() %}
+    <form method="post" action="/files/{{ file.id }}/move" class="files-move">
+      <label class="files-move-label" for="move-folder">{{ tr.t("move-label") }}</label>
+      <div class="select is-small">
+        <select id="move-folder" name="folder_id">
+          {% if attachment_only %}<option value="" disabled selected>{{ tr.t("move-choose") }}</option>{% endif %}
+          {% for o in move_options %}<option value="{{ o.value }}"{% if o.selected %} selected{% endif %}>{{ o.label }}</option>{% endfor %}
+        </select>
+      </div>
+      <button type="submit" class="button is-small is-light"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-folder"/></svg>{{ tr.t("move-submit") }}</button>
+    </form>
+    <p class="files-move-hint">{% if attachment_only %}{{ tr.t("move-hint-attachment") }}{% else %}{{ tr.t("move-hint") }}{% endif %}</p>
+    {% endif %}
+    </div>
+  </div>
+</section>
+
+<section class="suite-panel" aria-labelledby="versions-heading">
+  <header class="suite-panel-head">
+    <h2 class="suite-panel-title files-title" id="versions-heading"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-clock"/></svg>{{ tr.t("versions-heading") }}</h2>
+    <span class="suite-panel-meta">{{ versions.len() }}</span>
+    {% if can_upload %}
+    <div class="suite-panel-actions">
+      <form method="post" action="/files/{{ file.id }}/versions" enctype="multipart/form-data" class="files-upload">
+        <label class="button is-small is-light files-upload-button">
+          <svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-upload"/></svg>{{ tr.t("version-choose") }}
+          <input class="files-upload-input" type="file" name="file" required data-submit-on-change>
+        </label>
+        <noscript><button type="submit" class="button is-small is-link">{{ tr.t("version-submit") }}</button></noscript>
+      </form>
+    </div>
+    {% endif %}
+  </header>
+  {% if can_upload %}<p class="files-drop-hint">{{ tr.t_var("version-hint", "max", max_upload.clone()) }}</p>{% endif %}
+  <div class="table-container">
+  <table class="table is-fullwidth files-table suite-cards">
+    <thead><tr><th scope="col">{{ tr.t("file-version") }}</th><th scope="col" class="files-num">{{ tr.t("col-size") }}</th><th scope="col">{{ tr.t("col-uploaded") }}</th><th scope="col"><span class="is-sr-only">{{ tr.t("table-actions") }}</span></th></tr></thead>
+    <tbody>
+      {% for v in versions %}
+      <tr>
+        <td><a class="files-name" href="{{ v.path }}">{{ tr.t_var("version-label", "number", v.number) }}</a>{% if v.current %} <span class="tag is-active">{{ tr.t("version-current") }}</span>{% endif %}</td>
+        <td class="files-num">{{ v.size }}</td>
+        <td class="files-meta">{{ v.by }} · {{ v.at }}</td>
+        <td class="files-row-actions actions-cell">{% if can_restore && !v.current %}
+          <form method="post" action="/files/{{ file.id }}/versions/{{ v.number }}/restore" class="inline-form">
+            <button type="submit" class="button is-small is-white" data-confirm="{{ tr.t("version-restore-confirm") }}" title="{{ tr.t_var("version-restore", "number", v.number) }}" aria-label="{{ tr.t_var("version-restore", "number", v.number) }}"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-rotate-ccw"/></svg></button>
+          </form>{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<section class="suite-panel" aria-labelledby="targets-heading">
+  <header class="suite-panel-head">
+    <h2 class="suite-panel-title files-title" id="targets-heading"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-paperclip"/></svg>{{ tr.t("attached-heading") }}</h2>
+    <span class="suite-panel-meta">{{ targets.len() }}</span>
+  </header>
+  {% if targets.is_empty() %}
+  <p class="suite-empty files-empty">{{ tr.t("attached-none") }}</p>
+  {% else %}
+  <ul class="suite-search-list">
+    {% for t in targets %}<li>{% if t.url.is_empty() %}<code>{{ t.label }}</code>{% else %}<a href="{{ t.url }}"><code>{{ t.label }}</code></a>{% endif %}</li>{% endfor %}
+  </ul>
+  {% endif %}
+  {% if attachment_only %}<p class="files-drop-hint files-note">{{ tr.t("attached-only-note") }}</p>{% endif %}
+</section>
+{% endblock %}

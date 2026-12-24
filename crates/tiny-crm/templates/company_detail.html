@@ -1,0 +1,108 @@
+{% extends "base.html" %}
+{% block title %}{{ name }} · Tiny CRM{% endblock %}
+{% block content %}
+<p class="mb-4"><a href="/companies" class="has-text-grey">&larr; {{ tr.t("company-back-all") }}</a></p>
+
+<section class="suite-panel suite-record">
+<div class="suite-panel-body">
+<h1 class="title is-4">{{ name }}</h1>
+<div class="buttons are-small">
+  <a class="button is-small is-light" href="/companies/{{ id }}/edit?edit=/companies/{{ id }}"
+     hx-get="/companies/{{ id }}/edit?edit=/companies/{{ id }}"
+     hx-target="#modal-container" hx-swap="innerHTML" title="{{ tr.t("button-edit") }}" aria-label="{{ tr.t("button-edit") }}"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-edit"/></svg></a>
+  <form method="post" action="/web/companies/{{ id }}/delete" class="inline-form">
+    <input type="hidden" name="next" value="/companies">
+    <button type="submit" class="button is-small is-danger is-light"
+            hx-post="/web/companies/{{ id }}/delete"
+            hx-confirm="{{ tr.t("company-delete-confirm") }}" title="{{ tr.t("button-delete") }}" aria-label="{{ tr.t("button-delete") }}"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-trash"/></svg></button>
+  </form>
+</div>
+<p class="suite-record-meta">
+  {{ tr.t_var("contact-since", "date", created_at) }}
+  {% if !tags.is_empty() %}<br>{% for t in tags %}<a class="tag is-rounded" href="/companies?tag={{ t|urlencode }}">{{ t }}</a> {% endfor %}{% endif %}
+</p>
+</div>
+</section>
+
+<section class="suite-panel" aria-labelledby="sec-contacts">
+<header class="suite-panel-head">
+  <h2 class="suite-panel-title" id="sec-contacts">{{ tr.t("nav-contacts") }}</h2>
+  <span class="suite-panel-meta">{{ contacts.len() }}</span>
+  <div class="suite-panel-actions">
+    <a class="button is-small is-light" href="/contacts/new?company_id={{ id }}&amp;next=/companies/{{ id }}"
+       hx-get="/contacts/new?company_id={{ id }}&amp;next=/companies/{{ id }}" hx-target="#modal-container" hx-swap="innerHTML"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-plus"/></svg>{{ tr.t("contact-add") }}</a>
+  </div>
+</header>
+<div class="suite-panel-body is-flush">
+{% if contacts.is_empty() %}
+<p class="has-text-grey">{{ tr.t("company-no-contacts") }}</p>
+{% else %}
+<div class="table-container">
+  <table class="table is-fullwidth is-striped is-hoverable suite-cards">
+    <thead><tr><th>{{ tr.t("field-name") }}</th><th>{{ tr.t("field-email") }}</th><th class="is-hidden-mobile">{{ tr.t("field-phone") }}</th><th>{{ tr.t("field-tags") }}</th></tr></thead>
+    <tbody>
+      {% for c in contacts %}
+      <tr>
+        <td><a href="/contacts/{{ c.id }}">{{ c.name }}</a>{% if c.primary %} <span class="tag is-link is-light">{{ tr.t("field-primary-contact") }}</span>{% endif %}</td>
+        <td>{{ c.email }}</td>
+        <td class="is-hidden-mobile">{{ c.phone }}</td>
+        <td>{% for t in c.tags %}<a class="tag is-rounded" href="/contacts?tag={{ t|urlencode }}">{{ t }}</a> {% endfor %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+</div>
+</section>
+
+<section class="suite-panel" aria-labelledby="sec-tickets">
+<header class="suite-panel-head"><h2 class="suite-panel-title" id="sec-tickets">{{ tr.t("nav-tickets") }}</h2><span class="suite-panel-meta">{{ tickets.len() }}</span></header>
+<div class="suite-panel-body is-flush">
+{% if tickets.is_empty() %}
+<p class="has-text-grey">{{ tr.t("company-no-tickets") }}</p>
+{% else %}
+<div class="table-container">
+  <table class="table is-fullwidth is-striped is-hoverable suite-cards">
+    <thead>
+      <tr><th>#</th><th>{{ tr.t("field-subject") }}</th><th>{{ tr.t("field-contact") }}</th><th class="is-hidden-mobile">{{ tr.t("field-category") }}</th><th>{{ tr.t("field-status") }}</th><th class="is-hidden-mobile">{{ tr.t("table-created") }}</th><th>{{ tr.t("table-actions") }}</th></tr>
+    </thead>
+    <tbody>
+      {% for ticket in tickets %}{% include "_ticket_row.html" %}{% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+</div>
+</section>
+
+<section class="suite-panel" aria-labelledby="sec-deals">
+<header class="suite-panel-head"><h2 class="suite-panel-title" id="sec-deals">{{ tr.t("nav-deals") }}</h2><span class="suite-panel-meta">{{ deals.len() }}</span></header>
+<div class="suite-panel-body is-flush">
+{% if deals.is_empty() %}
+<p class="has-text-grey">{{ tr.t("company-no-deals") }}</p>
+{% else %}
+<div class="table-container">
+  <table class="table is-fullwidth is-striped is-hoverable suite-cards">
+    <thead><tr><th>{{ tr.t("field-title") }}</th><th>{{ tr.t("field-contact") }}</th><th>{{ tr.t("field-value") }}</th><th>{{ tr.t("field-stage") }}</th><th class="is-hidden-mobile">{{ tr.t("table-created") }}</th></tr></thead>
+    <tbody>
+      {% for deal in deals %}
+      <tr>
+        <td><a href="/deals/{{ deal.id }}/edit?edit={{ deal.next }}" hx-get="/deals/{{ deal.id }}/edit?edit={{ deal.next }}" hx-target="#modal-container" hx-swap="innerHTML">{{ deal.title }}</a>{% if !deal.tags.is_empty() %}<div class="suite-row-tags">{% for t in deal.tags %}<a class="tag is-rounded" href="/deals?tag={{ t|urlencode }}">{{ t }}</a> {% endfor %}</div>{% endif %}</td>
+        <td>{{ deal.contact }}</td>
+        <td class="suite-data">{{ deal.value }}</td>
+        <td><span class="tag is-{{ deal.stage }}">{{ tr.t_enum("status", deal.stage) }}</span></td>
+        <td class="has-text-grey is-size-7 is-hidden-mobile">{{ deal.created_at }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+</div>
+</section>
+
+<div hx-get="/web/time-hours?company={{ id }}&amp;name={{ name|urlencode }}" hx-trigger="load" hx-swap="outerHTML"></div>
+<div hx-get="/web/attachments?target=crm:company:{{ id }}" hx-trigger="load" hx-swap="outerHTML"></div>
+<div hx-get="/web/wiki-mentions?target=crm:company:{{ id }}" hx-trigger="load" hx-swap="outerHTML"></div>
+{% endblock %}

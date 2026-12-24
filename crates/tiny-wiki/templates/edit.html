@@ -1,0 +1,120 @@
+{% extends "base.html" %}
+{% block title %}{{ form.heading }} · Tiny Wiki{% endblock %}
+{% block head %}
+  <link rel="stylesheet" href="/static/editor.css?v={{ crate::web::EDITOR_VERSION.as_str() }}">
+  <script type="application/json" id="wiki-editor-config">{{ self.editor_config()|safe }}</script>
+  <script src="/static/editor.js?v={{ crate::web::EDITOR_VERSION.as_str() }}" defer></script>
+{% endblock %}
+{% block content %}
+<p class="mb-4"><a href="{{ form.cancel_url }}" class="has-text-grey">&larr; {{ tr.t("link-back") }}</a></p>
+<h1 class="title is-4">{{ form.heading }}</h1>
+
+{% if !form.template_options.is_empty() %}
+<form method="get" action="/new" class="wiki-template-picker" data-autosubmit>
+  <div class="field has-addons">
+    <div class="control"><label class="button is-static is-small" for="template">{{ tr.t("template-start-from") }}</label></div>
+    <div class="control">
+      <div class="select is-small">
+        <select name="template" id="template">
+          {% for o in form.template_options %}<option value="{{ o.value }}"{% if o.selected %} selected{% endif %}>{{ o.label }}</option>{% endfor %}
+        </select>
+      </div>
+    </div>
+    <div class="control"><button class="button is-small is-light" type="submit">{{ tr.t("template-use") }}</button></div>
+  </div>
+  <input type="hidden" name="title" value="{{ form.title }}">
+  {% for o in form.parent_options %}{% if o.selected && !o.value.is_empty() %}<input type="hidden" name="parent" value="{{ o.value }}">{% endif %}{% endfor %}
+</form>
+{% endif %}
+
+{% if !form.error.is_empty() %}
+<div class="notification is-danger is-light" role="alert">{{ form.error }}</div>
+{% endif %}
+
+{% match form.conflict %}
+{% when Some with (c) %}
+<section class="suite-panel wiki-conflict" aria-labelledby="sec-conflict">
+  <header class="suite-panel-head">
+    <h2 class="suite-panel-title" id="sec-conflict">{{ tr.t("conflict-heading") }}</h2>
+    <span class="suite-panel-meta">{{ c.by }} · {{ c.at }}</span>
+  </header>
+  <div class="suite-panel-body">
+    <p class="wiki-hint">{{ tr.t("conflict-how") }}</p>
+    <div class="columns">
+      <div class="column">
+        <label class="label" for="current-body">{{ tr.t("conflict-current") }}</label>
+        <textarea class="textarea is-family-monospace" id="current-body" rows="12" readonly>{{ c.current_body }}</textarea>
+      </div>
+      <div class="column">
+        <p class="label">{{ tr.t("conflict-diff") }}</p>
+        <pre class="wiki-diff">{% for l in c.diff %}<span class="is-{{ l.kind }}">{{ l.text }}</span>
+{% endfor %}</pre>
+      </div>
+    </div>
+  </div>
+</section>
+{% when None %}
+{% endmatch %}
+
+<form method="post" action="{{ form.action }}" class="suite-panel wiki-editor" data-unsaved="{{ tr.t("editor-unsaved") }}">
+<div class="suite-panel-body">
+  <input type="hidden" name="base_revision_id" value="{{ form.base_revision_id }}">
+  <div class="field">
+    <label class="label" for="title">{{ tr.t("field-title") }}</label>
+    <div class="control"><input class="input" id="title" name="title" value="{{ form.title }}" required maxlength="200" autocomplete="off"></div>
+  </div>
+  <div class="columns">
+    <div class="column">
+      <div class="field">
+        <label class="label" for="parent_id">{{ tr.t("field-parent") }}</label>
+        <div class="control"><div class="select is-fullwidth">
+          <select name="parent_id" id="parent_id">
+            {% for o in form.parent_options %}<option value="{{ o.value }}"{% if o.selected %} selected{% endif %}>{{ o.label }}</option>{% endfor %}
+          </select>
+        </div></div>
+      </div>
+    </div>
+    <div class="column is-narrow wiki-template-check">
+      <label class="checkbox"><input type="checkbox" name="is_template" value="1"{% if form.is_template %} checked{% endif %}> {{ tr.t("field-is-template") }}</label>
+    </div>
+  </div>
+
+  <div class="field">
+    <div class="wiki-editor-bar">
+      <div class="tabs is-small" role="tablist">
+        <ul>
+          <li class="is-active"><a role="tab" href="#write" data-tab="write" aria-selected="true">{{ tr.t("editor-write") }}</a></li>
+          <li><a role="tab" href="#preview" data-tab="preview" aria-selected="false"
+                 hx-post="/web/preview" hx-include="[name=body]" hx-target="#preview" hx-swap="innerHTML">{{ tr.t("editor-preview") }}</a></li>
+        </ul>
+      </div>
+      <button type="button" class="button is-small wiki-mode-switch" data-editor-switch hidden
+              data-label-plain="{{ tr.t("rich-switch-plain") }}" data-label-rich="{{ tr.t("rich-switch-rich") }}">{{ tr.t("rich-switch-plain") }}</button>
+      <div class="buttons are-small wiki-toolbar" data-toolbar hidden>
+        <button type="button" class="button is-white" data-wrap="## " data-line title="{{ tr.t("toolbar-heading") }}" aria-label="{{ tr.t("toolbar-heading") }}">H2</button>
+        <button type="button" class="button is-white" data-wrap="**" title="{{ tr.t("toolbar-bold") }}" aria-label="{{ tr.t("toolbar-bold") }}"><b>B</b></button>
+        <button type="button" class="button is-white" data-wrap="- " data-line title="{{ tr.t("toolbar-list") }}" aria-label="{{ tr.t("toolbar-list") }}">•</button>
+        <button type="button" class="button is-white" data-wrap="- [ ] " data-line title="{{ tr.t("toolbar-task") }}" aria-label="{{ tr.t("toolbar-task") }}">☐</button>
+        <button type="button" class="button is-white" data-link="[[{}]]" data-placeholder="{{ tr.t("toolbar-page-placeholder") }}" title="{{ tr.t("toolbar-page-link") }}" aria-label="{{ tr.t("toolbar-page-link") }}">[[ ]]</button>
+        <button type="button" class="button is-white" data-link="[[crm:contact:{}]]" data-placeholder="1" title="{{ tr.t("toolbar-suite-link") }}" aria-label="{{ tr.t("toolbar-suite-link") }}">CRM</button>
+      </div>
+    </div>
+    <div id="write" role="tabpanel">
+      <label class="is-sr-only" for="body">{{ tr.t("field-body") }}</label>
+      <textarea class="textarea is-family-monospace wiki-body" id="body" name="body" rows="22" data-rich-editor>{{ form.body }}</textarea>
+      <p class="help">{{ tr.t("editor-help") }}</p>
+    </div>
+    <div id="preview" role="tabpanel" class="wiki-preview" hidden></div>
+  </div>
+
+  <div class="field">
+    <label class="label" for="note">{{ tr.t("field-note") }}</label>
+    <div class="control"><input class="input" id="note" name="note" value="{{ form.note }}" maxlength="200" placeholder="{{ tr.t("field-note-placeholder") }}"></div>
+  </div>
+  <div class="field is-grouped mt-4">
+    <div class="control"><button class="button is-link" type="submit">{{ tr.t("button-save") }}</button></div>
+    <div class="control"><a class="button is-light" href="{{ form.cancel_url }}">{{ tr.t("button-cancel") }}</a></div>
+  </div>
+</div>
+</form>
+{% endblock %}

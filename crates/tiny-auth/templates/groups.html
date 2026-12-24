@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}{{ tr.t("groups-title") }} · tiny auth{% endblock %}
+{% block search %}{{ tiny_ui::search_bar(tr)|safe }}{% endblock %}
+{% block content %}
+{% let admin_tab = "groups" %}
+<h1 class="title is-4 mb-4">{{ tr.t("admin-title") }}</h1>
+{% include "_admin_tabs.html" %}
+
+{% if !error.is_empty() %}<div class="notification is-danger is-light" role="alert">{{ error }}</div>{% endif %}
+{% if !notice.is_empty() %}<div class="notification is-success is-light" role="status">{{ notice }}</div>{% endif %}
+
+<section class="suite-panel" aria-labelledby="groups-heading">
+  <header class="suite-panel-head">
+    <h2 class="suite-panel-title" id="groups-heading">{{ tr.t("groups-title") }}</h2>
+    <span class="suite-panel-meta">{{ groups.len() }}</span>
+  </header>
+  <p class="admin-intro">{{ tr.t("groups-intro") }}</p>
+  {% if groups.is_empty() %}
+  <p class="suite-empty admin-intro">{{ tr.t("groups-empty") }}</p>
+  {% else %}
+  <div class="table-container">
+    <table class="table is-fullwidth suite-cards">
+      <thead><tr><th>{{ tr.t("field-name") }}</th><th class="has-text-right">{{ tr.t("groups-members") }}</th><th class="has-text-right">{{ tr.t("groups-capabilities") }}</th></tr></thead>
+      <tbody>
+        {% for g in groups %}
+        <tr>
+          <td><a href="/admin/groups/{{ g.id }}" class="has-text-weight-semibold">{{ g.name }}</a></td>
+          <td class="has-text-right">{{ g.members }}</td>
+          <td class="has-text-right">{{ g.capabilities }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+  <form method="post" action="/admin/groups" class="suite-panel-foot admin-inline-form">
+    <label class="label is-small" for="group-name">{{ tr.t("groups-new") }}</label>
+    <div class="field has-addons">
+      <div class="control is-expanded"><input class="input is-small" id="group-name" name="name" required maxlength="80" value="{{ name }}" placeholder="{{ tr.t("groups-new-placeholder") }}"></div>
+      <div class="control"><button class="button is-small is-link" type="submit"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-plus"/></svg>{{ tr.t("groups-create") }}</button></div>
+    </div>
+  </form>
+</section>
+{% endblock %}

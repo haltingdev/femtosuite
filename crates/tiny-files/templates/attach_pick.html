@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}{{ tr.t("pick-heading") }} · Tiny Files{% endblock %}
+{% block content %}
+<p class="mb-4"><a href="{{ return_to }}" class="has-text-grey">&larr; {{ tr.t("pick-back") }}</a></p>
+<section class="suite-panel files-panel" aria-labelledby="pick-heading">
+  <header class="suite-panel-head files-head">
+    <h1 class="suite-panel-title files-title" id="pick-heading"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-paperclip"/></svg>{{ tr.t("pick-heading") }} <code>{{ target }}</code></h1>
+    <form method="get" action="/attach/pick" class="files-actions files-new-folder" role="search">
+      <input type="hidden" name="target" value="{{ target }}">
+      <input type="hidden" name="return_to" value="{{ return_to }}">
+      <label class="is-sr-only" for="pick-q">{{ tr.t("pick-search-label") }}</label>
+      <input class="input is-small" id="pick-q" name="q" value="{{ q }}" placeholder="{{ tr.t("pick-search-placeholder") }}">
+      <button type="submit" class="button is-small is-light"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-search"/></svg>{{ tr.t("pick-search") }}</button>
+    </form>
+  </header>
+  <p class="files-drop-hint">{% if q.is_empty() %}{{ tr.t("pick-hint-recent") }}{% else %}{{ tr.t("pick-hint-search") }}{% endif %}</p>
+  {% if files.is_empty() %}
+  <p class="suite-empty files-empty">{{ tr.t("pick-none") }}</p>
+  {% else %}
+  <div class="table-container">
+  <table class="table is-fullwidth files-table suite-cards">
+    <thead><tr><th scope="col">{{ tr.t("table-name") }}</th><th scope="col" class="files-num">{{ tr.t("col-size") }}</th><th scope="col">{{ tr.t("col-uploaded") }}</th><th scope="col"><span class="is-sr-only">{{ tr.t("table-actions") }}</span></th></tr></thead>
+    <tbody>
+      {% for f in files %}
+      <tr>
+        <td><a class="files-name" href="{{ f.path }}"><svg class="suite-icon files-icon is-{{ f.kind }}" aria-hidden="true"><use href="/static/icons.svg#i-file"/></svg>{{ f.name }}</a></td>
+        <td class="files-num">{{ f.size }}</td>
+        <td class="files-meta">{{ f.meta }}</td>
+        <td class="files-row-actions actions-cell">
+          {% if f.attached %}<span class="tag is-done">{{ tr.t("pick-attached") }}</span>{% else %}
+          <form method="post" action="/attach/{{ f.id }}/attach" class="inline-form">
+            <input type="hidden" name="target" value="{{ target }}">
+            <input type="hidden" name="return_to" value="{{ return_to }}">
+            <button type="submit" class="button is-small is-link" aria-label="{{ tr.t_var("pick-attach-name", "name", f.name.clone()) }}"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-paperclip"/></svg>{{ tr.t("pick-attach") }}</button>
+          </form>
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% endif %}
+</section>
+{% endblock %}

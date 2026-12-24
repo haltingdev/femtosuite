@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}{{ tr.t("nav-projects") }} · Tiny Projects{% endblock %}
+{% block content %}
+<h1 class="title is-4">{{ tr.t("nav-projects") }}</h1>
+
+
+<section class="suite-panel" aria-labelledby="list-title">
+  <header class="suite-panel-head">
+    <h2 class="suite-panel-title" id="list-title">{{ tr.t("projects-all") }}</h2>
+    <span class="suite-panel-meta">{{ projects.len() }}</span>
+    <div class="suite-panel-actions">
+      {% if is_member %}
+      <a class="button is-small is-link" href="/projects/new?next=/projects"
+         hx-get="/projects/new?next=/projects" hx-target="#modal-container" hx-swap="innerHTML"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-plus"/></svg>{{ tr.t("project-add") }}</a>
+      {% endif %}
+    </div>
+  </header>
+  {% if projects.is_empty() %}
+  <p class="suite-empty">{{ tr.t("projects-empty") }}</p>
+  {% else %}
+  <div class="table-container">
+    <table class="table is-fullwidth is-striped is-hoverable suite-cards">
+      <thead>
+        <tr><th>{{ tr.t("table-name") }}</th><th>{{ tr.t("table-status") }}</th><th>{{ tr.t("table-tasks") }}</th><th class="is-hidden-mobile">{{ tr.t("table-created") }}</th><th>{{ tr.t("table-actions") }}</th></tr>
+      </thead>
+      <tbody id="project-rows">
+        {% for project in projects %}{% include "_project_row.html" %}{% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+</section>
+{% endblock %}

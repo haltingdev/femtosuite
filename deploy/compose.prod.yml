@@ -1,0 +1,155 @@
+# Production overlay for a single VPS (ADR 27). Use together with the
+# base file, from the repository root:
+#
+#   docker compose -f docker-compose.yml -f deploy/compose.prod.yml \
+#     --env-file deploy/.env up -d --build
+#
+# What changes compared to the local stack:
+# - Caddy terminates TLS (automatic Let's Encrypt certificates) and is
+#   the only service with published ports (80/443). The apps are
+#   reachable only through it, one subdomain each.
+# - Public URLs come from TINY_DOMAIN, so magic links, redirects and the
+#   app picker point at https://<app>.<domain>; cookies are Secure and
+#   shared across the subdomains (TINY_COOKIE_DOMAIN, ADR 23).
+# - Dev mode is forced off, a real stack secret is required, and the
+#   mock external orders API is not started.
+# - Containers restart unless stopped, and logs are size-capped.
+
+x-prod-app: &prod-app
+  restart: unless-stopped
+  # A stopping app drains first (ADR 73): 5 s with its health check at
+  # 503, then up to 15 s for running requests and 5 s for mail on its
+  # way. Docker's default of 10 s would cut that short.
+  stop_grace_period: 30s
+  ports: !reset []
+  logging:
+    driver: json-file
+    options: { max-size: "10m", max-file: "5" }
+
+x-prod-env: &prod-env
+  TINY_DEV: ""
+  TINY_DEV_ALLOW_REMOTE: ""
+  TINY_STACK_SECRET: ${TINY_STACK_SECRET:?set TINY_STACK_SECRET in deploy/.env (openssl rand -hex 32)}
+  TINY_STACK_SECRET_PREVIOUS: ${TINY_STACK_SECRET_PREVIOUS:-}
+  # text (default) or json, one object per line (ADR 73).
+  TINY_LOG_FORMAT: ${TINY_LOG_FORMAT:-}
+  TINY_CRM_PUBLIC_URL: https://crm.${TINY_DOMAIN:?set TINY_DOMAIN in deploy/.env}
+  TINY_PROJECTS_PUBLIC_URL: https://projects.${TINY_DOMAIN}
+  TINY_ORDERS_PUBLIC_URL: https://orders.${TINY_DOMAIN}
+  TINY_AUTH_PUBLIC_URL: https://auth.${TINY_DOMAIN}
+  TINY_WIKI_PUBLIC_URL: https://wiki.${TINY_DOMAIN}
+  TINY_FILES_PUBLIC_URL: https://files.${TINY_DOMAIN}
+  TINY_TIME_PUBLIC_URL: https://time.${TINY_DOMAIN}
+  # Session cookie (tiny-auth) and language cookie (every app) are
+  # shared across the subdomains (ADR 23, ADR 30).
+  TINY_COOKIE_DOMAIN: ${TINY_DOMAIN}
+  # Business calendar (orders, ADR 26) and display time zone for users
+  # without their own setting (all apps, ADR 30); UI language and deal
+  # currency defaults (ADR 30).
+  TINY_INVOICE_TZ: ${TINY_INVOICE_TZ:-Europe/Berlin}
+  TINY_ORG_NAME: ${TINY_ORG_NAME:-}
+  TINY_DEFAULT_LOCALE: ${TINY_DEFAULT_LOCALE:-en}
+  TINY_DEFAULT_CURRENCY: ${TINY_DEFAULT_CURRENCY:-EUR}
+  RUST_LOG: ${RUST_LOG:-info}
+
+services:
+  crm:
+    <<: *prod-app
+    environment:
+      <<: *prod-env
+      # Mailbox credentials at rest (ADR 32). Keep a copy outside the
+      # backups: without it stored passwords and tokens are lost.
+      TINY_CRM_SECRET_KEY: ${TINY_CRM_SECRET_KEY:-}
+      # Whose Authentication-Results header vouches for staff mail (ADR 76).
+      TINY_MAIL_AUTHSERV_ID: ${TINY_MAIL_AUTHSERV_ID:-}
+      # Off here; the local stack turns it on for its own mail server.
+      TINY_ALLOW_INTERNAL_HOSTS: ${TINY_ALLOW_INTERNAL_HOSTS:-0}
+
+  projects:
+    <<: *prod-app
+    environment:
+      <<: *prod-env
+
+  orders:
+    <<: *prod-app
+    environment:
+      <<: *prod-env
+      # Off here; the local stack turns it on for its mock shop.
+      TINY_ALLOW_INTERNAL_HOSTS: ${TINY_ALLOW_INTERNAL_HOSTS:-0}
+
+  wiki:
+    <<: *prod-app
+    environment:
+      <<: *prod-env
+
+  # Documents (ADR 36): contents in S3-compatible object storage.
+  files:
+    <<: *prod-app
+    depends_on: !reset []
+    environment:
+      <<: *prod-env
+      TINY_FILES_S3_BUCKET: ${TINY_FILES_S3_BUCKET:?set TINY_FILES_S3_BUCKET in deploy/.env}
+      TINY_FILES_S3_ENDPOINT: ${TINY_FILES_S3_ENDPOINT:?set TINY_FILES_S3_ENDPOINT in deploy/.env}
+      TINY_FILES_S3_REGION: ${TINY_FILES_S3_REGION:-us-east-1}
+      TINY_FILES_S3_ACCESS_KEY_ID: ${TINY_FILES_S3_ACCESS_KEY_ID:?set TINY_FILES_S3_ACCESS_KEY_ID in deploy/.env}
+      TINY_FILES_S3_SECRET_ACCESS_KEY: ${TINY_FILES_S3_SECRET_ACCESS_KEY:?set TINY_FILES_S3_SECRET_ACCESS_KEY in deploy/.env}
+      TINY_FILES_MAX_MB: ${TINY_FILES_MAX_MB:-1000}
+      TINY_FILES_QUOTA_GB: ${TINY_FILES_QUOTA_GB:-50}
+      TINY_FILES_GUEST_UPLOADS: ${TINY_FILES_GUEST_UPLOADS:-0}
+      TINY_FILES_TRASH_DAYS: ${TINY_FILES_TRASH_DAYS:-30}
+
+  time:
+    <<: *prod-app
+    environment:
+      <<: *prod-env
+
+  # Development storage only; production uses the bucket above.
+  rustfs:
+    profiles: ["local-s3"]
+  rustfs-bucket:
+    profiles: ["local-s3"]
+
+  auth:
+    <<: *prod-app
+    environment:
+      <<: *prod-env
+      TINY_ADMIN_EMAIL: ${TINY_ADMIN_EMAIL:?set TINY_ADMIN_EMAIL in deploy/.env}
+      TINY_SMTP_HOST: ${TINY_SMTP_HOST:?set TINY_SMTP_HOST in deploy/.env}
+      TINY_SMTP_PORT: ${TINY_SMTP_PORT:-}
+      TINY_SMTP_TLS: ${TINY_SMTP_TLS:-starttls}
+      TINY_SMTP_USER: ${TINY_SMTP_USER:-}
+      TINY_SMTP_PASS: ${TINY_SMTP_PASS:-}
+      TINY_SMTP_FROM: ${TINY_SMTP_FROM:?set TINY_SMTP_FROM in deploy/.env}
+
+  # Not part of production: only starts with `--profile demo`.
+  mock-external:
+    profiles: ["demo"]
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    # Caddy runs as root in its image and listens on 80 and 443: the one
+    # capability it keeps is the one for ports below 1024.
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    security_opt: ["no-new-privileges:true"]
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      TINY_DOMAIN: ${TINY_DOMAIN}
+      ACME_EMAIL: ${ACME_EMAIL:?set ACME_EMAIL in deploy/.env}
+    volumes:
+      # Relative paths resolve against the project directory (the repo
+      # root, where the base file lives), not this file.
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "5" }
+
+volumes:
+  caddy-data:
+  caddy-config:

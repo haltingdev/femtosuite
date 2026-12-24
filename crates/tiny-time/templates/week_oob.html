@@ -1,0 +1,7 @@
+<div id="week-error" role="alert" hx-swap-oob="true">{% include "_week_error.html" %}</div>
+{% for r in rows %}<span id="rt-{{ r.key }}" hx-swap-oob="true">{{ r.total }}</span>
+{% endfor %}{% for d in days %}<span id="dt-{{ d.date }}" hx-swap-oob="true">{{ d.total }}</span>
+{% endfor %}<strong id="week-total" hx-swap-oob="true">{{ total }}</strong>
+<div class="time-submit" id="week-submit" hx-swap-oob="true">{% include "_week_submit.html" %}</div>
+{% if !target.is_empty() %}<span id="week-target" hx-swap-oob="true">{{ target }}</span>
+{% endif %}

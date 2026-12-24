@@ -1,0 +1,12 @@
+    <div class="field">
+      <label class="label" for="f-company">{{ tr.t("field-company") }}</label>
+      <div class="select is-fullwidth"><select id="f-company" name="crm_company_id">
+        {% for o in company_options %}<option value="{{ o.value }}"{% if o.selected %} selected{% endif %}>{{ o.label }}</option>{% endfor %}
+      </select></div>
+    </div>
+    <div class="field">
+      <label class="label" for="f-contact">{{ tr.t("field-contact") }}</label>
+      <div class="select is-fullwidth"><select id="f-contact" name="crm_contact_id">
+        {% for o in contact_options %}<option value="{{ o.value }}"{% if o.selected %} selected{% endif %}>{{ o.label }}</option>{% endfor %}
+      </select></div>
+    </div>

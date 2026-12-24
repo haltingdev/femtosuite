@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% block title %}{{ tr.t("brevo-title") }} · Tiny CRM{% endblock %}
+{% block content %}
+<p class="mb-4"><a href="/settings" class="has-text-grey">&larr; {{ tr.t("settings-heading") }}</a></p>
+<h1 class="title is-4">{{ tr.t("brevo-title") }}</h1>
+<p class="mb-4">{{ tr.t("brevo-off") }}</p>
+<a class="button is-link" href="/settings/brevo">{{ tr.t("brevo-retry") }}</a>
+{% endblock %}

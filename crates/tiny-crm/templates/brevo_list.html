@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block title %}{{ tr.t("brevo-title") }} · Tiny CRM{% endblock %}
+{% block content %}
+<p class="mb-4"><a href="/settings/brevo" class="has-text-grey">&larr; {{ tr.t("brevo-title") }}</a></p>
+<h1 class="title is-4">{{ tr.t("brevo-step-list") }}</h1>
+<p class="mb-4 has-text-grey">{{ tr.t_var("brevo-connected-to", "account", account.as_str()) }}</p>
+{% if !error.is_empty() %}<p class="notification is-danger is-light" role="alert">{{ error }}</p>{% endif %}
+{% if unavailable %}
+<a class="button is-link" href="/settings/brevo/list">{{ tr.t("brevo-retry") }}</a>
+<a class="button is-light" href="/settings/brevo/key">{{ tr.t("brevo-key-change") }}</a>
+{% else %}
+<form method="post" action="/settings/brevo/list">
+  <input type="hidden" name="revision" value="{{ revision }}">
+  <section class="suite-panel" aria-labelledby="brevo-list-title">
+    <header class="suite-panel-head"><h2 class="suite-panel-title" id="brevo-list-title">{{ tr.t("brevo-list") }}</h2></header>
+    <div class="suite-panel-body">
+      <div class="field">
+        <label class="label" for="brevo-list">{{ tr.t("brevo-list-label") }}</label>
+        <div class="select"><select id="brevo-list" name="list" required aria-describedby="brevo-list-hint">
+          {% for o in lists %}<option value="{{ o.value }}"{% if o.selected %} selected{% endif %}>{{ o.label }}</option>{% endfor %}
+        </select></div>
+        <p class="help" id="brevo-list-hint">{{ tr.t("brevo-list-hint") }}</p>
+      </div>
+    </div>
+  </section>
+  <section class="suite-panel mt-5" aria-labelledby="brevo-fields-title">
+    <header class="suite-panel-head"><h2 class="suite-panel-title" id="brevo-fields-title">{{ tr.t("brevo-fields") }}</h2></header>
+    <div class="suite-panel-body">
+      <p class="mb-3">{{ tr.t("brevo-fields-hint") }}</p>
+      <div class="table-container">
+        <table class="table is-fullwidth brevo-fields">
+          <thead><tr><th>{{ tr.t("brevo-column-field") }}</th><th>{{ tr.t("brevo-column-attribute") }}</th></tr></thead>
+          <tbody>
+            {% for r in rows %}
+            <tr>
+              <td data-label="{{ tr.t("brevo-column-field") }}"><label for="field-{{ r.field }}">{{ r.label }}</label></td>
+              <td data-label="{{ tr.t("brevo-column-attribute") }}"><div class="select is-small"><select id="field-{{ r.field }}" name="field_{{ r.field }}">
+                {% for o in r.options %}<option value="{{ o.value }}"{% if o.selected %} selected{% endif %}>{{ o.label }}</option>{% endfor %}
+              </select></div></td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <div class="buttons">
+        <button class="button is-link" type="submit">{{ tr.t("brevo-to-preview") }}</button>
+        <a class="button is-light" href="/settings/brevo">{{ tr.t("button-cancel") }}</a>
+      </div>
+    </div>
+  </section>
+</form>
+{% endif %}
+{% endblock %}

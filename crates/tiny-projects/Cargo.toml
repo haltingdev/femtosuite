@@ -1,0 +1,35 @@
+[package]
+name = "tiny-projects"
+description = "Tiny suite: projects & task management, connected to tiny-crm via its REST API"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+askama.workspace = true
+axum.workspace = true
+rmcp.workspace = true
+serde.workspace = true
+sqlx.workspace = true
+tokio.workspace = true
+tower-http.workspace = true
+tracing.workspace = true
+
+# Suite libraries
+tiny-core.workspace = true
+tiny-ui.workspace = true
+tiny-auth-client.workspace = true # stack auth middleware (ADR 17)
+tiny-crm-client.workspace = true # interop: resolve CRM contacts/deals for task links
+tiny-projects-api.workspace = true
+
+[dev-dependencies]
+reqwest = { version = "0.13.5", features = ["json", "rustls", "form"] } # pseudo_locale.rs runtime guard, form posts in interop.rs
+tiny-crm = { path = "../tiny-crm" } # interop tests boot a real CRM in-process
+tiny-crm-client.workspace = true
+tiny-projects-client.workspace = true
+serde_json.workspace = true
+tiny-auth-client.workspace = true
+
+[lints]
+workspace = true

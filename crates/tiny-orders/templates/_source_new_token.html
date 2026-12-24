@@ -1,0 +1,10 @@
+<div class="notification is-success is-light" role="status">
+  <p class="has-text-weight-semibold">{{ new_token.message }}</p>
+  <p class="is-size-7 mb-2">{{ tr.t("source-token-shown-once") }}</p>
+  <label class="label is-small" for="new-ingest-token">{{ tr.t("source-token-label") }}</label>
+  <input class="input is-family-monospace mb-2" id="new-ingest-token" value="{{ new_token.token }}" readonly>
+  <pre class="is-size-7 p-2" style="white-space: pre-wrap; word-break: break-all;">curl -X POST {{ new_token.ingest_url }} \
+  -H "Authorization: Bearer {{ new_token.token }}" \
+  -H "Content-Type: application/json" \
+  -d '{"external_id":"order-123","customer_email":"buyer@example.com","total_cents":4900,"currency":"EUR","ordered_at":"2026-01-15T10:30:00Z"}'</pre>
+</div>

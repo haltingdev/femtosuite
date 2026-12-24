@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block title %}{{ tr.t("dashboard-title") }} · Tiny Orders{% endblock %}
+{% block content %}
+<h1 class="title is-4">{{ tr.t("dashboard-title") }}</h1>
+
+<div class="columns is-multiline is-mobile">
+  <div class="column is-half-mobile">
+    <div class="card"><div class="card-content has-text-centered py-4">
+      <p class="title is-4 mb-1">{{ stats.orders_total }}</p>
+      <p class="heading">{{ tr.t("dashboard-stat-orders") }}</p>
+    </div></div>
+  </div>
+  <div class="column is-half-mobile">
+    <div class="card"><div class="card-content has-text-centered py-4">
+      {% if has_revenue %}
+        {% for line in revenue_lines %}<p class="title is-4 mb-1">{{ line }}</p>{% endfor %}
+      {% else %}
+        <p class="title is-4 mb-1">—</p>
+      {% endif %}
+      <p class="heading">{{ tr.t("dashboard-stat-revenue") }}</p>
+    </div></div>
+  </div>
+  <div class="column is-half-mobile">
+    <div class="card"><div class="card-content has-text-centered py-4">
+      <p class="title is-4 mb-1">{{ stats.invoices_open }}</p>
+      <p class="heading">{{ tr.t("dashboard-stat-open-invoices") }}</p>
+    </div></div>
+  </div>
+  <div class="column is-half-mobile">
+    <div class="card"><div class="card-content has-text-centered py-4">
+      {% if has_outstanding %}
+        {% for line in outstanding_lines %}<p class="title is-4 mb-1">{{ line }}</p>{% endfor %}
+      {% else %}
+        <p class="title is-4 mb-1">—</p>
+      {% endif %}
+      <p class="heading">{{ tr.t("dashboard-stat-outstanding") }}</p>
+    </div></div>
+  </div>
+</div>
+
+<section class="suite-panel" aria-labelledby="sec-recent">
+<header class="suite-panel-head"><h2 class="suite-panel-title" id="sec-recent">{{ tr.t("dashboard-recent-orders") }}</h2></header>
+<div class="suite-panel-body is-flush">
+{% if has_recent %}
+<div class="table-container">
+  <table class="table is-fullwidth is-striped is-hoverable suite-cards">
+    <thead>
+      <tr><th class="is-hidden-mobile">{{ tr.t("table-ordered") }}</th><th>{{ tr.t("table-customer") }}</th><th>{{ tr.t("table-status") }}</th><th>{{ tr.t("table-total") }}</th><th class="is-hidden-mobile">{{ tr.t("table-invoice") }}</th><th>{{ tr.t("table-actions") }}</th></tr>
+    </thead>
+    <tbody>
+      {% for order in recent %}{% include "_order_row.html" %}{% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<p class="has-text-grey">{{ tr.t("dashboard-empty") }} <a href="/sources">{{ tr.t("dashboard-empty-configure") }}</a> {{ tr.t("dashboard-empty-fetch-or-push") }} <a href="/orders">{{ tr.t("dashboard-empty-sync") }}</a>.</p>
+{% endif %}
+</div>
+</section>
+{% endblock %}

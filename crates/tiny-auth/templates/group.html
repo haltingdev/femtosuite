@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block title %}{{ name }} · {{ tr.t("groups-title") }} · tiny auth{% endblock %}
+{% block search %}{{ tiny_ui::search_bar(tr)|safe }}{% endblock %}
+{% block content %}
+{% let admin_tab = "groups" %}
+<h1 class="title is-4 mb-4">{{ tr.t("admin-title") }}</h1>
+{% include "_admin_tabs.html" %}
+<p class="mb-3"><a href="/admin/groups" class="has-text-grey">&larr; {{ tr.t("groups-back") }}</a></p>
+
+{% if !error.is_empty() %}<div class="notification is-danger is-light" role="alert">{{ error }}</div>{% endif %}
+{% if !notice.is_empty() %}<div class="notification is-success is-light" role="status">{{ notice }}</div>{% endif %}
+
+<section class="suite-panel mb-4" aria-labelledby="group-heading">
+  <header class="suite-panel-head">
+    <h2 class="suite-panel-title" id="group-heading">{{ name }}</h2>
+    <div class="suite-panel-actions">
+      <form method="post" action="/admin/groups/{{ id }}/delete"
+            data-confirm="{{ tr.t_var("groups-delete-confirm", "name", name.clone()) }}">
+        <button class="button is-small is-danger is-light" type="submit"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-trash"/></svg>{{ tr.t("groups-delete") }}</button>
+      </form>
+    </div>
+  </header>
+  <form method="post" action="/admin/groups/{{ id }}/rename" class="admin-inline-form">
+    <label class="label is-small" for="group-rename">{{ tr.t("field-name") }}</label>
+    <div class="field has-addons">
+      <div class="control is-expanded"><input class="input is-small" id="group-rename" name="name" required maxlength="80" value="{{ name }}"></div>
+      <div class="control"><button class="button is-small is-light" type="submit">{{ tr.t("groups-rename") }}</button></div>
+    </div>
+  </form>
+</section>
+
+<form method="post" action="/admin/groups/{{ id }}">
+  <div class="columns">
+    <div class="column">
+      <fieldset class="suite-panel admin-checklist">
+        <legend class="suite-panel-head"><span class="suite-panel-title">{{ tr.t("groups-members") }}</span></legend>
+        {% for m in members %}
+        <label class="checkbox admin-check"><input type="checkbox" name="member_{{ m.id }}" value="1"{% if m.checked %} checked{% endif %}> <span>{{ m.label }}</span>{% if m.role != "member" %} <span class="tag is-light">{{ tr.t_enum("role", m.role) }}</span>{% endif %}</label>
+        {% endfor %}
+      </fieldset>
+    </div>
+    <div class="column">
+      <fieldset class="suite-panel admin-checklist">
+        <legend class="suite-panel-head"><span class="suite-panel-title">{{ tr.t("groups-capabilities") }}</span></legend>
+        <p class="admin-intro">{{ tr.t("groups-capabilities-hint") }}</p>
+        {% for app in apps %}
+        <p class="admin-check-app">{{ app.name }}</p>
+        {% for c in app.capabilities %}
+        <label class="checkbox admin-check"><input type="checkbox" name="cap_{{ c.key }}" value="1"{% if c.checked %} checked{% endif %}> <span>{{ c.label }}</span> <code class="admin-cap-key">{{ c.key }}</code></label>
+        {% endfor %}
+        {% endfor %}
+      </fieldset>
+    </div>
+  </div>
+  <button class="button is-link" type="submit">{{ tr.t("groups-save") }}</button>
+</form>
+{% endblock %}

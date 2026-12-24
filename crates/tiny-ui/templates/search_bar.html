@@ -1,0 +1,13 @@
+<div class="navbar-item suite-search">
+  <form method="get" action="/search" role="search" class="suite-search-form" data-suite-search>
+    <label class="is-sr-only" for="suite-search-input">{{ tr.t("search-label") }}</label>
+    <span class="suite-search-icon" aria-hidden="true"><svg class="suite-icon"><use href="/static/icons.svg#i-search"/></svg></span>
+    <span id="suite-command-chip" class="suite-command-chip" aria-live="polite" hidden></span>
+    <input id="suite-search-input" class="input is-small" type="search" name="q" placeholder="{{ tr.t("search-placeholder") }}"
+           autocomplete="off" spellcheck="false" role="combobox" aria-expanded="false" aria-autocomplete="list"
+           aria-controls="suite-search-popup" aria-keyshortcuts="/ Control+K Meta+K"
+           hx-get="/web/search" hx-trigger="input changed delay:200ms, search" hx-target="#suite-search-popup" hx-swap="innerHTML" hx-sync="this:replace">
+    <kbd class="suite-search-key" aria-hidden="true">/</kbd>
+    <div id="suite-search-popup" class="suite-search-popup"></div>
+  </form>
+</div>

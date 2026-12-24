@@ -1,0 +1,53 @@
+[package]
+name = "tiny-orders"
+description = "Tiny suite: orders synced from an external orders API + invoicing, connected to tiny-crm via its REST API"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+askama.workspace = true
+axum = { workspace = true, features = ["multipart"] } # bank statement upload
+rmcp.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sqlx.workspace = true
+tokio.workspace = true
+tower-http.workspace = true
+tracing.workspace = true
+reqwest = { version = "0.13.5", features = ["json", "rustls"] }
+jiff = { version = "1", default-features = false, features = ["std", "tz-system", "tzdb-zoneinfo"] }
+# Invoice PDF (plan B13, ADR 42): Typst in-process, its bundled fonts
+typst = "0.15"
+typst-pdf = "0.15"
+typst-layout = "0.15" # PagedDocument
+typst-assets = { version = "0.15", features = ["fonts"] }
+sha2.workspace = true
+roxmltree = "0.21" # bank statements in CAMT (plan bank-matching.md)
+lopdf = "0.48" # ZUGFeRD: the Factur-X XMP metadata (ADR 42)
+
+# Suite libraries
+tiny-core.workspace = true
+tiny-ui.workspace = true
+tiny-auth-client.workspace = true # stack auth middleware (ADR 17)
+tiny-crm-client.workspace = true # interop: match/resolve CRM contacts for orders
+tiny-projects-client.workspace = true # project names for project rates (customer-billing step 5)
+tiny-time-client.workspace = true # billing runs: billable hours, mark-billed, unbill (customer-billing step 6)
+tiny-time-api.workspace = true
+tiny-orders-api.workspace = true
+
+[dev-dependencies]
+reqwest = { version = "0.13.5", features = ["json", "rustls", "multipart"] } # pseudo_locale.rs runtime guard
+tiny-crm = { path = "../tiny-crm" } # interop tests boot a real CRM in-process
+tiny-crm-client.workspace = true
+tiny-orders-client.workspace = true
+tiny-auth = { path = "../tiny-auth" } # ingest_auth.rs boots a real auth server
+tiny-auth-api.workspace = true
+quick-xml = "0.42" # einvoice_cases.rs: the XML is well-formed
+tiny-mail.workspace = true # invoice_send.rs: the fake mail backend
+tiny-files = { path = "../tiny-files" } # attachments.rs boots tiny-files
+tiny-files-client.workspace = true
+
+[lints]
+workspace = true

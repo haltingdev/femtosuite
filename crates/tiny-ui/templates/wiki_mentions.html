@@ -1,0 +1,9 @@
+<section class="suite-panel" aria-labelledby="sec-wiki-mentions">
+  <header class="suite-panel-head">
+    <h2 class="suite-panel-title" id="sec-wiki-mentions"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-book-open"/></svg>{{ tr.t("wiki-mentions-heading") }}</h2>
+    <span class="suite-panel-meta">{{ pages.len() }}</span>
+  </header>
+  <ul class="suite-search-list">
+    {% for p in pages %}<li><a href="{{ p.0 }}">{{ p.1 }}</a></li>{% endfor %}
+  </ul>
+</section>

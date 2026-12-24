@@ -1,0 +1,22 @@
+<div id="ticket-history"{% if oob %} hx-swap-oob="true"{% endif %}>
+{% if !events.is_empty() %}
+<section class="suite-panel" aria-labelledby="sec-history">
+<header class="suite-panel-head"><h2 class="suite-panel-title" id="sec-history">{{ tr.t("ticket-history") }}</h2><span class="suite-panel-meta">{{ events.len() }}</span></header>
+<div class="table-container">
+  <table class="table is-fullwidth is-narrow suite-cards">
+    <thead><tr><th>{{ tr.t("table-when") }}</th><th>{{ tr.t("table-who") }}</th><th>{{ tr.t("table-field") }}</th><th>{{ tr.t("table-change") }}</th></tr></thead>
+    <tbody>
+      {% for e in events %}
+      <tr>
+        <td class="has-text-grey is-size-7">{{ e.when }}</td>
+        <td>{{ e.actor }}{% if e.by_mail %} <span class="has-text-grey is-size-7">({{ tr.t("ticket-event-by-mail") }})</span>{% endif %}{% if e.by_triage %} <span class="has-text-grey is-size-7">({{ tr.t("ticket-event-from-inbox") }})</span>{% endif %}</td>
+        <td>{{ e.field }}</td>
+        <td>{{ e.old }} → {{ e.new }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+</section>
+{% endif %}
+</div>

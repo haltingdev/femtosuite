@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block title %}{{ tr.t("reports-heading") }} · Tiny Time{% endblock %}
+{% block content %}
+<section class="suite-panel time-panel" aria-labelledby="reports-heading">
+  <header class="suite-panel-head time-head">
+    <h1 class="suite-panel-title" id="reports-heading">{{ tr.t("reports-heading") }}</h1>
+    <nav class="time-weeknav" aria-label="{{ tr.t("report-presets") }}">
+      {% for p in presets %}<a class="button is-small {% if p.current %}is-link is-light{% else %}is-white{% endif %}" href="{{ p.href }}"{% if p.current %} aria-current="true"{% endif %}>{{ p.label }}</a>{% endfor %}
+      <a class="button is-small is-white" href="{{ csv_url }}">{{ tr.t("statement-csv") }}</a>
+    </nav>
+  </header>
+  <form method="get" action="/reports" class="time-filters">
+    <div class="field"><label class="label is-small" for="r-from">{{ tr.t("filter-from") }}</label><input class="input is-small" type="date" id="r-from" name="from" value="{{ from }}"></div>
+    <div class="field"><label class="label is-small" for="r-to">{{ tr.t("filter-to") }}</label><input class="input is-small" type="date" id="r-to" name="to" value="{{ to }}"></div>
+    <div class="field"><label class="label is-small" for="r-group">{{ tr.t("report-group-by") }}</label><div class="select is-small"><select id="r-group" name="group">
+      {% for o in groups %}<option value="{{ o.value }}"{% if o.selected %} selected{% endif %}>{{ o.label }}</option>{% endfor %}
+    </select></div></div>
+    {% if !people.is_empty() %}
+    <div class="field"><label class="label is-small" for="r-user">{{ tr.t("field-person") }}</label><div class="select is-small"><select id="r-user" name="user">
+      {% for o in people %}<option value="{{ o.value }}"{% if o.selected %} selected{% endif %}>{{ o.label }}</option>{% endfor %}
+    </select></div></div>
+    {% endif %}
+    {% if !projects.is_empty() %}
+    <div class="field"><label class="label is-small" for="r-project">{{ tr.t("field-project") }}</label><div class="select is-small"><select id="r-project" name="project">
+      {% for o in projects %}<option value="{{ o.value }}"{% if o.selected %} selected{% endif %}>{{ o.label }}</option>{% endfor %}
+    </select></div></div>
+    {% endif %}
+    {% if !customers.is_empty() %}
+    <div class="field"><label class="label is-small" for="r-customer">{{ tr.t("report-group-customer") }}</label><div class="select is-small"><select id="r-customer" name="customer">
+      {% for o in customers %}<option value="{{ o.value }}"{% if o.selected %} selected{% endif %}>{{ o.label }}</option>{% endfor %}
+    </select></div></div>
+    {% endif %}
+    <button type="submit" class="button is-small is-light">{{ tr.t("filter-apply") }}</button>
+  </form>
+  {% if !error.is_empty() %}<div class="notification is-danger is-light time-note" role="alert">{{ error }}</div>{% endif %}
+  <div class="table-container">
+  <table class="table is-fullwidth time-table time-report">
+    <thead><tr>
+      <th scope="col">{{ group_label }}</th>
+      <th scope="col" class="time-num">{{ tr.t("statement-worked") }}</th>
+      <th scope="col" class="time-num">{{ tr.t("statement-billable") }}</th>
+      <th scope="col" class="time-num">{{ tr.t("report-billable-share") }}</th>
+      {% if show_budget %}<th scope="col">{{ tr.t("report-budget") }}</th>{% endif %}
+    </tr></thead>
+    <tbody>
+      {% for r in rows %}
+      <tr>
+        <td>{{ r.label }}</td>
+        <td class="time-num">{{ r.hours }}</td>
+        <td class="time-num">{{ r.billable }}</td>
+        <td class="time-num">{{ r.share }}</td>
+        {% if show_budget %}<td>{% if !r.budget.is_empty() %}<span class="time-budget is-{{ r.budget_level }}">{{ r.budget }}</span>{% endif %}</td>{% endif %}
+      </tr>
+      {% endfor %}
+      {% if rows.is_empty() %}<tr><td colspan="5" class="time-empty">{{ tr.t("report-empty") }}</td></tr>{% endif %}
+    </tbody>
+    <tfoot><tr>
+      <th scope="row">{{ tr.t("report-total") }}</th>
+      <td class="time-num"><strong>{{ total }}</strong></td>
+      <td class="time-num">{{ billable_total }}</td>
+      <td class="time-num">{{ share_total }}</td>
+      {% if show_budget %}<td></td>{% endif %}
+    </tr></tfoot>
+  </table>
+  </div>
+  <p class="time-hint">{{ tr.t("report-hint") }}</p>
+</section>
+{% endblock %}

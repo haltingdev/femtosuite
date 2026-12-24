@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% block title %}{{ tr.t_var("order-heading", "id", external_id) }} · Tiny Orders{% endblock %}
+{% block content %}
+<p class="mb-4"><a href="/orders" class="has-text-grey">&larr; {{ tr.t("order-back") }}</a></p>
+
+<section class="suite-panel suite-record">
+<div class="suite-panel-body">
+<div class="ticket-header">
+  <h1 class="title is-4">{{ tr.t_var("order-heading", "id", external_id) }}</h1>
+  <span class="tag is-{{ status }}">{{ tr.t_enum("status", status) }}</span>
+</div>
+<p class="suite-record-meta">
+  {{ customer }} · {{ tr.t("order-meta-ordered") }} {{ ordered_at }} · {{ tr.t("order-meta-total") }} {{ total }}
+</p>
+</div>
+</section>
+
+<section class="suite-panel" aria-labelledby="sec-lines">
+<header class="suite-panel-head"><h2 class="suite-panel-title" id="sec-lines">{{ tr.t("order-line-items") }}</h2></header>
+<div class="suite-panel-body is-flush">
+{% if has_lines %}
+<div class="table-container">
+  <table class="table is-fullwidth is-striped">
+    <thead>
+      <tr><th class="is-hidden-mobile">{{ tr.t("table-sku") }}</th><th>{{ tr.t("table-item") }}</th><th>{{ tr.t("table-qty") }}</th><th>{{ tr.t("table-unit-price") }}</th><th>{{ tr.t("table-total") }}</th></tr>
+    </thead>
+    <tbody>
+      {% for line in lines %}
+      <tr>
+        <td class="has-text-grey is-size-7 is-hidden-mobile">{{ line.sku }}</td>
+        <td>{{ line.name }}</td>
+        <td class="suite-data">{{ line.quantity }}</td>
+        <td class="suite-data">{{ line.unit_price }}</td>
+        <td class="suite-data">{{ line.line_total }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<p class="has-text-grey">{{ tr.t("order-no-lines") }}</p>
+{% endif %}
+</div>
+</section>
+
+<section class="suite-panel" aria-labelledby="sec-invoice">
+<header class="suite-panel-head"><h2 class="suite-panel-title" id="sec-invoice">{{ tr.t("order-invoice-heading") }}</h2></header>
+{% if has_invoice %}
+<div class="suite-panel-body">
+  <p>
+    <strong>{{ invoice_number }}</strong>
+    <span class="tag is-{{ invoice_status }}">{{ tr.t_enum("status", invoice_status) }}</span>
+  </p>
+  <p class="has-text-grey is-size-7">{{ invoice_amount }} · {{ tr.t("order-invoice-due") }} {{ invoice_due }}</p>
+  <div class="buttons are-small mt-2">
+    <a class="button is-small is-light" href="/invoices/{{ invoice_id }}">{{ tr.t("order-open-invoice") }}</a>
+    <a class="button is-small is-light" href="/invoices">{{ tr.t("order-all-invoices") }}</a>
+  </div>
+</div>
+{% else %}
+<div class="suite-panel-body">
+<p class="has-text-grey mb-3">{{ tr.t("order-no-invoice") }}</p>
+{% if can_issue %}
+<form method="post" action="/web/orders/{{ id }}/invoice" class="inline-form">
+  <button type="submit" class="button is-link is-small">{{ tr.t("order-create-invoice") }}</button>
+</form>
+{% endif %}
+</div>
+{% endif %}
+</section>
+{% endblock %}

@@ -1,0 +1,36 @@
+{% macro transaction(tr, r) %}
+<div class="bank-transaction">
+  <span class="suite-data bank-date">{{ r.date }}</span>
+  <span class="suite-data bank-amount">{{ r.amount }}</span>
+  <span class="bank-payer">{{ r.payer }}{% if r.refund %} <span class="tag is-light">{{ tr.t("bank-refund") }}</span>{% endif %}</span>
+  <span class="bank-purpose">{{ r.purpose }}</span>
+  {% if !r.rest.is_empty() %}<span class="bank-purpose">{{ r.rest }}</span>{% endif %}
+</div>
+{% endmacro %}
+
+{% macro suggestion(r) %}
+<div class="bank-suggestion">
+  {% for t in r.targets %}<p><a href="/invoices/{{ t.id }}">{{ t.number }}</a>{% if !t.customer.is_empty() %} · {{ t.customer }}{% endif %}{% if !t.amount.is_empty() %}<span class="suite-data bank-open">{{ t.amount }}</span>{% endif %}</p>{% endfor %}
+  <p class="bank-reason">{{ r.reason }}</p>
+</div>
+{% endmacro %}
+
+{% macro forms(tr, r) %}
+<form method="post" action="/bank/{{ r.id }}/assign" class="bank-assign">
+  <input class="input is-small" name="number" list="bank-invoices" placeholder="{{ tr.t("bank-assign-number") }}" aria-label="{{ tr.t("bank-assign-number") }}" autocomplete="off" required>
+  <button class="button is-small is-light" type="submit">{{ tr.t("bank-assign") }}</button>
+</form>
+<a class="button is-small is-light" href="/bank/{{ r.id }}/split">{{ tr.t("bank-split") }}</a>
+{% if r.assigned %}{% call undo(tr, r) %}{% endif %}
+<form method="post" action="/bank/{{ r.id }}/set-aside"><button class="button is-small is-light" type="submit" hx-post="/bank/{{ r.id }}/set-aside" hx-confirm="{{ tr.t("bank-set-aside-confirm") }}">{{ tr.t("bank-set-aside") }}</button></form>
+{% endmacro %}
+
+{% macro undo(tr, r) %}
+<form method="post" action="/bank/{{ r.id }}/undo"><button class="button is-small is-light" type="submit" hx-post="/bank/{{ r.id }}/undo" hx-confirm="{{ tr.t("bank-undo-confirm") }}">{{ tr.t("bank-undo") }}</button></form>
+{% endmacro %}
+
+{% macro other(tr, r) %}
+<details class="bank-other"><summary>{{ tr.t("bank-other") }}</summary>
+{% call forms(tr, r) %}
+</details>
+{% endmacro %}

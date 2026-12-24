@@ -1,0 +1,33 @@
+<style>
+.dev-toolbar {
+  position: fixed; bottom: 0; left: 0; right: 0; z-index: 9999;
+  background: #1d2126; color: #e8eaed;
+  font: 12px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  padding: 6px 12px; display: flex; gap: 14px; align-items: center;
+  flex-wrap: wrap; border-top: 1px solid #363c44;
+}
+.dev-toolbar .dev-badge {
+  background: #f0b429; color: #1f2430; font-weight: 700;
+  padding: 1px 7px; border-radius: 3px; letter-spacing: .04em;
+}
+.dev-toolbar .dev-app { color: #9aa4b2; }
+.dev-toolbar a { color: #8ab4f8; text-decoration: none; }
+.dev-toolbar a:hover { text-decoration: underline; }
+.dev-toolbar code {
+  background: #333a48; color: #ffd479; padding: 1px 5px;
+  border-radius: 3px; font-size: 13px; letter-spacing: .08em;
+}
+.dev-toolbar .dev-extra { margin-left: auto; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.dev-toolbar .dev-extra a { word-break: break-all; }
+body { padding-bottom: 52px; }
+</style>
+<div class="dev-toolbar" role="region" aria-label="Development mode toolbar">
+  <span class="dev-badge">DEV MODE</span>
+  <span class="dev-app">{{ app_name }}</span>
+  {% for item in items %}
+  <a href="{{ item.href }}">{{ item.label }}</a>
+  {% endfor %}
+  {% if has_extra %}
+  <span class="dev-extra">{{ extra_html|safe }}</span>
+  {% endif %}
+</div>

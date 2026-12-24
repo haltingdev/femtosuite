@@ -1,0 +1,14 @@
+[package]
+name = "tiny-auth-api"
+description = "REST API contract types for tiny-auth — shared by the server and all API clients"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+schemars.workspace = true
+serde.workspace = true
+sqlx = { version = "0.9", default-features = false, features = ["macros", "sqlite"] }
+
+[lints]
+workspace = true

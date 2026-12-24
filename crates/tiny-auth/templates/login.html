@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block title %}{{ tr.t("login-title") }} · tiny auth{% endblock %}
+{% block content %}
+<div class="columns is-centered">
+  <div class="column is-half-desktop is-two-thirds-tablet">
+    {{ tiny_ui::org_sign_in()|safe }}
+    <h1 class="title is-4">{{ tr.t("login-heading") }}</h1>
+
+    {% if has_error %}
+    <div class="notification is-danger is-light">{{ error }}</div>
+    {% endif %}
+    {% if has_notice %}
+    <div class="notification is-info is-light">{{ notice }}</div>
+    {% endif %}
+
+    {% if has_sent %}
+    <div class="notification is-warning is-light">
+      <p class="has-text-weight-semibold">{{ tr.t("dev-notice") }}</p>
+      <p class="mt-2"><a href="{{ sent_link }}">{{ sent_link }}</a></p>
+      <p class="mt-1">{{ tr.t("dev-code-label") }} <code class="is-size-5">{{ sent_code }}</code></p>
+    </div>
+    {% endif %}
+
+    {% if code_email.is_empty() %}
+    <div class="box">
+      <form method="post" action="/login">
+        <input type="hidden" name="next" value="{{ next }}">
+        <div class="field">
+          <label class="label" for="email">{{ tr.t("field-email") }}</label>
+          <div class="control">
+            <input class="input" type="email" id="email" name="email"
+                   autocomplete="email" required placeholder="you@example.com">
+          </div>
+        </div>
+        <div class="field">
+          <div class="control">
+            <button class="button is-link" type="submit">{{ tr.t("login-submit") }}</button>
+          </div>
+        </div>
+      </form>
+    </div>
+    {% else %}
+    <div class="box">
+      <p class="mb-4">{{ tr.t_var("login-code-intro", "email", code_email.as_str()) }}</p>
+      <form method="post" action="/redeem-code">
+        <input type="hidden" name="next" value="{{ next }}">
+        <input type="hidden" name="email" value="{{ code_email }}">
+        <div class="field">
+          <label class="label" for="code">{{ tr.t("login-code-label") }}</label>
+          <div class="control">
+            <input class="input login-code" type="text" id="code" name="code"
+                   autocomplete="one-time-code" inputmode="numeric"
+                   pattern="[0-9]{6}" maxlength="6" required autofocus aria-describedby="code-help">
+          </div>
+          <p class="help" id="code-help">{{ tr.t("login-code-hint") }}</p>
+        </div>
+        <div class="field is-grouped is-align-items-center login-code-actions">
+          <div class="control"><button class="button is-link" type="submit">{{ tr.t("login-code-submit") }}</button></div>
+          <div class="control"><a href="/login{% if next != "/" %}?next={{ next|urlencode }}{% endif %}">{{ tr.t("login-other-email") }}</a></div>
+        </div>
+      </form>
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

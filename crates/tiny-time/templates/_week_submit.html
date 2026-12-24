@@ -1,0 +1,8 @@
+        <span class="tag time-status is-{{ status }}">{{ tr.t_enum("week-status", status) }}</span>
+        {% if own_approval %}<span class="time-muted">{{ tr.t("week-own-approval") }}</span>{% endif %}
+        {% if can_withdraw %}
+        <form method="post" action="/week/withdraw"><input type="hidden" name="week" value="{{ week }}"><button type="submit" class="button is-small is-light">{{ tr.t("week-withdraw") }}</button></form>
+        {% endif %}
+        {% if can_submit %}
+        <form method="post" action="/week/submit"><input type="hidden" name="week" value="{{ week }}"><button type="submit" class="button is-small is-link">{{ tr.t("week-submit") }}</button></form>
+        {% endif %}

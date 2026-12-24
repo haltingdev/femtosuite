@@ -1,0 +1,9 @@
+<div class="suite-search-results" id="suite-search-listbox" role="listbox" aria-label="{{ prompt }}">
+  {% for p in picks %}
+  <a class="suite-search-item" role="option" id="suite-pick-o-{{ loop.index }}" href="{{ p.href }}" data-picked>
+    <span class="suite-search-title">{{ p.label }}</span>
+  </a>
+  {% endfor %}
+  {% if picks.is_empty() %}<p class="suite-search-empty">{% if q.chars().count() < 2 %}{{ prompt }}: {{ tr.t("command-pick-type") }}{% else %}{{ tr.t_var("search-no-results", "q", q.clone()) }}{% endif %}</p>{% endif %}
+  {% if !skip_href.is_empty() %}<a class="suite-search-item suite-search-all" role="option" id="suite-pick-o-skip" href="{{ skip_href }}" data-picked>{{ tr.t("command-pick-skip") }}</a>{% endif %}
+</div>

@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}{{ tr.t("nav-pages") }} · Tiny Wiki{% endblock %}
+{% block content %}
+<div class="wiki-head">
+  <h1 class="title is-4">{{ tr.t("nav-pages") }}</h1>
+  <a class="button is-small is-link" href="/new"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-plus"/></svg>{{ tr.t("page-new") }}</a>
+</div>
+<section class="suite-panel" aria-labelledby="sec-all">
+  <header class="suite-panel-head">
+    <h2 class="suite-panel-title" id="sec-all">{{ tr.t("pages-all") }}</h2>
+    <span class="suite-panel-meta">{{ tree.len() }}</span>
+  </header>
+  {% if tree.is_empty() %}
+  <p class="suite-empty">{{ tr.t("home-empty") }}</p>
+  {% else %}
+  <div class="table-container">
+  <table class="table is-fullwidth is-hoverable suite-cards">
+    <thead><tr><th>{{ tr.t("table-title") }}</th><th class="is-hidden-mobile">{{ tr.t("table-updated") }}</th></tr></thead>
+    <tbody>
+      {% for p in tree %}
+      <tr>
+        <td><span class="wiki-indent depth-{{ p.depth }}"></span><a href="{{ p.path }}">{{ p.title }}</a>{% if p.is_template %} <span class="tag is-light">{{ tr.t("template-tag") }}</span>{% endif %}</td>
+        <td class="is-hidden-mobile suite-data">{{ p.updated }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% endif %}
+</section>
+{% endblock %}

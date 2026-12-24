@@ -1,0 +1,352 @@
+# tiny-time (ADR 38), Deutsch.
+
+nav-week = Meine Woche
+nav-entries = Einträge
+nav-approvals = Freigaben
+nav-settings = Einstellungen
+nav-manage = Verwaltung
+
+save = Speichern
+cancel = Abbrechen
+delete = Löschen
+edit = Bearbeiten
+actions = Aktionen
+total = Summe
+not-billable = nicht abrechenbar
+billable-share = davon { $minutes } abrechenbar
+projects-unavailable = Projekte sind gerade nicht erreichbar, deshalb stehen in den Zeilen Nummern statt Namen, und neue Stunden lassen sich nur ohne Projekt buchen.
+
+field-work = Projekt / Aufgabe
+field-description = Beschreibung
+field-billable = Abrechenbar
+field-date = Datum
+field-duration = Dauer
+field-start = Von
+field-end = Bis
+field-status = Status
+field-person = Person
+duration-help = Schreib es, wie du magst: 1:30, 1,5, 90m oder 2h 15m. Oder gib stattdessen Beginn und Ende an.
+
+weekday-1 = Mo
+weekday-2 = Di
+weekday-3 = Mi
+weekday-4 = Do
+weekday-5 = Fr
+weekday-6 = Sa
+weekday-7 = So
+
+row-no-project = Ohne Projekt
+
+week-heading = Meine Woche
+week-nav-label = Wochen
+week-prev = Vorige Woche
+week-next = Nächste Woche
+week-this = Diese Woche
+week-grid-caption = Stunden je Projekt und Tag
+week-empty = Diese Woche noch keine Stunden. Füg eine Zeile hinzu oder übernimm die Zeilen der Vorwoche.
+week-add-row = Zeile hinzufügen
+week-copy-rows = Zeilen der Vorwoche übernehmen
+week-submit = Woche einreichen
+week-withdraw = Zurückziehen
+week-returned = Zurückgegeben:
+week-hint = Stunden werden beim Tippen gespeichert. Zellen mit mehreren Einträgen oder mit Beginn und Ende öffnen die Eintragsliste.
+week-own-approval = Deine eigene Woche kannst du nicht freigeben. Das muss jemand anderes mit Freigaberecht oder ein Admin tun.
+week-hint-no-approval = Einreichen schließt die Woche sofort ab; niemand muss sie freigeben.
+cell-locked = Mehrere Einträge, ein Eintrag mit Uhrzeit oder ein eingereichter: in der Eintragsliste ändern
+
+week-status-empty = Keine Stunden
+week-status-open = Offen
+week-status-submitted = Wartet auf Freigabe
+week-status-approved = Freigegeben
+week-status-mixed = Teilweise eingereicht
+week-status-billed = Abgerechnet
+
+status-open = Offen
+status-submitted = Eingereicht
+status-approved = Freigegeben
+status-billed = Abgerechnet
+
+timer-start = Timer starten
+timer-stop = Stoppen
+timer-discard = Verwerfen
+timer-running-since = Läuft seit { $time }
+timer-description-placeholder = Woran arbeitest du?
+
+entries-heading = Einträge
+entries-empty = Keine Einträge in diesem Zeitraum.
+entry-new = Neuer Eintrag
+entry-edit = Eintrag bearbeiten
+filter-from = Von
+filter-to = Bis
+filter-apply = Anzeigen
+filter-all = Alle
+filter-everyone = Alle Personen
+
+approvals-heading = Freigaben
+approvals-empty = Keine Woche wartet auf Freigabe.
+approvals-off = Die Freigabe ist ausgeschaltet: eingereichte Wochen gelten sofort als freigegeben. Admins schalten sie in den Einstellungen ein.
+approvals-approve = Freigeben
+approvals-return = Zurückgeben
+approvals-note = Hinweis für die Person
+approvals-details = Einträge
+approvals-approved = Kürzlich freigegeben
+approvals-own = Deine eigene Woche: Freigeben oder zurückgeben muss sie jemand anderes mit Freigaberecht oder ein Admin. Zurückziehen kannst du sie unter „Meine Woche“.
+approvals-reopen = Wieder öffnen
+
+settings-weeks = Wochen und Timer
+settings-approval = Wochen brauchen eine Freigabe
+settings-approval-help = An: Wer das Recht „Alle Zeiten sehen und Wochen freigeben“ hat, gibt eingereichte Wochen frei oder zurück. Aus: Einreichen gibt die Woche frei.
+settings-rounding = Rundung des Timers
+settings-rounding-help = Der Timer rundet die gemessene Zeit auf diesen Schritt auf.
+settings-rounding-option = { $minutes ->
+    [one] auf die Minute
+   *[other] auf { $minutes } Minuten
+}
+
+# Validierungscodes (tiny-time-api).
+date-invalid = Bitte gib ein Datum als JJJJ-MM-TT an.
+time-invalid = Bitte gib eine Uhrzeit als HH:MM an.
+duration-invalid = Diese Dauer lässt sich nicht lesen. Versuch 1:30, 1,5, 90m oder 2h 15m.
+entry-duration-required = Bitte gib eine Dauer an oder Beginn und Ende.
+entry-duration-range = Ein Eintrag dauert zwischen einer Minute und 24 Stunden.
+entry-times-both = Gib Beginn und Ende an, oder keins von beiden.
+entry-description-too-long = Die Beschreibung darf höchstens { $max } Zeichen lang sein.
+entry-status-invalid = Unbekannter Status.
+entry-project-unknown = Dieses Projekt gibt es nicht, oder du kannst es nicht sehen.
+entry-project-unavailable = Tiny Projects ist nicht erreichbar, deshalb lassen sich gerade keine Stunden auf ein Projekt buchen. Buche sie ohne Projekt oder versuche es gleich noch einmal.
+week-invalid = Unbekannte Woche.
+week-nothing-to-submit = In dieser Woche gibt es keine offenen Stunden zum Einreichen.
+report-period-invalid = Der Zeitraum endet, bevor er beginnt.
+report-group-invalid = Gruppiere nach Projekt, Aufgabe, Kunde, Person oder Tag.
+settings-rounding-range = Der Rundungsschritt liegt zwischen 1 und 60 Minuten.
+
+# ---- Bezahlung (Schritt 2) ----
+
+nav-month = Mein Monat
+nav-team = Team
+
+week-target = Soll { $target } · Differenz { $difference }
+
+month-1 = Januar
+month-2 = Februar
+month-3 = März
+month-4 = April
+month-5 = Mai
+month-6 = Juni
+month-7 = Juli
+month-8 = August
+month-9 = September
+month-10 = Oktober
+month-11 = November
+month-12 = Dezember
+
+month-heading = Mein Monat
+month-nav-label = Monate
+month-prev = Voriger Monat
+month-next = Nächster Monat
+month-open = Offen
+month-closed = Abgeschlossen
+month-closed-by = Abgeschlossen von { $by } am { $at }.
+month-open-hint = Der Monat ist noch offen: Stunden zählen, sobald ihre Woche eingereicht ist (bzw. freigegeben, wenn die Freigabe an ist), und das Soll läuft bis heute.
+month-close = Monat abschließen
+month-close-hint = Sperrt Stunden und Abwesenheiten des Monats und bewahrt diese Abrechnung auf.
+month-close-force = Trotzdem abschließen, ohne die noch nicht zählenden Stunden
+month-reopen = Monat wieder öffnen
+month-locked = Dieser Monat ist abgeschlossen. Ein Admin muss ihn erst wieder öffnen.
+
+statement-model = Vergütung
+statement-worked = Gearbeitet
+statement-billable = Abrechenbar
+statement-pay = Lohn
+statement-salary = Gehalt
+statement-target = Soll
+statement-difference = Differenz
+statement-counted = Angerechnet (Deckel)
+statement-paid-out = Ausgezahlt
+statement-opening = Saldo vorher
+statement-closing = Saldo nachher
+statement-cost-per-hour = Kosten pro Stunde
+statement-pending = { $hours } Stunden in diesem Monat zählen noch nicht: ihre Wochen sind nicht eingereicht oder freigegeben.
+statement-by-project = Stunden nach Projekt
+statement-days = Tage
+statement-note = Hinweis
+statement-csv = CSV
+statement-print = Drucken oder PDF
+statement-holidays = { $count ->
+    [one] 1 Feiertag
+   *[other] { $count } Feiertage
+}
+
+pay-none = Keine Vergütung hinterlegt
+pay-none-yet = Noch keine Vergütung hinterlegt.
+pay-kind = Art
+pay-kind-hourly = Stundenlohn
+pay-kind-fixed = Festgehalt
+pay-summary-hourly = Stundenlohn, { $rate } pro Stunde
+pay-summary-fixed = Festgehalt { $salary }, { $hours } h pro Woche
+pay-new = Neue Vergütung
+pay-valid-from = Gültig ab
+pay-amount = Betrag
+pay-amount-help = Der Stundenlohn oder das Monatsgehalt. 3.200,00 und 3,200.00 gehen beide.
+pay-currency = Währung
+pay-weekly-hours = Stunden pro Woche
+pay-cap = Überstunden-Deckel pro Monat
+pay-cap-help = Nur bei Festgehalt. Überstunden darüber zählen im Monat nicht. Leer: kein Deckel.
+pay-days = Arbeitstage
+pay-state = Bundesland (Feiertage)
+pay-save = Vergütung speichern
+state-none = Nur bundesweite Feiertage
+
+team-heading = Team
+team-model = Vergütung
+team-balance = Saldo Ende { $month }
+team-last-closed = Zuletzt abgeschlossen
+team-empty = Noch niemand hat Stunden oder eine Vergütung.
+team-hint = Gehaltsdaten sind vertraulich: Jeder Blick auf die Daten anderer wird protokolliert.
+
+person-months = Monate
+person-models = Vergütungen
+person-absences = Abwesenheiten
+person-years = Jahre
+person-overtime = Ausgezahlte Überstunden
+
+absence-vacation = Urlaub
+absence-sick = Krank
+absence-overtime_off = Überstundenabbau
+absence-other = Sonstige Abwesenheit
+absence-new = Abwesenheit eintragen
+absence-kind = Art
+absence-note = Notiz
+absence-help = Von–bis trägt jeden Arbeitstag dazwischen ein, ohne Wochenenden und Feiertage. Urlaub und Krankheit senken das Soll; Überstundenabbau geht vom Saldo ab.
+absence-save = Abwesenheit speichern
+absences-empty = Keine Abwesenheiten in diesem Jahr.
+half-day = halber Tag
+
+overtime-empty = Noch keine Überstunden ausgezahlt.
+overtime-month = Monat
+overtime-hours = Stunden
+overtime-save = Auszahlung buchen
+
+holiday-new_year = Neujahr
+holiday-epiphany = Heilige Drei Könige
+holiday-womens_day = Internationaler Frauentag
+holiday-labour_day = Tag der Arbeit
+holiday-assumption = Mariä Himmelfahrt
+holiday-childrens_day = Weltkindertag
+holiday-unity_day = Tag der Deutschen Einheit
+holiday-reformation_day = Reformationstag
+holiday-all_saints = Allerheiligen
+holiday-christmas_day = 1. Weihnachtstag
+holiday-boxing_day = 2. Weihnachtstag
+holiday-good_friday = Karfreitag
+holiday-easter_sunday = Ostersonntag
+holiday-easter_monday = Ostermontag
+holiday-ascension = Christi Himmelfahrt
+holiday-whit_sunday = Pfingstsonntag
+holiday-whit_monday = Pfingstmontag
+holiday-corpus_christi = Fronleichnam
+holiday-repentance_day = Buß- und Bettag
+
+csv-person = Person
+csv-month = Monat
+csv-status = Status
+csv-pay-model = Vergütung
+csv-worked-hours = Gearbeitete Stunden
+csv-billable-hours = Abrechenbare Stunden
+csv-pending-hours = Noch nicht zählende Stunden
+csv-pay = Lohn
+csv-salary = Gehalt
+csv-target-hours = Sollstunden
+csv-difference = Differenz
+csv-counted = Angerechnet nach Deckel
+csv-paid-out = Ausgezahlt
+csv-opening-balance = Saldo vorher
+csv-closing-balance = Saldo nachher
+csv-vacation-days = Urlaubstage
+csv-sick-days = Krankheitstage
+csv-overtime-off-days = Tage Überstundenabbau
+csv-cost-per-hour = Kosten pro Stunde
+csv-hours = Stunden
+csv-note = Hinweis
+
+# Validierungscodes (Bezahlung).
+pay-kind-invalid = Wähle Stundenlohn oder Festgehalt.
+pay-currency-invalid = Die Währung ist ein Code aus drei Buchstaben wie EUR.
+pay-days-invalid = Kreuz mindestens einen Arbeitstag an.
+pay-state-invalid = Unbekanntes Bundesland.
+pay-cap-invalid = Der Deckel kann nicht negativ sein.
+pay-rate-required = Bitte gib den Stundenlohn an.
+pay-salary-required = Bitte gib das Monatsgehalt an.
+pay-hours-required = Bitte gib die vertraglichen Wochenstunden an.
+amount-invalid = Dieser Betrag lässt sich nicht lesen. Versuch 3200, 3.200,00 oder 45,50.
+month-invalid = Bitte gib einen Monat als JJJJ-MM an.
+month-not-over = Ein Monat lässt sich abschließen, sobald er vorbei ist.
+month-later-closed = Ein späterer Monat ist schon abgeschlossen. Monate werden der Reihe nach abgeschlossen.
+month-not-latest = Nur der zuletzt abgeschlossene Monat lässt sich wieder öffnen.
+month-pending = { $hours } Stunden in diesem Monat zählen noch nicht. Reich ihre Wochen ein oder gib sie frei, oder schließ trotzdem ab.
+absence-period-invalid = Der Zeitraum endet vor dem Beginn oder ist länger als ein Jahr.
+absence-kind-invalid = Unbekannte Art von Abwesenheit.
+absence-half-day-one = Ein halber Tag ist ein einzelner Tag.
+absence-no-working-days = In diesem Zeitraum liegt kein Arbeitstag.
+
+# ---- Arbeitszeit (Schritt 3) ----
+
+nav-worktime = Arbeitszeit
+wt-heading = Arbeitszeit
+wt-show = Anzeigen
+wt-start = Beginn
+wt-end = Ende
+wt-breaks = Pausen
+wt-rest = Ruhezeit davor
+wt-warnings = Prüfungen
+wt-warning-days = Tage mit Hinweis
+wt-hint = Arbeitszeit ist alle erfasste Zeit, egal in welchem Status. Beginn, Ende und Pausen kommen aus Einträgen mit Uhrzeiten; Pausen zählen ab 15 Minuten. Die Prüfungen folgen dem Arbeitszeitgesetz (ArbZG) und warnen nur: Tarifverträge und Ausnahmen können mehr erlauben.
+wt-over-10h = mehr als 10 h
+wt-break-30 = Pause unter 30 Min.
+wt-break-45 = Pause unter 45 Min.
+wt-over-6h-straight = über 6 h ohne Pause
+wt-rest-11h = Ruhezeit unter 11 h
+wt-sunday = Sonntagsarbeit
+wt-holiday = Feiertagsarbeit
+wt-overlap = Einträge überschneiden sich
+wt-breaks-unknown = Pausen unbekannt: Einträge ohne Uhrzeit
+
+# ---- Berichte (Schritt 4) ----
+
+nav-reports = Berichte
+reports-heading = Berichte
+field-project = Projekt
+report-presets = Zeiträume
+report-this-week = Diese Woche
+report-this-month = Dieser Monat
+report-last-month = Letzter Monat
+report-this-year = Dieses Jahr
+report-group-by = Gruppieren nach
+report-group-project = Projekt
+report-group-task = Aufgabe
+report-group-customer = Kunde
+report-group-user = Person
+report-group-day = Tag
+report-billable-share = Anteil abrechenbar
+report-budget = Budget (gesamt)
+report-budget-of = { $used } von { $budget } ({ $percent } %)
+report-budget-hours = Budgetstunden
+report-budget-used = Budget verbraucht (%)
+report-empty = Keine Stunden in diesem Zeitraum.
+report-total = Summe
+report-projects-down = Tiny Projects ist nicht erreichbar, und nur dort steht, zu welchem Kunden ein Projekt gehört. Versuche es gleich noch einmal oder gruppiere anders.
+report-none = Nicht zugeordnet
+report-period = Zeitraum
+report-hint = Stunden zählen unabhängig vom Status. Mitglieder sehen ihre eigenen Stunden, Freigebende die aller. Kunde und Budget eines Projekts werden in Tiny Projects gepflegt; die Budgetspalte vergleicht alle jemals auf das Projekt gebuchten Stunden.
+billable-target-required = Gib einen Kunden oder ein Projekt an.
+billing-invalid = Gib eine Rechnung und mindestens einen Eintrag an.
+hours-target-required = Gib ein Projekt oder einen Kunden an.
+entry-customer-none = Kein Kunde
+entry-customer-help = Für Stunden ohne Projekt. Stunden auf einem Projekt zählen für dessen Kunden.
+field-service = Leistungsart
+service-none = Keine Leistungsart
+entry-service-help = Bestimmt den Stundensatz bei der Abrechnung. Ohne Leistungsart gilt der Satz des Kunden oder der allgemeine.
+
+# Slash-Befehle in der Suchleiste (ADR 48)
+command-entry-new = Zeit erfassen
+command-entry-new-keywords = Zeit, Stunden, neuer Eintrag, Zeiteintrag

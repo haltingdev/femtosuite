@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="{{ tr.lang() }}" data-theme="light" data-app="time">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Tiny Time{% endblock %}</title>
+  <link rel="stylesheet" href="/static/suite.css">
+  <script src="/static/htmx.js" defer></script>
+  <script src="/static/nav.js" defer></script>
+  <script src="/static/time.js" defer></script>
+  <meta name="htmx-config" content='{"responseHandling":[{"code":"204","swap":false},{"code":"[23]..","swap":true},{"code":"422","swap":true},{"code":"[45]..","swap":false,"error":true}]}'>
+  {% block head %}{% endblock %}
+  <noscript><style>@media screen and (max-width: 1023px) { .navbar-menu { display: block !important; } }</style></noscript>
+</head>
+<body>
+  <a class="skip-link" href="#main">{{ tr.t("skip-link") }}</a>
+  <nav class="navbar has-shadow" role="navigation" aria-label="{{ tr.t("nav-main-label") }}">
+    <div class="navbar-brand">
+      <a class="navbar-item has-text-weight-bold has-text-link" href="/"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-clock"/></svg>tiny&nbsp;time</a>
+      {{ tiny_ui::org_mark()|safe }}
+      <a role="button" class="navbar-burger" aria-label="{{ tr.t("nav-menu") }}" aria-expanded="false" aria-controls="navbar-menu">
+        <span aria-hidden="true"></span>
+        <span aria-hidden="true"></span>
+        <span aria-hidden="true"></span>
+        <span aria-hidden="true"></span>
+      </a>
+    </div>
+    <div class="navbar-menu" id="navbar-menu">
+      <div class="navbar-start">
+        <a class="navbar-item" href="/week"{% if nav.current == "week" %} aria-current="page"{% endif %}>{{ tr.t("nav-week") }}</a>
+        <a class="navbar-item" href="/entries"{% if nav.current == "entries" %} aria-current="page"{% endif %}>{{ tr.t("nav-entries") }}</a>
+        <a class="navbar-item" href="/month"{% if nav.current == "month" %} aria-current="page"{% endif %}>{{ tr.t("nav-month") }}</a>
+        <a class="navbar-item" href="/worktime"{% if nav.current == "worktime" %} aria-current="page"{% endif %}>{{ tr.t("nav-worktime") }}</a>
+        {% if nav.approves || nav.pay_read %}<details class="navbar-item has-dropdown suite-nav-group">
+          <summary class="navbar-link">{{ tr.t("nav-manage") }}</summary>
+          <div class="navbar-dropdown">{% endif %}
+        <a class="navbar-item" href="/reports"{% if nav.current == "reports" %} aria-current="page"{% endif %}>{{ tr.t("nav-reports") }}</a>
+        {% if nav.approves %}<a class="navbar-item" href="/approvals"{% if nav.current == "approvals" %} aria-current="page"{% endif %}>{{ tr.t("nav-approvals") }}</a>{% endif %}
+        {% if nav.pay_read %}<a class="navbar-item" href="/team"{% if nav.current == "team" %} aria-current="page"{% endif %}>{{ tr.t("nav-team") }}</a>{% endif %}
+        {% if nav.approves || nav.pay_read %}</div>
+        </details>{% endif %}
+      </div>
+      <div class="navbar-end">
+        {{ tiny_ui::search_bar(tr)|safe }}
+        {% if nav.settings %}<a class="navbar-item suite-settings-link" href="/settings" title="{{ tr.t("nav-settings") }}"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-settings"/></svg><span class="suite-settings-label">{{ tr.t("nav-settings") }}</span></a>{% endif %}
+        <div class="navbar-item app-picker">
+          <button type="button" class="button is-small is-light"
+                  hx-get="/web/lang-picker"
+                  hx-target="#lang-picker-menu" hx-swap="innerHTML"
+                  title="{{ tr.t("lang-picker-title") }}" aria-label="{{ tr.t("lang-picker-label") }}"><svg class="suite-flag" aria-hidden="true"><use href="/static/icons.svg#{{ tr.locale().flag_icon() }}"/></svg></button>
+          <div id="lang-picker-menu"></div>
+        </div>
+        <noscript>
+          <form method="post" action="/web/lang/en" class="navbar-item"><button type="submit" class="button is-small is-white" lang="en"><svg class="suite-flag" aria-hidden="true"><use href="/static/icons.svg#flag-en"/></svg>&nbsp;EN</button></form>
+          <form method="post" action="/web/lang/de" class="navbar-item"><button type="submit" class="button is-small is-white" lang="de"><svg class="suite-flag" aria-hidden="true"><use href="/static/icons.svg#flag-de"/></svg>&nbsp;DE</button></form>
+        </noscript>
+        <div class="navbar-item app-picker">
+          <button type="button" class="button is-small is-light"
+                  hx-get="/web/app-picker?current=time"
+                  hx-target="#app-picker-menu" hx-swap="innerHTML"
+                  title="{{ tr.t("app-picker-title") }}" aria-label="{{ tr.t("app-picker-title") }}"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-grid"/></svg></button>
+          <div id="app-picker-menu"></div>
+        </div>
+      </div>
+    </div>
+  </nav>
+  <main class="section" id="main" tabindex="-1">
+    <div class="container">
+      {% block content %}{% endblock %}
+    </div>
+  </main>
+  {{ tiny_ui::source_footer(tr)|safe }}
+  <div id="modal-container"></div>
+  <div id="suite-toast" class="suite-toast" role="alert" hidden>
+    <button type="button" class="delete suite-toast-close" aria-label="{{ tr.t("toast-dismiss") }}"></button>
+    <span class="suite-toast-text"></span>
+  </div>
+</body>
+</html>

@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}{{ tr.t("approvals-heading") }} · Tiny Time{% endblock %}
+{% block content %}
+<section class="suite-panel time-panel" aria-labelledby="approvals-heading">
+  <header class="suite-panel-head"><h1 class="suite-panel-title" id="approvals-heading">{{ tr.t("approvals-heading") }}</h1></header>
+  {% if !approval_required %}<p class="time-hint">{{ tr.t("approvals-off") }}</p>{% endif %}
+  {% for w in pending %}
+  <article class="time-week-card">
+    <header><strong>{{ w.person }}</strong> <span class="time-muted">{{ w.range }}</span> <span class="time-week-total">{{ w.total }}</span></header>
+    <ul class="time-week-lines">{% for (label, minutes) in w.lines %}<li><span>{{ label }}</span><span class="time-num">{{ minutes }}</span></li>{% endfor %}</ul>
+    <div class="time-week-actions">
+      <a class="button is-small is-white" href="/entries?user={{ w.user_id }}&amp;status=submitted">{{ tr.t("approvals-details") }}</a>
+      {% if w.own %}
+      <span class="time-muted">{{ tr.t("approvals-own") }}</span>
+      {% else %}
+      <form method="post" action="/approvals/{{ w.user_id }}/{{ w.week }}/return" class="time-return">
+        <label class="is-sr-only" for="note-{{ w.user_id }}-{{ w.week }}">{{ tr.t("approvals-note") }}</label>
+        <input class="input is-small" id="note-{{ w.user_id }}-{{ w.week }}" name="note" placeholder="{{ tr.t("approvals-note") }}" maxlength="1000">
+        <button type="submit" class="button is-small is-light">{{ tr.t("approvals-return") }}</button>
+      </form>
+      <form method="post" action="/approvals/{{ w.user_id }}/{{ w.week }}/approve"><button type="submit" class="button is-small is-link">{{ tr.t("approvals-approve") }}</button></form>
+      {% endif %}
+    </div>
+  </article>
+  {% endfor %}
+  {% if pending.is_empty() %}<p class="time-empty">{{ tr.t("approvals-empty") }}</p>{% endif %}
+</section>
+{% if !approved.is_empty() %}
+<section class="suite-panel time-panel" aria-labelledby="approved-heading">
+  <header class="suite-panel-head"><h2 class="suite-panel-title" id="approved-heading">{{ tr.t("approvals-approved") }}</h2></header>
+  {% for w in approved %}
+  <article class="time-week-card">
+    <header><strong>{{ w.person }}</strong> <span class="time-muted">{{ w.range }}</span> <span class="time-week-total">{{ w.total }}</span></header>
+    <div class="time-week-actions">
+      <form method="post" action="/approvals/{{ w.user_id }}/{{ w.week }}/reopen"><button type="submit" class="button is-small is-light">{{ tr.t("approvals-reopen") }}</button></form>
+    </div>
+  </article>
+  {% endfor %}
+</section>
+{% endif %}
+{% endblock %}

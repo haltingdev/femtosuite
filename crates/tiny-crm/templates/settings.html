@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+{% block title %}{{ tr.t("settings-title") }} · Tiny CRM{% endblock %}
+{% block content %}
+<h1 class="title is-4">{{ tr.t("settings-heading") }}</h1>
+<p class="mb-4"><a href="/mailboxes"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-chevron-right"/></svg>{{ tr.t("nav-mailboxes") }}</a> <span class="has-text-grey">· {{ tr.t("settings-mailboxes-help") }}</span></p>
+{% for i in integrations %}<p class="mb-4"><a href="{{ i.path }}"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-chevron-right"/></svg>{{ tr.t(i.name_key) }}</a> <span class="has-text-grey">· {{ tr.t(i.help_key) }}</span></p>{% endfor %}
+{% if !error.is_empty() %}<p class="notification is-danger is-light" role="alert">{{ error }}</p>{% endif %}
+{% if !can_manage %}<p class="has-text-grey mb-4">{{ tr.t("settings-read-only") }}</p>{% endif %}
+
+<section class="suite-panel" aria-labelledby="sec-categories">
+  <header class="suite-panel-head">
+    <h2 class="suite-panel-title" id="sec-categories">{{ tr.t("settings-categories") }}</h2>
+    <span class="suite-panel-meta">{{ categories.len() }}</span>
+    {% if can_manage %}
+    <div class="suite-panel-actions">
+      <a class="button is-small is-link" href="/settings/categories/new"
+         hx-get="/settings/categories/new" hx-target="#modal-container" hx-swap="innerHTML"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-plus"/></svg>{{ tr.t("category-add") }}</a>
+    </div>
+    {% endif %}
+  </header>
+  <p class="suite-panel-body has-text-grey is-size-7">{{ tr.t("settings-categories-help") }}</p>
+  {% if categories.is_empty() %}
+  <p class="suite-empty">{{ tr.t("settings-categories-empty") }}</p>
+  {% else %}
+  <div class="table-container">
+    <table class="table is-fullwidth is-striped suite-cards">
+      <thead><tr><th>{{ tr.t("field-name") }}</th><th>{{ tr.t("table-tickets") }}</th>{% if can_manage %}<th>{{ tr.t("table-actions") }}</th>{% endif %}</tr></thead>
+      <tbody>
+        {% for c in categories %}
+        <tr>
+          <td><a href="/tickets?category={{ c.id }}">{{ c.name }}</a>{% if c.archived %} <span class="tag is-light">{{ tr.t("category-archived") }}</span>{% endif %}</td>
+          <td class="suite-data">{{ c.uses }}</td>
+          {% if can_manage %}
+          <td class="actions-cell">
+            {% if !c.archived %}
+            <form method="post" action="/web/settings/categories/{{ c.id }}/move" class="inline-form">
+              <input type="hidden" name="step" value="-1">
+              <button type="submit" class="button is-small is-light"{% if c.first %} disabled{% endif %} title="{{ tr.t_var("category-move-up", "name", c.name.as_str()) }}" aria-label="{{ tr.t_var("category-move-up", "name", c.name.as_str()) }}">↑</button>
+            </form>
+            <form method="post" action="/web/settings/categories/{{ c.id }}/move" class="inline-form">
+              <input type="hidden" name="step" value="1">
+              <button type="submit" class="button is-small is-light"{% if c.last %} disabled{% endif %} title="{{ tr.t_var("category-move-down", "name", c.name.as_str()) }}" aria-label="{{ tr.t_var("category-move-down", "name", c.name.as_str()) }}">↓</button>
+            </form>
+            {% endif %}
+            <a class="button is-small is-light" href="/settings/categories/{{ c.id }}/edit"
+               hx-get="/settings/categories/{{ c.id }}/edit" hx-target="#modal-container" hx-swap="innerHTML"
+               title="{{ tr.t_var("button-edit-named", "name", c.name.as_str()) }}" aria-label="{{ tr.t_var("button-edit-named", "name", c.name.as_str()) }}"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-edit"/></svg></a>
+          </td>
+          {% endif %}
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+</section>
+
+{% for group in tag_groups %}
+<section class="suite-panel" aria-labelledby="{{ group.id }}">
+  <header class="suite-panel-head">
+    <h2 class="suite-panel-title" id="{{ group.id }}">{{ group.heading }}</h2>
+    <span class="suite-panel-meta">{{ group.tags.len() }}</span>
+  </header>
+  {% if group.tags.is_empty() %}
+  <p class="suite-empty">{{ tr.t("settings-tags-empty") }}</p>
+  {% else %}
+  <div class="table-container">
+    <table class="table is-fullwidth is-striped suite-cards">
+      <thead><tr><th>{{ tr.t("field-name") }}</th><th>{{ tr.t("table-uses") }}</th>{% if can_manage %}<th>{{ tr.t("table-actions") }}</th>{% endif %}</tr></thead>
+      <tbody>
+        {% for t in group.tags %}
+        <tr>
+          <td><a class="tag is-rounded" href="{{ t.list_base }}?tag={{ t.name|urlencode }}">{{ t.name }}</a></td>
+          <td class="suite-data">{{ t.uses }}</td>
+          {% if can_manage %}
+          <td class="actions-cell">
+            <a class="button is-small is-light" href="/settings/tags/{{ t.id }}/edit"
+               hx-get="/settings/tags/{{ t.id }}/edit" hx-target="#modal-container" hx-swap="innerHTML"
+               title="{{ tr.t_var("button-edit-named", "name", t.name.as_str()) }}" aria-label="{{ tr.t_var("button-edit-named", "name", t.name.as_str()) }}"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-edit"/></svg></a>
+            <form method="post" action="/web/settings/tags/{{ t.id }}/delete" class="inline-form">
+              <button type="submit" class="button is-small is-danger is-light"
+                      hx-post="/web/settings/tags/{{ t.id }}/delete"
+                      hx-confirm="{{ tr.t_var("tag-delete-confirm", "uses", t.uses) }}"
+                      title="{{ tr.t_var("button-delete-named", "name", t.name.as_str()) }}" aria-label="{{ tr.t_var("button-delete-named", "name", t.name.as_str()) }}"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-trash"/></svg></button>
+            </form>
+          </td>
+          {% endif %}
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+</section>
+{% endfor %}
+{% endblock %}

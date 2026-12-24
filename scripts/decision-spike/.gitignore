@@ -1,0 +1,7 @@
+# Real ticket exports and results never go into git.
+data/
+results/
+models/
+checkpoints/
+.venv/
+__pycache__/

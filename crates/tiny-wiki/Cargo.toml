@@ -1,0 +1,41 @@
+[package]
+name = "tiny-wiki"
+description = "Tiny suite: team wiki with Markdown pages, revisions and links into the other apps"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+ammonia.workspace = true
+anyhow.workspace = true
+askama.workspace = true
+axum.workspace = true
+jiff.workspace = true
+pulldown-cmark.workspace = true
+rmcp.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+similar.workspace = true
+sqlx.workspace = true
+tokio.workspace = true
+tower-http.workspace = true
+tracing.workspace = true
+
+# Suite libraries
+tiny-core.workspace = true
+tiny-ui.workspace = true
+tiny-auth-client.workspace = true # stack auth middleware (ADR 17)
+tiny-crm-client.workspace = true # resolve [[crm:…]] link names
+tiny-projects-client.workspace = true # resolve [[projects:…]] link names
+tiny-orders-client.workspace = true # resolve [[orders:…]] link names
+tiny-wiki-api.workspace = true
+
+[dev-dependencies]
+reqwest = { version = "0.13.5", features = ["json", "rustls"] }
+tiny-wiki-client.workspace = true
+tiny-crm = { path = "../tiny-crm" } # the end-to-end test boots a real CRM
+tiny-crm-client.workspace = true
+
+[lints]
+workspace = true

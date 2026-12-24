@@ -1,0 +1,15 @@
+[project]
+name = "decision-spike"
+version = "0.1.0"
+description = "Compare small decision models on tiny-crm tickets (docs/plans/decision-models.md)"
+requires-python = ">=3.10"
+dependencies = []
+
+[project.optional-dependencies]
+gliclass = ["gliclass", "transformers", "torch"]
+laya = ["laya"]
+setfit = ["setfit", "datasets", "torch"]
+claude = ["anthropic"]
+
+[tool.uv]
+package = false

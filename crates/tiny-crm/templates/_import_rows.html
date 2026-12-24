@@ -1,0 +1,18 @@
+<div class="table-container">
+  <table class="table is-fullwidth is-striped suite-cards">
+    <thead>
+      <tr><th>{{ tr.t("import-row") }}</th><th>{{ tr.t("field-name") }}</th><th>{{ tr.t("field-email") }}</th><th>{{ tr.t("field-company") }}</th><th>{{ tr.t("import-result") }}</th></tr>
+    </thead>
+    <tbody>
+      {% for r in rows %}
+      <tr>
+        <td data-label="{{ tr.t("import-row") }}">{{ r.row }}</td>
+        <td data-label="{{ tr.t("field-name") }}">{{ r.name }}</td>
+        <td data-label="{{ tr.t("field-email") }}">{{ r.email }}</td>
+        <td data-label="{{ tr.t("field-company") }}">{{ r.company }}</td>
+        <td data-label="{{ tr.t("import-result") }}"><span class="tag is-light {{ r.status_class }}">{{ r.status }}</span>{% if !r.consent.is_empty() %} <span class="tag is-light {{ r.consent_class }}">{{ r.consent }}</span>{% endif %}{% if !r.link.is_empty() %} <a href="{{ r.link }}">{{ tr.t("import-open-contact") }}</a>{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>

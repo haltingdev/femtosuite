@@ -1,0 +1,41 @@
+<form method="post" action="{{ form.action }}"
+      {% if form.in_modal %}hx-post="{{ form.action }}" hx-target="#modal-container" hx-swap="innerHTML"{% endif %}>
+  {% if form.has_error %}<p class="has-text-danger">{{ form.error }}</p>{% endif %}
+  <div class="field">
+    <label class="label" for="settings-name">{{ tr.t("field-name") }}</label>
+    <div class="control"><input class="input" id="settings-name" name="name" value="{{ form.name }}" required></div>
+  </div>
+  {% if form.show_archived %}
+  <div class="field">
+    <label class="checkbox"><input type="checkbox" name="archived" value="1"{% if form.archived %} checked{% endif %}> {{ tr.t("category-archive") }}</label>
+    <p class="help">{{ tr.t("category-archive-help") }}</p>
+  </div>
+  {% endif %}
+  <div class="field is-grouped mt-4">
+    <div class="control"><button class="button is-link" type="submit">{{ form.submit_label }}</button></div>
+    <div class="control">
+      <a class="button is-light" href="{{ form.cancel_url }}"
+         {% if form.in_modal %}hx-get="/web/modal/close" hx-target="#modal-container" hx-swap="innerHTML"{% endif %}>{{ tr.t("button-cancel") }}</a>
+    </div>
+  </div>
+</form>
+{% if !form.merge_action.is_empty() %}
+<hr>
+{% if form.merge_options.is_empty() %}
+<p class="has-text-grey is-size-7">{{ tr.t("tag-merge-none") }}</p>
+{% else %}
+<form method="post" action="{{ form.merge_action }}"
+      {% if form.in_modal %}hx-post="{{ form.merge_action }}" hx-target="#modal-container" hx-swap="innerHTML"{% endif %}>
+  <div class="field">
+    <label class="label" for="merge-into">{{ tr.t("tag-merge-into") }}</label>
+    <div class="field has-addons">
+      <div class="control"><div class="select"><select id="merge-into" name="into">
+        {% for o in form.merge_options %}<option value="{{ o.value }}">{{ o.label }}</option>{% endfor %}
+      </select></div></div>
+      <div class="control"><button class="button is-warning is-light" type="submit">{{ tr.t("tag-merge") }}</button></div>
+    </div>
+    <p class="help">{{ tr.t("tag-merge-help") }}</p>
+  </div>
+</form>
+{% endif %}
+{% endif %}

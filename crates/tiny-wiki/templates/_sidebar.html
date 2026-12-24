@@ -1,0 +1,32 @@
+<div class="wiki-nav-head" data-drop-top title="{{ tr.t("sidebar-drop-top") }}">
+  <a class="wiki-nav-heading" href="/pages">{{ tr.t("nav-pages") }}</a>
+  <a class="wiki-nav-new" href="/new" title="{{ tr.t("nav-new-page") }}" aria-label="{{ tr.t("nav-new-page") }}"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-plus"/></svg></a>
+</div>
+{% if rows.is_empty() %}
+<p class="wiki-nav-empty">{{ tr.t("sidebar-empty") }}</p>
+{% else %}
+<ul class="wiki-nav">
+{% for r in rows %}
+  <li class="wiki-nav-row{% if r.is_current %} is-current{% endif %}" data-id="{{ r.id }}" data-depth="{{ r.depth }}" data-path="{{ r.path }}" data-template="{{ r.is_template }}" draggable="true" style="--depth: {{ r.depth }}"{% if !r.visible %} hidden{% endif %}>
+    {% if r.has_children %}<button type="button" class="wiki-nav-toggle" aria-expanded="{% if r.open %}true{% else %}false{% endif %}" aria-label="{{ tr.t_var("sidebar-toggle", "title", r.title.clone()) }}"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-chevron-right"/></svg></button>{% else %}<span class="wiki-nav-spacer" aria-hidden="true"></span>{% endif %}
+    <a class="wiki-nav-link" href="{{ r.path }}"{% if r.is_current %} aria-current="page"{% endif %}>{{ r.title }}</a>
+    <button type="button" class="wiki-nav-more" aria-haspopup="true" aria-expanded="false" title="{{ tr.t_var("sidebar-menu", "title", r.title.clone()) }}" aria-label="{{ tr.t_var("sidebar-menu", "title", r.title.clone()) }}"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-more"/></svg></button>
+    <a class="wiki-nav-add" href="/new?parent={{ r.id }}" title="{{ tr.t_var("sidebar-add-child", "title", r.title.clone()) }}" aria-label="{{ tr.t_var("sidebar-add-child", "title", r.title.clone()) }}"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-plus"/></svg></a>
+  </li>
+{% endfor %}
+</ul>
+{% endif %}
+
+<div class="wiki-nav-menu" id="wiki-nav-menu" role="dialog" aria-label="{{ tr.t("sidebar-menu-label") }}" hidden
+     data-top="{{ tr.t("parent-none") }}">
+  <label class="checkbox wiki-nav-menu-item">
+    <input type="checkbox" data-menu-template> {{ tr.t("field-is-template") }}
+  </label>
+  <div class="wiki-nav-menu-move">
+    <label class="label is-small" for="wiki-nav-move-to">{{ tr.t("sidebar-move-to") }}</label>
+    <div class="wiki-nav-menu-move-row">
+      <div class="select is-small"><select id="wiki-nav-move-to" data-menu-parent></select></div>
+      <button type="button" class="button is-small is-link" data-menu-move>{{ tr.t("sidebar-move") }}</button>
+    </div>
+  </div>
+</div>

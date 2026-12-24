@@ -1,0 +1,5 @@
+<div class="field">
+  <label class="label" for="tags-input">{{ tr.t("field-tags") }}</label>
+  <div class="control"><input id="tags-input" class="input" name="tags" value="{{ form.tags }}" aria-describedby="tags-help" autocomplete="off"></div>
+  <p class="help" id="tags-help">{{ tr.t("tags-help") }}{% if !form.tag_hint.is_empty() %} {{ form.tag_hint }}{% endif %}</p>
+</div>

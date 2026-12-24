@@ -1,0 +1,16 @@
+{
+  "name": "tiny-wiki-editor",
+  "private": true,
+  "description": "Build of the wiki's rich Markdown editor (Milkdown Crepe). The output is vendored into ../assets; the app itself needs no Node.",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node test/round-trip.mjs"
+  },
+  "dependencies": {
+    "@milkdown/crepe": "7.26.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0"
+  }
+}
