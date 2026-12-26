@@ -539,6 +539,20 @@ pub async fn notify_admins(state: &AppState, notice: &tiny_auth_api::AdminNotice
     Ok(sent)
 }
 
+/// Mail a notice to one member, in their language (ADR 82).
+pub async fn notify_user(state: &AppState, user_id: i64, notice: &tiny_auth_api::AdminNotice) -> Result<(), AppError> {
+    let user = db::list_users(&state.pool).await?.into_iter().find(|u| u.id == user_id && !u.is_guest());
+    let user = user.ok_or_else(|| AppError::NotFound("no such member".to_string()))?;
+    let org_locale = crate::org::settings(&state.pool).await?.default_locale;
+    let text = notice.text_for(user.locale.as_deref().unwrap_or(&org_locale)).ok_or_else(|| AppError::bad_request("no text"))?;
+    if let Err(e) = state.mailer.send(&user.email, &text.subject, &text.body).await {
+        tracing::warn!(user_id, "sending a notice failed: {e}");
+        return Err(AppError::Unavailable("the notice wasn't sent".to_string()));
+    }
+    tracing::info!(target: "audit", log = "audit", event = "user.notice_sent", user_id);
+    Ok(())
+}
+
 /// Test helper: build a state with a dev-mode (logging) mailer.
 #[cfg(test)]
 pub fn test_state(pool: sqlx::SqlitePool) -> AppState {
@@ -622,7 +636,7 @@ pub async fn group_detail(state: &AppState, id: i64) -> Result<GroupDetail, AppE
         .await?
         .into_iter()
         .filter(|u| ids.contains(&u.id))
-        .map(|u| UserSummary { id: u.id, email: u.email, name: u.name })
+        .map(|u| UserSummary { guest: u.is_guest(), id: u.id, email: u.email, name: u.name })
         .collect();
     let capabilities = db::group_capabilities(&state.pool, id).await?;
     Ok(GroupDetail { group, members, capabilities })

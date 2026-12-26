@@ -79,6 +79,7 @@ cap-time-entries-approve = Alle Zeiten sehen und Wochen freigeben
 cap-time-pay-read = Bezahlung, Abwesenheiten und Monatsabrechnungen aller sehen
 cap-time-settings-manage = Wochenfreigabe und Rundung ändern
 cap-mail-domains-manage = Mail-Domains einrichten und ihre DNS-Einträge prüfen
+cap-mail-addresses-manage = E-Mail-Adressen anlegen, an Personen oder das Team geben, ihre Passwörter zurücksetzen und sie löschen
 
 # Validierungs-Fehlercodes (i18n Schritt 5) — der Schlüssel IST der
 # stabile Code, den die API zurückgibt; { } markiert Argumente.

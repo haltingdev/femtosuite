@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}{{ tr.t("nav-addresses") }} · Tiny Mail{% endblock %}
+{% block content %}
+<h1 class="title is-4">{{ tr.t("nav-addresses") }}</h1>
+{% if !error.is_empty() %}
+<div class="notification is-warning is-light py-3 px-4" role="alert"><p class="mail-prose">{{ error }}</p></div>
+{% else %}
+<p class="has-text-grey mb-4 mail-prose">{{ tr.t("addresses-intro") }}</p>
+{% if !offer.ends.is_empty() %}<div class="notification is-warning is-light py-3 px-4" role="note"><p class="mail-prose">{{ offer.ends }}</p></div>{% endif %}
+<section class="suite-panel" aria-labelledby="list-title">
+  <header class="suite-panel-head">
+    <h2 class="suite-panel-title" id="list-title">{{ tr.t("addresses-all") }}</h2>
+    <span class="suite-panel-meta">{{ offer.used }}</span>
+    <div class="suite-panel-actions">
+      {% if !offer.full %}<a class="button is-small is-link" href="/addresses/new"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-plus"/></svg>{{ tr.t("address-add") }}</a>
+      {% else if !offer.more_url.is_empty() %}<a class="button is-small" href="{{ offer.more_url }}" rel="noopener noreferrer">{{ tr.t("addresses-more") }}</a>{% endif %}
+    </div>
+  </header>
+  {% if addresses.is_empty() %}
+  <p class="suite-empty mail-prose">{% if offer.full %}{{ tr.t("addresses-none-included") }}{% else %}{{ tr.t("addresses-empty") }}{% endif %}</p>
+  {% else %}
+  <div class="table-container">
+    <table class="table is-fullwidth is-hoverable suite-cards">
+      <thead><tr>
+        <th scope="col">{{ tr.t("field-address") }}</th>
+        <th scope="col">{{ tr.t("field-holder") }}</th>
+        <th scope="col">{{ tr.t("field-status") }}</th>
+      </tr></thead>
+      <tbody>
+        {% for a in addresses %}
+        <tr>
+          <td><a href="/addresses/{{ a.address }}">{{ a.shown }}</a></td>
+          <td>{{ a.holder }}</td>
+          <td><span class="tag {{ a.state_class }}">{{ a.state_label }}</span></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if offer.full %}<div class="suite-panel-body suite-panel-split"><p class="mail-prose">{{ tr.t("addresses-full") }}</p></div>{% endif %}
+  {% endif %}
+</section>
+{% endif %}
+{% endblock %}

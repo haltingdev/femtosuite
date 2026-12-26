@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}{{ tr.t("address-add") }} · Tiny Mail{% endblock %}
+{% block content %}
+<h1 class="title is-4">{{ tr.t("address-add") }}</h1>
+<section class="suite-panel" aria-label="{{ tr.t("address-add") }}">
+  {% if domains.is_empty() %}
+  <div class="suite-panel-body">
+    <p class="mail-prose mb-3">{{ tr.t("address-no-domain") }}</p>
+    {% if nav.domains %}<a class="button is-link" href="/domains">{{ tr.t("address-no-domain-link") }}</a>{% endif %}
+  </div>
+  {% else %}
+  <form method="post" action="/addresses" class="mail-form">
+    {% if !error.is_empty() %}<p class="notification is-danger is-light py-2 px-3 mb-0" role="alert">{{ error }}</p>{% endif %}
+    <div class="field">
+      <label class="label" for="a-name">{{ tr.t("field-address") }}</label>
+      <div class="mail-address-input">
+        <input class="input" id="a-name" name="name" value="{{ form.name }}" required autofocus maxlength="320" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="a-name-help">
+        <div class="mail-address-domain"><span aria-hidden="true">@</span><div class="select"><select name="domain" required aria-label="{{ tr.t("field-domain") }}">
+          {% for d in domains %}<option value="{{ d.value }}"{% if d.selected %} selected{% endif %}>{{ d.label }}</option>{% endfor %}
+        </select></div></div>
+      </div>
+      <p class="help" id="a-name-help">{{ tr.t("address-name-help") }}</p>
+    </div>
+    <div class="field">
+      <label class="label" for="a-holder">{{ tr.t("field-holder") }}</label>
+      <div class="select"><select id="a-holder" name="holder" required aria-describedby="a-holder-help">
+        <option value="">{{ tr.t("provider-choose") }}</option>
+        {% for h in holders %}<option value="{{ h.value }}"{% if h.selected %} selected{% endif %}>{{ h.label }}</option>{% endfor %}
+      </select></div>
+      <p class="help" id="a-holder-help">{{ tr.t("address-holder-help") }}</p>
+    </div>
+    <div class="buttons mb-0">
+      <button type="submit" class="button is-link">{{ tr.t("address-create") }}</button>
+      <a class="button is-light" href="/addresses">{{ tr.t("cancel") }}</a>
+    </div>
+  </form>
+  {% endif %}
+</section>
+{% endblock %}

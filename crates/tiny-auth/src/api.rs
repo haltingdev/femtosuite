@@ -37,6 +37,7 @@ pub fn router() -> Router<AppState> {
         .route("/commands", get(commands))
         .route("/users", get(list_users))
         .route("/admin-notice", post(admin_notice))
+        .route("/user-notice", post(user_notice))
         .route("/admin/users", get(admin_users))
         .route("/admin/users/{id}", put(admin_update_user).delete(admin_remove_user))
         .route("/admin/users/{id}/revoke-sessions", post(admin_revoke_sessions))
@@ -180,7 +181,7 @@ async fn list_users(State(state): State<AppState>, headers: HeaderMap) -> Result
     let users = db::list_users(&state.pool)
         .await?
         .into_iter()
-        .map(|u| tiny_auth_api::UserSummary { id: u.id, email: u.email, name: u.name })
+        .map(|u| tiny_auth_api::UserSummary { guest: u.is_guest(), id: u.id, email: u.email, name: u.name })
         .collect();
     Ok(Json(users))
 }
@@ -199,6 +200,22 @@ async fn admin_notice(
         return Err(AppError::bad_request("a notice needs a subject of one line and a text, for each language"));
     }
     Ok(Json(tiny_auth_api::NoticeSent { sent: service::notify_admins(&state, &notice).await? }))
+}
+
+/// Mail a notice to one person (ADR 82), for the stack's apps only.
+async fn user_notice(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(input): Json<tiny_auth_api::UserNotice>,
+) -> Result<Json<tiny_auth_api::NoticeSent>, AppError> {
+    if !state.config.stack_caller(&headers) {
+        return Err(AppError::Unauthorized("only for the stack's apps".to_string()));
+    }
+    if !input.notice.is_valid() {
+        return Err(AppError::bad_request("a notice needs a subject of one line and a text, for each language"));
+    }
+    service::notify_user(&state, input.user_id, &input.notice).await?;
+    Ok(Json(tiny_auth_api::NoticeSent { sent: 1 }))
 }
 
 async fn request_link(

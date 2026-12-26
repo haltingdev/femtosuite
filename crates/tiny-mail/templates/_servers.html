@@ -1,0 +1,4 @@
+    <table class="table is-fullwidth suite-cards">
+      <thead><tr><th scope="col">{{ tr.t("server-for") }}</th><th scope="col">{{ tr.t("server-host") }}</th><th scope="col">{{ tr.t("server-port") }}</th><th scope="col">{{ tr.t("server-security") }}</th></tr></thead>
+      <tbody>{% for s in servers %}<tr><td>{{ s.label }}</td><td><code>{{ s.host }}</code></td><td>{{ s.port }}</td><td>{{ s.security }}</td></tr>{% endfor %}</tbody>
+    </table>

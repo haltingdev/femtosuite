@@ -1,0 +1,29 @@
+[package]
+name = "tiny-mail-provisioner-client"
+description = "Client for a service that creates email addresses, and a fake of one for tests"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[features]
+# An in-memory service that behaves like the contract says.
+fake = ["dep:axum", "dep:tokio"]
+
+[dependencies]
+reqwest = { version = "0.13.5", features = ["json", "rustls"] }
+serde.workspace = true
+tiny-mail-provisioner-api.workspace = true
+
+axum = { workspace = true, optional = true }
+tokio = { workspace = true, optional = true }
+
+[dev-dependencies]
+tiny-mail-provisioner-client = { path = ".", features = ["fake"] }
+tokio.workspace = true
+
+[[example]]
+name = "fake_provisioner"
+required-features = ["fake"]
+
+[lints]
+workspace = true

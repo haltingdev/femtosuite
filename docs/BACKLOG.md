@@ -401,8 +401,12 @@ ADR 57, have shipped).
 - [ ] **tiny-mail**, a new app: each person's own email, a domain
   assistant for DNS, and addresses created in the suite where the
   operator offers them. In progress: [plans/mail.md](plans/mail.md).
-  The domain assistant is built (ADR 77); next is the provisioning
-  contract, then the mail program. Smaller things that are open:
+  The domain assistant (ADR 77) and the pages for addresses (ADR 82) are
+  built, the addresses against a fake service only; the mail program
+  follows. Smaller things that are open:
+  - Try the contract with a real service, then fix it as version 1. The
+    tests in `tiny-mail-provisioner-client` run against the fake; make
+    them usable against any service, so its author can check it.
   - SPF's limit of ten lookups isn't checked, and a merged record can go
     over it.
   - A UI review of the domain pages against generic AI looks (unslop,

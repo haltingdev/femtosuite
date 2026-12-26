@@ -6,6 +6,9 @@ use serde::{Deserialize, Serialize};
 
 /// The provider id for "not in the list": the org enters every record.
 pub const OTHER_PROVIDER: &str = "other";
+/// The provider id for domains whose addresses are created in the suite
+/// (ADR 82). Only there when the instance has a service for it.
+pub const INCLUDED_PROVIDER: &str = "included";
 /// Most records of one kind in a [`Setup`].
 pub const MAX_RECORDS: usize = 10;
 /// Longest value of a record, in bytes (a 4096-bit DKIM key fits).
@@ -17,6 +20,8 @@ pub const STATUS_SETUP: &str = "setup";
 pub const STATUS_CONNECTED: &str = "connected";
 pub const STATUS_BROKEN: &str = "broken";
 
+/// Proves that the domain is the org's; only for [`INCLUDED_PROVIDER`].
+pub const PURPOSE_OWNERSHIP: &str = "ownership";
 pub const PURPOSE_RECEIVING: &str = "receiving";
 pub const PURPOSE_SPF: &str = "spf";
 pub const PURPOSE_DKIM: &str = "dkim";
@@ -114,7 +119,7 @@ pub struct DnsRecord {
 /// How one purpose stands.
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema, PartialEq, Eq)]
 pub struct RecordCheck {
-    /// `receiving`, `spf`, `dkim` or `dmarc`.
+    /// `ownership`, `receiving`, `spf`, `dkim` or `dmarc`.
     pub purpose: String,
     /// The full name the records are at.
     pub name: String,
@@ -140,10 +145,25 @@ pub struct Domain {
     /// Where mail goes today: `here`, `nowhere`, `elsewhere` or `unknown`.
     pub delivery: String,
     pub checks: Vec<RecordCheck>,
+    /// Only for [`INCLUDED_PROVIDER`].
+    #[serde(default)]
+    pub service: Option<DomainService>,
     pub checked_at: Option<String>,
     pub connected_at: Option<String>,
     pub broken_since: Option<String>,
     pub created_at: String,
+}
+
+/// What the service that creates the addresses says about a domain.
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema, PartialEq, Eq)]
+pub struct DomainService {
+    /// `pending`, `ready` (addresses can be created) or `failed`.
+    pub state: String,
+    pub reason: Option<String>,
+    pub imap: Option<MailServer>,
+    pub smtp: Option<MailServer>,
+    /// Where people read mail with the address and its password.
+    pub webmail_url: Option<String>,
 }
 
 /// A server for mail programs.
@@ -165,6 +185,110 @@ pub struct Provider {
     pub asks: Vec<String>,
     pub imap: Option<MailServer>,
     pub smtp: Option<MailServer>,
+}
+
+// ---- Addresses (ADR 82) ----
+
+pub const HOLDER_PERSON: &str = "person";
+pub const HOLDER_TEAM: &str = "team";
+
+/// What the org may create.
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema, PartialEq, Eq)]
+pub struct Offer {
+    /// `None`: no limit.
+    pub limit: Option<u32>,
+    pub used: u32,
+    /// Where the org can change that.
+    pub more_url: Option<String>,
+    /// When all addresses will be deleted with their mail.
+    pub ends_at: Option<String>,
+}
+
+/// `GET /api/v1/addresses`.
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema, PartialEq, Eq)]
+pub struct AddressList {
+    pub offer: Offer,
+    pub addresses: Vec<Address>,
+}
+
+/// An email address on one of the org's domains.
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema, PartialEq, Eq)]
+pub struct Address {
+    /// As in DNS (umlauts in the domain as punycode).
+    pub address: String,
+    pub display_address: String,
+    pub domain_id: i64,
+    /// `pending`, `ready`, `failed` or `deleting`.
+    pub state: String,
+    pub reason: Option<String>,
+    /// `None`: not given to anyone.
+    pub holder: Option<Holder>,
+    /// `none` (its holder hasn't set one), `pending` or `set`.
+    pub password: String,
+    /// `false`: the provider has stopped its outgoing mail.
+    pub sending: bool,
+    /// The user name for mail programs.
+    pub login: Option<String>,
+}
+
+/// Who an address was given to.
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema, PartialEq, Eq)]
+pub struct Holder {
+    /// `person` or `team` (a shared mailbox in tiny-crm).
+    pub kind: String,
+    /// Only for a person.
+    pub user_id: Option<i64>,
+    /// Empty when the person is gone.
+    pub name: String,
+    /// `none`, `waiting` or `connected`; only for the team.
+    pub mailbox: Option<String>,
+}
+
+/// To whom an address goes.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema, PartialEq, Eq)]
+pub struct GiveTo {
+    /// `person` or `team`.
+    pub kind: String,
+    #[serde(default)]
+    pub user_id: Option<i64>,
+}
+
+/// `POST /api/v1/addresses`.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema, PartialEq, Eq)]
+pub struct NewAddress {
+    pub domain_id: i64,
+    /// The part before the `@`.
+    pub name: String,
+    pub holder: GiveTo,
+}
+
+/// An address after a change, and whether its person got a mail about it.
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema, PartialEq, Eq)]
+pub struct ChangedAddress {
+    pub address: Address,
+    /// `None`: there was nobody to tell.
+    pub told: Option<bool>,
+}
+
+/// The answer to setting a password: the only time it is shown.
+#[derive(Clone, Serialize, Deserialize, JsonSchema, PartialEq, Eq)]
+pub struct NewPassword {
+    pub address: Address,
+    pub password: String,
+}
+
+/// Without the password: this may end up in a log.
+impl std::fmt::Debug for NewPassword {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("NewPassword").field("address", &self.address.address).finish_non_exhaustive()
+    }
+}
+
+/// `POST /api/v1/addresses/{address}/delete`. Its mail goes too, for good.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema, PartialEq, Eq)]
+pub struct DeleteAddress {
+    /// The address once more, so nobody deletes one by accident.
+    pub confirm: String,
 }
 
 /// A validation failure with a stable code (same shape as in the other

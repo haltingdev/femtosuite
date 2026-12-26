@@ -61,6 +61,9 @@ pub struct UserSummary {
     pub id: i64,
     pub email: String,
     pub name: String,
+    /// Guests can't open every app, tiny-mail for one.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub guest: bool,
 }
 
 /// Most languages, longest subject and longest text of an [`AdminNotice`].
@@ -85,7 +88,16 @@ pub struct NoticeText {
     pub body: String,
 }
 
-/// How many admins a notice went to.
+/// `POST /api/v1/user-notice`: the same for one person, about something
+/// that is theirs (ADR 82). Not for guests or people who left.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema, PartialEq, Eq)]
+pub struct UserNotice {
+    pub user_id: i64,
+    #[serde(flatten)]
+    pub notice: AdminNotice,
+}
+
+/// How many people a notice went to.
 #[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, JsonSchema, PartialEq, Eq)]
 pub struct NoticeSent {
     pub sent: usize,

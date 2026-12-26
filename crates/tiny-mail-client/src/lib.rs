@@ -94,6 +94,46 @@ impl TinyMailClient {
         self.send::<Option<()>>(self.http.delete(self.url(&format!("/api/v1/domains/{id}")))).await.map(|_| ())
     }
 
+    /// The org's email addresses (ADR 82).
+    pub async fn list_addresses(&self) -> Result<AddressList, ApiError> {
+        self.send(self.http.get(self.url("/api/v1/addresses"))).await
+    }
+
+    pub async fn create_address(&self, input: &NewAddress) -> Result<ChangedAddress, ApiError> {
+        self.send(self.http.post(self.url("/api/v1/addresses")).json(input)).await
+    }
+
+    pub async fn get_address(&self, address: &str) -> Result<Address, ApiError> {
+        self.send(self.http.get(self.url(&format!("/api/v1/addresses/{address}")))).await
+    }
+
+    /// Give an address to someone else; its password stops working.
+    pub async fn give_address(&self, address: &str, to: &GiveTo) -> Result<ChangedAddress, ApiError> {
+        self.send(self.http.put(self.url(&format!("/api/v1/addresses/{address}/holder"))).json(to)).await
+    }
+
+    /// Make the password stop working; the person sets a new one.
+    pub async fn reset_address(&self, address: &str) -> Result<ChangedAddress, ApiError> {
+        self.send(self.http.post(self.url(&format!("/api/v1/addresses/{address}/reset")))).await
+    }
+
+    /// A new password for an address of one's own.
+    pub async fn set_address_password(&self, address: &str) -> Result<NewPassword, ApiError> {
+        self.send(self.http.post(self.url(&format!("/api/v1/addresses/{address}/password")))).await
+    }
+
+    /// Connect a team address as a shared mailbox in tiny-crm, with the
+    /// caller's rights there.
+    pub async fn connect_address(&self, address: &str) -> Result<Address, ApiError> {
+        self.send(self.http.post(self.url(&format!("/api/v1/addresses/{address}/connect")))).await
+    }
+
+    /// Delete an address and all its mail, for good.
+    pub async fn delete_address(&self, address: &str) -> Result<(), ApiError> {
+        let body = DeleteAddress { confirm: address.to_string() };
+        self.send::<Option<()>>(self.http.post(self.url(&format!("/api/v1/addresses/{address}/delete"))).json(&body)).await.map(|_| ())
+    }
+
     /// Look at the domain's DNS records now.
     pub async fn check_domain(&self, id: i64) -> Result<Domain, ApiError> {
         self.send(self.http.post(self.url(&format!("/api/v1/domains/{id}/check")))).await

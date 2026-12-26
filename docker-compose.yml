@@ -226,6 +226,9 @@ services:
       <<: [*app-peer-urls, *app-public-urls, *stack-auth, *dev-mode]
       TINY_ADDR: 0.0.0.0:3007
       TINY_DB: sqlite:/data/tiny-mail.db
+      # Optional: a service that creates email addresses (ADR 82).
+      TINY_MAIL_PROVISIONER_URL: ${TINY_MAIL_PROVISIONER_URL:-}
+      TINY_MAIL_PROVISIONER_TOKEN: ${TINY_MAIL_PROVISIONER_TOKEN:-}
     ports:
       - "127.0.0.1:3007:3007"
     volumes:

@@ -18,7 +18,7 @@
         <option value="">{{ tr.t("provider-choose") }}</option>
         {% for p in providers %}<option value="{{ p.id }}" data-asks="{{ p.asks }}"{% if p.selected %} selected{% endif %}>{{ p.name }}</option>{% endfor %}
       </select></div>
-      <p class="help" id="d-provider-help">{{ tr.t("provider-help") }}</p>
+      <p class="help" id="d-provider-help">{{ tr.t("provider-help") }}{% if included %} {{ tr.t("provider-included-help") }}{% endif %}</p>
     </div>
     <div class="field" data-ask="mx">
       <label class="label" for="d-mx">{{ tr.t("field-mx") }}</label>

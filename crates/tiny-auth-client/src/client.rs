@@ -277,6 +277,16 @@ impl AuthClient {
     /// the stack secret. Returns how many got it; `Ok(None)` when auth
     /// is off or no secret is set.
     pub async fn notify_admins(&self, notice: &tiny_auth_api::AdminNotice) -> Result<Option<usize>, ApiError> {
+        self.send_notice("admin-notice", notice).await
+    }
+
+    /// Mail a notice to one member (ADR 82); otherwise like
+    /// [`AuthClient::notify_admins`].
+    pub async fn notify_user(&self, notice: &tiny_auth_api::UserNotice) -> Result<Option<usize>, ApiError> {
+        self.send_notice("user-notice", notice).await
+    }
+
+    async fn send_notice(&self, path: &str, notice: &impl serde::Serialize) -> Result<Option<usize>, ApiError> {
         let Some(secret) = self.stack_secret.as_deref().filter(|s| !s.is_empty()) else {
             return Ok(None);
         };
@@ -285,7 +295,7 @@ impl AuthClient {
         }
         let resp = self
             .http
-            .post(format!("{}/api/v1/admin-notice", self.base_url))
+            .post(format!("{}/api/v1/{path}", self.base_url))
             .bearer_auth(secret)
             .json(notice)
             .send()

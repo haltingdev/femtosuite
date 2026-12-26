@@ -7,10 +7,11 @@ use tiny_core::error::{AppError, AppResult};
 use tiny_core::i18n::Locale;
 use tiny_mail_api::*;
 use tiny_mail_core::domain::{self, Delivery, Purpose, State};
+use tiny_mail_provisioner_client::api as contract;
 
 use crate::db::{self, DomainRow};
 use crate::i18n::{tr_for, validation_err};
-use crate::{presets, AppState};
+use crate::{addresses, presets, AppState};
 
 /// How often a domain that is connected gets a look.
 const DAILY: SignedDuration = SignedDuration::from_hours(24);
@@ -73,6 +74,16 @@ fn clean(domain: &str, setup: &Setup) -> Result<Setup, ValidationError> {
     Ok(out)
 }
 
+/// The setup to store. For a domain whose addresses are created here
+/// the service says what it needs, whatever was sent.
+async fn prepare(state: &AppState, name: &str, setup: &Setup) -> AppResult<(Setup, Option<contract::Domain>)> {
+    if setup.provider == INCLUDED_PROVIDER && state.provisioner.is_some() {
+        let answer = addresses::connect_domain(state, name).await?;
+        return Ok((addresses::setup_of(&answer), Some(answer)));
+    }
+    Ok((clean(name, setup).map_err(validation_err)?, None))
+}
+
 /// The name below the domain: providers show `key1`, `key1._domainkey`
 /// or the full name.
 fn dkim_name(domain: &str, name: &str) -> Option<String> {
@@ -99,19 +110,26 @@ pub async fn create(state: &AppState, input: &NewDomain, by: &str) -> AppResult<
     }
     let name = domain::normalize(&input.name)
         .ok_or_else(|| validation_err(ValidationError::new("domain-invalid").arg("value", input.name.trim())))?;
-    let setup = clean(&name, &input.setup).map_err(validation_err)?;
+    let exists = || validation_err(ValidationError::new("domain-exists").arg("value", domain::display(&name)));
+    if db::by_name(&state.pool, &name).await?.is_some() {
+        return Err(exists());
+    }
+    let (setup, answer) = prepare(state, &name, &input.setup).await?;
     let now = Timestamp::now();
-    let id = db::insert(&state.pool, &name, &setup, &stamp(now), by)
-        .await?
-        .ok_or_else(|| validation_err(ValidationError::new("domain-exists").arg("value", domain::display(&name))))?;
+    let id = db::insert(&state.pool, &name, &setup, &stamp(now), by).await?.ok_or_else(exists)?;
+    db::set_service(&state.pool, id, answer.as_ref()).await?;
     tracing::info!(target: "audit", log = "audit", event = "mail_domain.added", domain_id = id, domain = %name, provider = %setup.provider, by = %by);
     check(state, id, now).await
 }
 
 pub async fn update(state: &AppState, id: i64, setup: &Setup, by: &str) -> AppResult<Domain> {
     let row = db::get(&state.pool, id).await?.ok_or_else(not_found)?;
-    let setup = clean(&row.name, setup).map_err(validation_err)?;
+    let (setup, answer) = prepare(state, &row.name, setup).await?;
+    if row.setup().provider == INCLUDED_PROVIDER && answer.is_none() {
+        addresses::disconnect_domain(state, &row.name).await?;
+    }
     let now = Timestamp::now();
+    db::set_service(&state.pool, id, answer.as_ref()).await?;
     if setup != row.setup() {
         if !db::update_setup(&state.pool, id, &setup, &stamp(now)).await? {
             return Err(not_found());
@@ -123,6 +141,9 @@ pub async fn update(state: &AppState, id: i64, setup: &Setup, by: &str) -> AppRe
 
 pub async fn delete(state: &AppState, id: i64, by: &str) -> AppResult<()> {
     let row = db::get(&state.pool, id).await?.ok_or_else(not_found)?;
+    if row.setup().provider == INCLUDED_PROVIDER {
+        addresses::disconnect_domain(state, &row.name).await?;
+    }
     if db::delete(&state.pool, id).await? {
         tracing::info!(target: "audit", log = "audit", event = "mail_domain.deleted", domain_id = id, domain = %row.name, by = %by);
     }
@@ -169,7 +190,8 @@ pub async fn check(state: &AppState, id: i64, now: Timestamp) -> AppResult<Domai
 }
 
 async fn check_row(state: &AppState, id: i64, now: Timestamp) -> AppResult<DomainRow> {
-    let mut row = db::get(&state.pool, id).await?.ok_or_else(not_found)?;
+    let row = db::get(&state.pool, id).await?.ok_or_else(not_found)?;
+    let mut row = addresses::refresh_domain(state, row, &stamp(now)).await?;
     let setup = row.setup();
     // The DKIM names to ask for don't depend on the mail servers found.
     let found = domain::look_up(state.dns.as_ref(), &row.name, &presets::requirements(&row.name, &setup, &[])).await;
@@ -177,8 +199,15 @@ async fn check_row(state: &AppState, id: i64, now: Timestamp) -> AppResult<Domai
 
     let record = |r: domain::Record| DnsRecord { name: r.name, kind: r.kind.into(), priority: r.priority, value: r.value };
     let mut dkim = needs.dkim.iter();
+    // What the service hasn't named yet can't be missing.
+    let named = |c: &domain::Check| match c.purpose {
+        Purpose::Receiving => !needs.mx.is_empty(),
+        Purpose::Spf => !needs.spf.is_empty(),
+        _ => true,
+    };
     let checks: Vec<RecordCheck> = domain::check(&row.name, &needs, &found)
         .into_iter()
+        .filter(named)
         .map(|c| RecordCheck {
             purpose: purpose_name(c.purpose).into(),
             name: match c.purpose {
@@ -191,6 +220,8 @@ async fn check_row(state: &AppState, id: i64, now: Timestamp) -> AppResult<Domai
             remove: c.remove.into_iter().map(record).collect(),
         })
         .collect();
+    let ownership = row.service().as_ref().and_then(addresses::ownership_check);
+    let checks: Vec<RecordCheck> = ownership.into_iter().chain(checks).collect();
 
     row.delivery = delivery_name(domain::delivery(&needs, &found)).into();
     remember(&mut row, &checks, &stamp(now));
@@ -207,7 +238,8 @@ async fn check_row(state: &AppState, id: i64, now: Timestamp) -> AppResult<Domai
 fn remember(row: &mut DomainRow, checks: &[RecordCheck], now: &str) {
     let (mut seen_ok, before) = (row.seen_ok(), row.broken());
     let mut broken = Vec::new();
-    for c in checks {
+    // Proven once is proven: that record may go again.
+    for c in checks.iter().filter(|c| c.purpose != PURPOSE_OWNERSHIP) {
         let key = key(c);
         match c.state.as_str() {
             STATE_OK => {
@@ -220,7 +252,8 @@ fn remember(row: &mut DomainRow, checks: &[RecordCheck], now: &str) {
         }
     }
     // DMARC is advice; the others decide whether mail works.
-    let works = checks.iter().all(|c| c.state == STATE_OK || c.purpose == PURPOSE_DMARC);
+    let works =
+        checks.iter().any(|c| c.purpose == PURPOSE_RECEIVING) && checks.iter().all(|c| c.state == STATE_OK || c.purpose == PURPOSE_DMARC);
     if works && row.connected_at.is_none() {
         row.connected_at = Some(now.into());
         tracing::info!(target: "audit", log = "audit", event = "mail_domain.connected", domain_id = row.id, domain = %row.name);
@@ -295,8 +328,16 @@ pub fn spawn_checks(state: AppState) -> tokio::task::JoinHandle<()> {
     tokio::spawn(async move {
         let mut every = tokio::time::interval(std::time::Duration::from_secs(300));
         every.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+        let mut round = 0u32;
         loop {
             every.tick().await;
+            // Once an hour is enough for the addresses.
+            if round.is_multiple_of(12) {
+                if let Err(e) = addresses::run_due(&state).await {
+                    tracing::warn!("looking after the mail addresses failed: {e}");
+                }
+            }
+            round = round.wrapping_add(1);
             if let Err(e) = run_due(&state, Timestamp::now()).await {
                 tracing::warn!("checking the mail domains failed: {e}");
             }

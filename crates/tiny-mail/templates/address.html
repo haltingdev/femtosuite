@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% block title %}{{ shown }} · Tiny Mail{% endblock %}
+{% block content %}
+{% if !error.is_empty() %}<p class="notification is-danger is-light py-3 px-4" role="alert">{{ error }}</p>{% endif %}
+{% if untold %}<div class="notification is-warning is-light py-3 px-4" role="note"><p class="mail-prose">{{ tr.t("address-untold") }}</p></div>{% endif %}
+{% if !ends.is_empty() %}<div class="notification is-warning is-light py-3 px-4" role="note"><p class="mail-prose">{{ ends }}</p></div>{% endif %}
+<section class="suite-panel suite-record" aria-labelledby="rec-title">
+  <div class="suite-panel-body">
+    <div class="is-flex is-align-items-center is-flex-wrap-wrap" style="gap: 0.5rem">
+      <h1 class="title is-4 mail-address" id="rec-title">{{ shown }}</h1>
+      <span class="tag {{ state_class }}">{{ state_label }}</span>
+    </div>
+    <p class="suite-record-meta">{{ tr.t("field-holder") }}: {{ holder }}</p>
+    {% if !summary.is_empty() %}<p class="mail-prose">{{ summary }}</p>{% endif %}
+  </div>
+</section>
+
+{% if mine %}
+<section class="suite-panel" aria-labelledby="pw-title">
+  <header class="suite-panel-head"><h2 class="suite-panel-title" id="pw-title">{{ tr.t("password-heading") }}</h2></header>
+  <div class="suite-panel-body">
+    <p class="mail-prose mb-3">{% if !ready %}{{ tr.t("password-not-yet") }}{% else if has_password %}{{ tr.t("password-again") }}{% else %}{{ tr.t("password-first") }}{% endif %}</p>
+    {% if ready %}
+    <form method="post" action="/addresses/{{ address }}/password"{% if has_password %} data-confirm="{{ tr.t("password-again-confirm") }}"{% endif %}><button type="submit" class="button {% if !has_password %}is-link{% endif %}">{% if has_password %}{{ tr.t("password-replace") }}{% else %}{{ tr.t("password-create") }}{% endif %}</button></form>
+    {% endif %}
+  </div>
+</section>
+{% endif %}
+
+{% if ready && !servers.is_empty() && (mine || !to_team) %}
+<section class="suite-panel" aria-labelledby="servers-title">
+  <header class="suite-panel-head"><h2 class="suite-panel-title" id="servers-title">{{ tr.t("servers-heading") }}</h2></header>
+  <div class="suite-panel-body"><p class="mail-prose">{{ tr.t_var("servers-own-text", "login", login.as_str()) }}{% if !webmail_url.is_empty() %} <a href="{{ webmail_url }}" rel="noopener noreferrer">{{ tr.t("webmail-link") }}</a>{% endif %}</p></div>
+  <div class="table-container suite-panel-split">
+    {% include "_servers.html" %}
+  </div>
+</section>
+{% endif %}
+
+{% if manages %}
+{% if to_team && ready %}
+<section class="suite-panel" aria-labelledby="mb-title">
+  <header class="suite-panel-head"><h2 class="suite-panel-title" id="mb-title">{{ tr.t("mailbox-heading") }}</h2></header>
+  <div class="suite-panel-body">
+    <p class="mail-prose mb-3">{{ mailbox_text }}</p>
+    <form method="post" action="/addresses/{{ address }}/connect"><button type="submit" class="button {% if !has_password %}is-link{% endif %}">{% if has_password %}{{ tr.t("mailbox-reconnect") }}{% else %}{{ tr.t("mailbox-connect") }}{% endif %}</button></form>
+  </div>
+</section>
+{% endif %}
+<section class="suite-panel" aria-labelledby="manage-title">
+  <header class="suite-panel-head"><h2 class="suite-panel-title" id="manage-title">{{ tr.t("manage-heading") }}</h2></header>
+  <div class="mail-check">
+    <div class="mail-check-head"><h3>{{ tr.t("give-heading") }}</h3></div>
+    <p class="mail-prose mb-3">{{ tr.t("give-text") }}</p>
+    <form method="post" action="/addresses/{{ address }}/give" class="mail-inline">
+      <div class="select"><select name="holder" required aria-label="{{ tr.t("field-holder") }}">
+        <option value="">{{ tr.t("provider-choose") }}</option>
+        {% for h in holders %}<option value="{{ h.value }}">{{ h.label }}</option>{% endfor %}
+      </select></div>
+      <button type="submit" class="button">{{ tr.t("give-button") }}</button>
+    </form>
+  </div>
+  {% if to_person && ready && has_password %}
+  <div class="mail-check">
+    <div class="mail-check-head"><h3>{{ tr.t("reset-heading") }}</h3></div>
+    <p class="mail-prose mb-3">{{ tr.t("reset-text") }}</p>
+    <form method="post" action="/addresses/{{ address }}/reset"><button type="submit" class="button">{{ tr.t("reset-button") }}</button></form>
+  </div>
+  {% endif %}
+  <div class="mail-check">
+    <div class="mail-check-head"><h3>{{ tr.t("delete-heading") }}</h3></div>
+    <p class="mail-prose mb-3" id="delete-text">{{ tr.t_var("delete-text", "address", shown.as_str()) }}</p>
+    <form method="post" action="/addresses/{{ address }}/delete" class="mail-inline">
+      <input class="input" name="confirm" required autocomplete="off" autocapitalize="none" spellcheck="false" aria-label="{{ tr.t("field-address") }}" aria-describedby="delete-text">
+      <button type="submit" class="button is-danger is-light">{{ tr.t("delete-button") }}</button>
+    </form>
+  </div>
+</section>
+{% endif %}
+{% endblock %}

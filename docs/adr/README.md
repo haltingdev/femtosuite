@@ -98,3 +98,4 @@ is then marked done.
 | 75 | [Security review, second round: tokens kept as hashes, reads as the person, deleted mail gone, MCP behind a proxy](0075-security-fixes-second-round.md) | accepted |
 | 76 | [Security review, the decisions: a domain of the suite's own, staff mail confirmed by the server, no internal addresses, tighter defaults](0076-security-decisions-before-opening.md) | accepted |
 | 77 | [tiny-mail: an app of its own, starting with the domain assistant](0077-tiny-mail-domain-assistant.md) | accepted |
+| 82 | [Email addresses are created through a contract, not through provider code](0082-addresses-through-a-contract.md) | accepted |

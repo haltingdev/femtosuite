@@ -1,5 +1,15 @@
 {% extends "base.html" %}
 {% block content %}
 <h1 class="title is-4">{{ tr.t("home-heading") }}</h1>
+{% if own.is_empty() %}
 <section class="suite-panel"><p class="suite-empty mail-prose">{{ tr.t("home-nothing") }}</p></section>
+{% else %}
+<section class="suite-panel" aria-labelledby="own-title">
+  <header class="suite-panel-head"><h2 class="suite-panel-title" id="own-title">{{ tr.t("home-own") }}</h2></header>
+  <div class="suite-panel-body">
+    <p class="mail-prose mb-3">{{ tr.t("home-own-text") }}</p>
+    <ul>{% for a in own %}<li><a href="/addresses/{{ a.address }}">{{ a.shown }}</a></li>{% endfor %}</ul>
+  </div>
+</section>
+{% endif %}
 {% endblock %}

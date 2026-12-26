@@ -1,0 +1,15 @@
+[package]
+name = "tiny-mail-provisioner-api"
+description = "The mail provisioning contract: types shared by tiny-mail and a service that creates email addresses"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+serde.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
+
+[lints]
+workspace = true

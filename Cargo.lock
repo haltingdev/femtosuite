@@ -5158,6 +5158,7 @@ version = "0.1.0"
 dependencies = [
  "axum",
  "reqwest",
+ "serde",
  "serde_json",
  "sqlx",
  "tiny-auth",
@@ -5302,6 +5303,7 @@ dependencies = [
  "askama",
  "axum",
  "jiff",
+ "rand 0.8.8",
  "reqwest",
  "rmcp",
  "schemars",
@@ -5311,9 +5313,11 @@ dependencies = [
  "tiny-auth-api",
  "tiny-auth-client",
  "tiny-core",
+ "tiny-crm-client",
  "tiny-mail-api",
  "tiny-mail-client",
  "tiny-mail-core",
+ "tiny-mail-provisioner-client",
  "tiny-ui",
  "tokio",
  "tower-http",
@@ -5359,6 +5363,26 @@ dependencies = [
  "sha2 0.10.9",
  "tokio",
  "tokio-rustls",
+]
+
+[[package]]
+name = "tiny-mail-provisioner-api"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "tiny-mail-provisioner-client"
+version = "0.1.0"
+dependencies = [
+ "axum",
+ "reqwest",
+ "serde",
+ "tiny-mail-provisioner-api",
+ "tiny-mail-provisioner-client",
+ "tokio",
 ]
 
 [[package]]

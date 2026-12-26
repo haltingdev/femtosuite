@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block title %}{{ name }} · Tiny Mail{% endblock %}
 {% block content %}
+{% if !error.is_empty() %}<p class="notification is-danger is-light py-3 px-4" role="alert">{{ error }}</p>{% endif %}
 <section class="suite-panel suite-record" aria-labelledby="rec-title">
   <div class="suite-panel-body">
     <div class="is-flex is-align-items-center is-flex-wrap-wrap" style="gap: 0.5rem">
@@ -17,6 +18,14 @@
   </div>
 </section>
 
+{% if !service_note.is_empty() %}
+<div class="notification is-info is-light py-3 px-4" role="note"><p class="mail-prose">{{ service_note }}</p></div>
+{% endif %}
+{% if addresses_open %}
+<div class="notification is-info is-light py-3 px-4" role="note">
+  <p class="mail-prose">{{ tr.t("domain-addresses-first") }} <a href="/addresses">{{ tr.t("domain-addresses-link") }}</a></p>
+</div>
+{% endif %}
 {% if elsewhere %}
 <div class="notification is-warning is-light py-3 px-4" role="note">
   <p class="has-text-weight-semibold">{{ tr.t("elsewhere-heading") }}</p>
@@ -55,12 +64,9 @@
 {% if !servers.is_empty() %}
 <section class="suite-panel" aria-labelledby="servers-title">
   <header class="suite-panel-head"><h2 class="suite-panel-title" id="servers-title">{{ tr.t("servers-heading") }}</h2></header>
-  <div class="suite-panel-body"><p class="mail-prose">{{ tr.t("servers-text") }}</p></div>
+  <div class="suite-panel-body"><p class="mail-prose">{{ tr.t("servers-text") }}{% if !webmail_url.is_empty() %} <a href="{{ webmail_url }}" rel="noopener noreferrer">{{ tr.t("webmail-link") }}</a>{% endif %}</p></div>
   <div class="table-container suite-panel-split">
-    <table class="table is-fullwidth suite-cards">
-      <thead><tr><th scope="col">{{ tr.t("server-for") }}</th><th scope="col">{{ tr.t("server-host") }}</th><th scope="col">{{ tr.t("server-port") }}</th><th scope="col">{{ tr.t("server-security") }}</th></tr></thead>
-      <tbody>{% for s in servers %}<tr><td>{{ s.label }}</td><td><code>{{ s.host }}</code></td><td>{{ s.port }}</td><td>{{ s.security }}</td></tr>{% endfor %}</tbody>
-    </table>
+    {% include "_servers.html" %}
   </div>
 </section>
 {% endif %}

@@ -2,6 +2,7 @@
 
 use sqlx::{FromRow, SqlitePool};
 use tiny_mail_api::{Domain, RecordCheck, Setup, STATUS_BROKEN, STATUS_CONNECTED, STATUS_SETUP};
+use tiny_mail_provisioner_client::api as contract;
 
 #[derive(Debug, Clone, FromRow)]
 pub struct DomainRow {
@@ -19,6 +20,19 @@ pub struct DomainRow {
     pub broken: String,
     pub broken_since: Option<String>,
     pub told: String,
+    pub service: Option<String>,
+}
+
+/// Who has an address.
+#[derive(Debug, Clone, FromRow)]
+pub struct HolderRow {
+    pub address: String,
+    pub kind: String,
+    pub user_id: Option<i64>,
+    pub needs_password: bool,
+    pub mailbox: String,
+    pub given_at: String,
+    pub given_by: String,
 }
 
 /// A JSON column. We wrote it, so a default only stands in for one an
@@ -52,6 +66,11 @@ impl DomainRow {
         json(&self.told)
     }
 
+    /// What the service that creates addresses said last.
+    pub fn service(&self) -> Option<contract::Domain> {
+        serde_json::from_str(self.service.as_deref()?).ok()
+    }
+
     pub fn status(&self) -> &'static str {
         match (&self.connected_at, &self.broken_since) {
             (None, _) => STATUS_SETUP,
@@ -67,6 +86,7 @@ impl DomainRow {
             setup: self.setup(),
             status: self.status().into(),
             checks: self.checks(),
+            service: self.service().map(crate::addresses::service_view),
             name: self.name,
             delivery: self.delivery,
             checked_at: self.checked_at,
@@ -83,6 +103,10 @@ pub async fn list(pool: &SqlitePool) -> Result<Vec<DomainRow>, sqlx::Error> {
 
 pub async fn get(pool: &SqlitePool, id: i64) -> Result<Option<DomainRow>, sqlx::Error> {
     sqlx::query_as("SELECT * FROM domains WHERE id = ?1").bind(id).fetch_optional(pool).await
+}
+
+pub async fn by_name(pool: &SqlitePool, name: &str) -> Result<Option<DomainRow>, sqlx::Error> {
+    sqlx::query_as("SELECT * FROM domains WHERE name = ?1").bind(name).fetch_optional(pool).await
 }
 
 /// `None` when the domain is there already.
@@ -147,5 +171,61 @@ pub async fn set_told(pool: &SqlitePool, row: &DomainRow, told: &[String]) -> Re
         .bind(to_json(&told))
         .execute(pool)
         .await?;
+    Ok(())
+}
+
+pub async fn set_service(pool: &SqlitePool, id: i64, answer: Option<&contract::Domain>) -> Result<(), sqlx::Error> {
+    sqlx::query("UPDATE domains SET service = ?2 WHERE id = ?1").bind(id).bind(answer.map(to_json)).execute(pool).await?;
+    Ok(())
+}
+
+// ---- Addresses ----
+
+pub async fn holders(pool: &SqlitePool) -> Result<Vec<HolderRow>, sqlx::Error> {
+    sqlx::query_as("SELECT * FROM holders ORDER BY address").fetch_all(pool).await
+}
+
+pub async fn holder(pool: &SqlitePool, address: &str) -> Result<Option<HolderRow>, sqlx::Error> {
+    sqlx::query_as("SELECT * FROM holders WHERE address = ?1").bind(address).fetch_optional(pool).await
+}
+
+/// Give an address to its new holder, whoever had it before.
+pub async fn give(pool: &SqlitePool, h: &HolderRow) -> Result<(), sqlx::Error> {
+    sqlx::query(
+        "INSERT OR REPLACE INTO holders (address, kind, user_id, needs_password, mailbox, given_at, given_by) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+    )
+    .bind(&h.address)
+    .bind(&h.kind)
+    .bind(h.user_id)
+    .bind(h.needs_password)
+    .bind(&h.mailbox)
+    .bind(&h.given_at)
+    .bind(&h.given_by)
+    .execute(pool)
+    .await?;
+    Ok(())
+}
+
+pub async fn take_back(pool: &SqlitePool, address: &str) -> Result<(), sqlx::Error> {
+    sqlx::query("DELETE FROM holders WHERE address = ?1").bind(address).execute(pool).await?;
+    Ok(())
+}
+
+pub async fn set_needs_password(pool: &SqlitePool, address: &str, needs: bool) -> Result<(), sqlx::Error> {
+    sqlx::query("UPDATE holders SET needs_password = ?2 WHERE address = ?1").bind(address).bind(needs).execute(pool).await?;
+    Ok(())
+}
+
+pub async fn set_mailbox(pool: &SqlitePool, address: &str, mailbox: &str) -> Result<(), sqlx::Error> {
+    sqlx::query("UPDATE holders SET mailbox = ?2 WHERE address = ?1").bind(address).bind(mailbox).execute(pool).await?;
+    Ok(())
+}
+
+pub async fn was_told(pool: &SqlitePool, key: &str) -> Result<bool, sqlx::Error> {
+    Ok(sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM told WHERE key = ?1").bind(key).fetch_one(pool).await? > 0)
+}
+
+pub async fn set_was_told(pool: &SqlitePool, key: &str, at: &str) -> Result<(), sqlx::Error> {
+    sqlx::query("INSERT OR IGNORE INTO told (key, at) VALUES (?1, ?2)").bind(key).bind(at).execute(pool).await?;
     Ok(())
 }

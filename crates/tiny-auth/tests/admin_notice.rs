@@ -69,3 +69,18 @@ async fn a_notice_that_reached_nobody_is_an_error() {
     let auth = tiny_auth_client::AuthClient::new(&base, &base).with_stack_secret(STACK);
     assert!(auth.notify_admins(&notice()).await.is_err(), "the asking app has to try again");
 }
+
+#[tokio::test]
+async fn a_notice_to_one_person_goes_to_members_only() {
+    let (base, pool) = boot("user", Mailer::dev()).await;
+    let auth = tiny_auth_client::AuthClient::new(&base, &base).with_stack_secret(STACK);
+    let to = |user_id: i64| tiny_auth_api::UserNotice { user_id, notice: notice() };
+    assert_eq!(auth.notify_user(&to(3)).await.unwrap(), Some(1));
+    assert_eq!(auth.notify_user(&to(99)).await.unwrap_err().status(), Some(404));
+    sqlx::query("UPDATE users SET role = 'guest' WHERE id = 3").execute(&pool).await.unwrap();
+    assert_eq!(auth.notify_user(&to(3)).await.unwrap_err().status(), Some(404));
+    assert!(auth.list_users().await.unwrap().unwrap().iter().any(|u| u.id == 3 && u.guest));
+
+    let url = format!("{base}/api/v1/user-notice");
+    assert_eq!(reqwest::Client::new().post(&url).json(&to(1)).send().await.unwrap().status(), 401);
+}
