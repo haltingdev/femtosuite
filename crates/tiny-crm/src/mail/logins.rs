@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 
 use sqlx::SqlitePool;
 use tiny_crm_api::Mailbox;
-use tiny_mail::{ImapAuth, ImapConfig, ImapTls, MailError, SmtpAuth, SmtpConfig, SmtpTls};
+use tiny_mail_core::{ImapAuth, ImapConfig, ImapTls, MailError, SmtpAuth, SmtpConfig, SmtpTls};
 
 use super::secrets::{open_opt, SecretError};
 use super::MailSettings;
@@ -128,7 +128,7 @@ async fn access_token(pool: &SqlitePool, settings: &MailSettings, mailbox: &Mail
     }
     let client_secret = open_opt(key, mailbox.id, "oauth_client_secret", &sealed.oauth_client_secret_enc)?;
     let provider = settings.provider(&mailbox.auth_kind, &mailbox.oauth_tenant).ok_or(LoginError::NotConnected)?;
-    let tokens = tiny_mail::oauth::refresh(&settings.http, &provider, &mailbox.oauth_client_id, &client_secret, &refresh_token)
+    let tokens = tiny_mail_core::oauth::refresh(&settings.http, &provider, &mailbox.oauth_client_id, &client_secret, &refresh_token)
         .await
         .map_err(LoginError::Mail)?;
     if let Some(rotated) = tokens.refresh_token.as_deref().filter(|t| !t.is_empty() && *t != refresh_token) {

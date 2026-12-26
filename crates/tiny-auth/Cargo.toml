@@ -19,7 +19,7 @@ tracing.workspace = true
 
 # Suite libraries
 tiny-core.workspace = true
-tiny-mail.workspace = true # SMTP sending (shared with tiny-crm)
+tiny-mail-core.workspace = true # SMTP sending (shared with tiny-crm)
 tiny-ui.workspace = true
 tiny-auth-api.workspace = true
 

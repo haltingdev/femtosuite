@@ -497,7 +497,7 @@ fn default_after_import() -> String {
 
 /// A host on this machine or the compose network (localhost, loopback,
 /// a dotless service name): the only hosts plaintext mail may go to.
-/// Same rule as tiny-mail's SMTP/IMAP (ADR 27); a copy, so the contract
+/// Same rule as tiny-mail-core's SMTP/IMAP (ADR 27); a copy, so the contract
 /// stays free of shared dependencies.
 pub fn is_stack_local_host(host: &str) -> bool {
     let host = host.trim().trim_start_matches('[').trim_end_matches(']');

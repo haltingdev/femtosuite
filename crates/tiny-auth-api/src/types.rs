@@ -63,6 +63,52 @@ pub struct UserSummary {
     pub name: String,
 }
 
+/// Most languages, longest subject and longest text of an [`AdminNotice`].
+pub const MAX_NOTICE_LOCALES: usize = 10;
+pub const MAX_NOTICE_SUBJECT: usize = 200;
+pub const MAX_NOTICE_BODY: usize = 5000;
+
+/// `POST /api/v1/admin-notice`: another app has something the admins
+/// must hear of when they aren't looking (ADR 77). Plain text, by email,
+/// each admin in their own language. Only for the stack's apps.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema, PartialEq, Eq)]
+pub struct AdminNotice {
+    /// One per language; the first stands in for languages not in it.
+    pub texts: Vec<NoticeText>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema, PartialEq, Eq)]
+pub struct NoticeText {
+    /// `en`, `de`.
+    pub locale: String,
+    pub subject: String,
+    pub body: String,
+}
+
+/// How many admins a notice went to.
+#[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, JsonSchema, PartialEq, Eq)]
+pub struct NoticeSent {
+    pub sent: usize,
+}
+
+impl AdminNotice {
+    pub fn is_valid(&self) -> bool {
+        (1..=MAX_NOTICE_LOCALES).contains(&self.texts.len())
+            && self.texts.iter().all(|t| {
+                !t.subject.trim().is_empty()
+                    && t.subject.chars().count() <= MAX_NOTICE_SUBJECT
+                    && !t.subject.chars().any(char::is_control)
+                    && !t.body.trim().is_empty()
+                    && t.body.chars().count() <= MAX_NOTICE_BODY
+            })
+    }
+
+    /// The text for a reader's language.
+    pub fn text_for(&self, locale: &str) -> Option<&NoticeText> {
+        self.texts.iter().find(|t| t.locale == locale).or(self.texts.first())
+    }
+}
+
 impl User {
     pub fn is_admin(&self) -> bool {
         self.role == ROLE_ADMIN

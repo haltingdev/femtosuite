@@ -6,7 +6,7 @@
 //! sender). `From` is trivial to forge, so those rights need the
 //! mailbox's receiving server to vouch for the mail: its
 //! `Authentication-Results` header must say `dmarc=pass` for the `From`
-//! domain (`tiny_mail::authres` has the rule for which header is
+//! domain (`tiny_mail_core::authres` has the rule for which header is
 //! believed). Everything else is handled like mail from any outside
 //! sender.
 //!
@@ -28,8 +28,8 @@
 use std::collections::HashMap;
 
 use tiny_crm_api::Mailbox;
-use tiny_mail::authres::{dmarc_verdict, Trust};
-use tiny_mail::ParsedMail;
+use tiny_mail_core::authres::{dmarc_verdict, Trust};
+use tiny_mail_core::ParsedMail;
 
 use super::MailSettings;
 

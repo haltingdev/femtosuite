@@ -54,18 +54,18 @@ struct Resolved {
 }
 
 fn resolve(input: &MailboxInput) -> Resolved {
-    let preset = tiny_mail::oauth::Provider::for_kind(&input.auth_kind, &input.oauth_tenant);
+    let preset = tiny_mail_core::oauth::Provider::for_kind(&input.auth_kind, &input.oauth_tenant);
     let (imap_host, imap_tls, imap_default_port) = match (&preset, input.imap_host.trim()) {
         (Some(p), "") => (p.imap.0.to_string(), p.imap.2.as_str().to_string(), p.imap.1 as i64),
         _ => {
-            let tls = tiny_mail::ImapTls::parse(&input.imap_tls).unwrap_or(tiny_mail::ImapTls::Implicit);
+            let tls = tiny_mail_core::ImapTls::parse(&input.imap_tls).unwrap_or(tiny_mail_core::ImapTls::Implicit);
             (input.imap_host.trim().to_string(), tls.as_str().to_string(), tls.default_port() as i64)
         }
     };
     let (smtp_host, smtp_tls, smtp_default_port) = match (&preset, input.smtp_host.trim()) {
         (Some(p), "") => (p.smtp.0.to_string(), p.smtp.2.as_str().to_string(), p.smtp.1 as i64),
         _ => {
-            let tls = tiny_mail::SmtpTls::parse(Some(&input.smtp_tls), &input.smtp_host).unwrap_or(tiny_mail::SmtpTls::StartTls);
+            let tls = tiny_mail_core::SmtpTls::parse(Some(&input.smtp_tls), &input.smtp_host).unwrap_or(tiny_mail_core::SmtpTls::StartTls);
             (input.smtp_host.trim().to_string(), tls.as_str().to_string(), tls.default_port() as i64)
         }
     };

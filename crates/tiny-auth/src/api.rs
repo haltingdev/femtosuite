@@ -36,6 +36,7 @@ pub fn router() -> Router<AppState> {
         .route("/me/locale", put(set_my_locale))
         .route("/commands", get(commands))
         .route("/users", get(list_users))
+        .route("/admin-notice", post(admin_notice))
         .route("/admin/users", get(admin_users))
         .route("/admin/users/{id}", put(admin_update_user).delete(admin_remove_user))
         .route("/admin/users/{id}/revoke-sessions", post(admin_revoke_sessions))
@@ -182,6 +183,22 @@ async fn list_users(State(state): State<AppState>, headers: HeaderMap) -> Result
         .map(|u| tiny_auth_api::UserSummary { id: u.id, email: u.email, name: u.name })
         .collect();
     Ok(Json(users))
+}
+
+/// Mail a notice from another app to every admin (ADR 77). Only with
+/// the stack secret: people have no business writing in the suite's name.
+async fn admin_notice(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(notice): Json<tiny_auth_api::AdminNotice>,
+) -> Result<Json<tiny_auth_api::NoticeSent>, AppError> {
+    if !state.config.stack_caller(&headers) {
+        return Err(AppError::Unauthorized("only for the stack's apps".to_string()));
+    }
+    if !notice.is_valid() {
+        return Err(AppError::bad_request("a notice needs a subject of one line and a text, for each language"));
+    }
+    Ok(Json(tiny_auth_api::NoticeSent { sent: service::notify_admins(&state, &notice).await? }))
 }
 
 async fn request_link(

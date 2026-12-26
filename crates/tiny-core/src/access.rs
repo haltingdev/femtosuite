@@ -26,6 +26,7 @@ pub const CAPABILITIES: &[(&str, &str, &str)] = &[
     ("time.entries.approve", "time", "See everyone's hours and approve submitted weeks"),
     ("time.pay.read", "time", "See everyone's pay models, absences and monthly statements"),
     ("time.settings.manage", "time", "Change week approval and rounding"),
+    ("mail.domains.manage", "mail", "Set up mail domains and check their DNS records"),
 ];
 
 /// Whether `key` is a declared capability.

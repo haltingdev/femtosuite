@@ -13,3 +13,9 @@ description = "The cipher's name in a module comment that mentions a secret key"
 condition = "AND"
 paths = ['''^crates/tiny-crm/src/mail/secrets\.rs$''']
 regexes = ['''^ChaCha20-Poly1305$''']
+
+[[allowlists]]
+description = "The public host name of a mail provider's DKIM record, from its help pages"
+condition = "AND"
+paths = ['''^crates/tiny-mail/src/presets\.rs$''']
+regexes = ['''^s42582890\.dkim\.ionos\.com$''']

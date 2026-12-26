@@ -516,6 +516,29 @@ pub async fn bootstrap_admin(state: &AppState) -> Result<(), AppError> {
     Ok(())
 }
 
+/// Send a notice to every admin, each in their language. An error only
+/// when it reached nobody, so the asking app tries again.
+pub async fn notify_admins(state: &AppState, notice: &tiny_auth_api::AdminNotice) -> Result<usize, AppError> {
+    let org_locale = crate::org::settings(&state.pool).await?.default_locale;
+    let admins = db::list_users(&state.pool).await?.into_iter().filter(|u| u.is_admin());
+    let (mut sent, mut failed) = (0, 0);
+    for admin in admins {
+        let Some(text) = notice.text_for(admin.locale.as_deref().unwrap_or(&org_locale)) else { continue };
+        match state.mailer.send(&admin.email, &text.subject, &text.body).await {
+            Ok(_) => sent += 1,
+            Err(e) => {
+                failed += 1;
+                tracing::warn!(user_id = admin.id, "sending a notice to an admin failed: {e}");
+            }
+        }
+    }
+    tracing::info!(target: "audit", log = "audit", event = "admin.notice_sent", sent, failed);
+    if sent == 0 {
+        return Err(AppError::Unavailable("the notice reached no admin".to_string()));
+    }
+    Ok(sent)
+}
+
 /// Test helper: build a state with a dev-mode (logging) mailer.
 #[cfg(test)]
 pub fn test_state(pool: sqlx::SqlitePool) -> AppState {

@@ -251,10 +251,14 @@ async fn send_mail(
         let data = base64::engine::general_purpose::STANDARD
             .decode(a.data_base64.trim())
             .map_err(|_| AppError::bad_request(format!("attachment {:?} is not valid base64", a.filename)))?;
-        attachments.push(tiny_mail::MailAttachment { filename: a.filename.trim().to_string(), content_type: a.content_type.clone(), data });
+        attachments.push(tiny_mail_core::MailAttachment {
+            filename: a.filename.trim().to_string(),
+            content_type: a.content_type.clone(),
+            data,
+        });
     }
-    let message_id = tiny_mail::thread::new_message_id(0, &mailbox.address);
-    let mail = tiny_mail::OutgoingMail {
+    let message_id = tiny_mail_core::thread::new_message_id(0, &mailbox.address);
+    let mail = tiny_mail_core::OutgoingMail {
         to: input.to.iter().map(|t| t.trim().to_string()).collect(),
         cc: input.cc.iter().map(|t| t.trim().to_string()).collect(),
         subject: input.subject.trim().to_string(),

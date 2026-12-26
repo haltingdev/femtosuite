@@ -84,3 +84,5 @@ Keep this table in step with the frontmatter.
 | [Integrations, starting with meeting links and Brevo](integrations.md) | in-progress | 58 |
 | [Bank matching in tiny-orders (import a statement, match payments to invoices)](bank-matching.md) | in-progress | 63 |
 | [Quotes in tiny-orders (write, send, accept, turn into an invoice)](quotes.md) | done | [64](../adr/0064-quotes.md) |
+| [tiny-mail: email for each person, with any provider behind it](mail.md) | in-progress | 77 |
+| [tiny-calendar: appointments, the team's dates, and phones in sync](calendar.md) | proposed | — |

@@ -1,0 +1,8 @@
+<dl class="mail-record{% if old %} is-old{% endif %}">
+  <dt>{{ tr.t("record-type") }}</dt><dd><code>{{ r.kind }}</code></dd>
+  <dt>{{ tr.t("record-name") }}</dt>
+  <dd><code title="{{ r.full_name }}">{{ r.host }}</code>{% if !old %}<button type="button" class="button is-small" hidden data-copy="{{ r.host }}" data-copied="{{ tr.t("copied") }}" aria-label="{{ tr.t_var("copy-name", "name", r.full_name.as_str()) }}">{{ tr.t("copy") }}</button>{% endif %}</dd>
+  {% if !r.priority.is_empty() %}<dt>{{ tr.t("record-priority") }}</dt><dd><code>{{ r.priority }}</code></dd>{% endif %}
+  <dt>{{ tr.t("record-value") }}</dt>
+  <dd><code>{{ r.value }}</code>{% if !old %}<button type="button" class="button is-small" hidden data-copy="{{ r.value }}" data-copied="{{ tr.t("copied") }}" aria-label="{{ tr.t_var("copy-value", "name", r.full_name.as_str()) }}">{{ tr.t("copy") }}</button>{% endif %}</dd>
+</dl>

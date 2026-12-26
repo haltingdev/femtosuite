@@ -293,13 +293,13 @@ has to allow them. Inline audio and video carry no script risk.
 
 | Option | Effort | Running cost | Notes |
 |---|---|---|---|
-| **Parse on the server** with mail-parser (Apache-2.0 OR MIT; already in the workspace through `tiny-mail`) | **M** | none | Header block (from, to, cc, date, subject), the text part, or the HTML part sanitized in a sandboxed `srcdoc` iframe (see Security). Attachments listed with name and size and downloadable at `/files/{id}/eml/{part}` (parsed on demand, behind the same access check). `cid:` images are rewritten to those part URLs; remote images are blocked. |
+| **Parse on the server** with mail-parser (Apache-2.0 OR MIT; already in the workspace through `tiny-mail-core`) | **M** | none | Header block (from, to, cc, date, subject), the text part, or the HTML part sanitized in a sandboxed `srcdoc` iframe (see Security). Attachments listed with name and size and downloadable at `/files/{id}/eml/{part}` (parsed on demand, behind the same access check). `cid:` images are rewritten to those part URLs; remote images are blocked. |
 | Text part only | S | none | A valid first cut if v1 runs long. |
 | Outlook `.msg` | M–L | none | CFB/OLE format; no mature Rust parser found. Out of scope; download. |
 
 This overlaps with the email-tickets work: tiny-crm keeps raw `.eml` files,
 and files.md step 4 brings email attachments into tiny-files. One shared
-`eml → (headers, body, parts)` function in `tiny-mail` should serve both.
+`eml → (headers, body, parts)` function in `tiny-mail-core` should serve both.
 
 **Recommendation:** the full version in v1, or the text-only cut if v1
 needs trimming.
@@ -464,7 +464,7 @@ They were considered and are not an option.
 6. **`.eml`:**
    - headers and the text or sanitized HTML body in a sandboxed iframe;
    - attachment list and downloads;
-   - parse function shared in `tiny-mail`. **M**
+   - parse function shared in `tiny-mail-core`. **M**
 7. **Links in:**
    - file names in listings open the viewer;
    - the attachments panel (step 2) links to the viewer on

@@ -1,7 +1,7 @@
 //! Tickets from email (plan `email-tickets`, ADR 32): the inbound
 //! pipeline, mailboxes and their logins, IMAP fetching, and the
 //! settings the mail features share. Mail plumbing (SMTP, IMAP,
-//! parsing, threading helpers, OAuth) lives in `tiny-mail`; this module
+//! parsing, threading helpers, OAuth) lives in `tiny-mail-core`; this module
 //! is about turning mail into tickets.
 
 pub mod fetch;
@@ -23,7 +23,7 @@ use tiny_auth_client::api::UserSummary;
 pub use ingest::{ingest_mail, Ingested};
 pub use secrets::SecretKey;
 use tiny_core::net::InternalHosts;
-use tiny_mail::MailBackend;
+use tiny_mail_core::MailBackend;
 
 /// Mail-related configuration and shared state of one tiny-crm instance.
 #[derive(Clone)]
@@ -104,7 +104,7 @@ impl MailSettings {
         Self {
             mail_dir: dir.into(),
             secret_key: Some(SecretKey::from_config("test-key-0123456789abcdef0123456789").unwrap()),
-            ..Self::base(Arc::new(tiny_mail::FakeBackend::new()), InternalHosts::Refuse)
+            ..Self::base(Arc::new(tiny_mail_core::FakeBackend::new()), InternalHosts::Refuse)
         }
     }
 
@@ -145,8 +145,8 @@ impl MailSettings {
     }
 
     /// The OAuth provider for a mailbox (test endpoints applied).
-    pub fn provider(&self, auth_kind: &str, tenant: &str) -> Option<tiny_mail::oauth::Provider> {
-        let mut p = tiny_mail::oauth::Provider::for_kind(auth_kind, tenant)?;
+    pub fn provider(&self, auth_kind: &str, tenant: &str) -> Option<tiny_mail_core::oauth::Provider> {
+        let mut p = tiny_mail_core::oauth::Provider::for_kind(auth_kind, tenant)?;
         if let Some((authorize, token)) = &self.oauth_endpoints {
             p.authorize_url = authorize.clone();
             p.token_url = token.clone();
@@ -166,11 +166,11 @@ impl MailSettings {
 /// address checked, and the connection goes to those addresses.
 pub fn real_backend(hosts: InternalHosts) -> Arc<dyn MailBackend> {
     if hosts.allowed() {
-        return Arc::new(tiny_mail::RealBackend::default());
+        return Arc::new(tiny_mail_core::RealBackend::default());
     }
-    Arc::new(tiny_mail::RealBackend::with_resolver(Arc::new(move |host: String, port: u16| {
+    Arc::new(tiny_mail_core::RealBackend::with_resolver(Arc::new(move |host: String, port: u16| {
         Box::pin(async move {
-            tiny_core::net::resolve_checked(&host, port, hosts).await.map_err(|e| tiny_mail::MailError::Connect(e.to_string()))
+            tiny_core::net::resolve_checked(&host, port, hosts).await.map_err(|e| tiny_mail_core::MailError::Connect(e.to_string()))
         })
     })))
 }

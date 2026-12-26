@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block title %}{{ name }} · Tiny Mail{% endblock %}
+{% block content %}
+<section class="suite-panel suite-record" aria-labelledby="rec-title">
+  <div class="suite-panel-body">
+    <div class="is-flex is-align-items-center is-flex-wrap-wrap" style="gap: 0.5rem">
+      <h1 class="title is-4" id="rec-title">{{ name }}</h1>
+      <span class="tag {{ status_class }}">{{ status_label }}</span>
+    </div>
+    <p class="suite-record-meta">{{ provider }}{% if !checked.is_empty() %} · {{ tr.t_var("checked-at", "time", checked.as_str()) }}{% endif %}</p>
+    <p class="mail-prose">{{ summary }}</p>
+    <div class="buttons are-small">
+      <form method="post" action="/domains/{{ id }}/check"><button type="submit" class="button is-small is-link">{{ tr.t("check-now") }}</button></form>
+      <a class="button is-small" href="/domains/{{ id }}/edit">{{ tr.t("change-provider") }}</a>
+      <form method="post" action="/domains/{{ id }}/delete" data-confirm="{{ tr.t_var("domain-delete-confirm", "domain", name.as_str()) }}"><button type="submit" class="button is-small is-light">{{ tr.t("domain-delete") }}</button></form>
+    </div>
+  </div>
+</section>
+
+{% if elsewhere %}
+<div class="notification is-warning is-light py-3 px-4" role="note">
+  <p class="has-text-weight-semibold">{{ tr.t("elsewhere-heading") }}</p>
+  <p class="mail-prose">{{ tr.t("elsewhere-text") }}</p>
+</div>
+{% endif %}
+{% if dkim_open %}
+<div class="notification is-info is-light py-3 px-4" role="note">
+  <p class="mail-prose">{{ tr.t("dkim-open") }} <a href="/domains/{{ id }}/edit">{{ tr.t("dkim-open-link") }}</a></p>
+</div>
+{% endif %}
+
+<section class="suite-panel" aria-labelledby="records-title">
+  <header class="suite-panel-head"><h2 class="suite-panel-title" id="records-title">{{ tr.t("records-heading") }}</h2></header>
+  {% if to_do %}<div class="suite-panel-body"><p class="mail-prose">{{ tr.t("records-how") }}</p></div>{% endif %}
+  <div class="{% if to_do %}suite-panel-split{% endif %}">
+  {% for c in checks %}
+  <div class="mail-check">
+    <div class="mail-check-head"><h3>{{ c.title }}</h3><span class="tag {{ c.state_class }}">{{ c.state_label }}</span></div>
+    <p class="mail-prose">{{ c.text }}</p>
+    {% if !c.remove.is_empty() %}
+    <div class="mail-records"><h4>{{ tr.t("records-remove") }}</h4>
+      {% let old = true %}{% for r in c.remove %}{% include "_record.html" %}{% endfor %}
+    </div>
+    {% endif %}
+    {% if !c.set.is_empty() %}
+    <div class="mail-records"><h4>{{ tr.t("records-set") }}</h4>
+      {% let old = false %}{% for r in c.set %}{% include "_record.html" %}{% endfor %}
+    </div>
+    {% endif %}
+  </div>
+  {% endfor %}
+  </div>
+</section>
+
+{% if !servers.is_empty() %}
+<section class="suite-panel" aria-labelledby="servers-title">
+  <header class="suite-panel-head"><h2 class="suite-panel-title" id="servers-title">{{ tr.t("servers-heading") }}</h2></header>
+  <div class="suite-panel-body"><p class="mail-prose">{{ tr.t("servers-text") }}</p></div>
+  <div class="table-container suite-panel-split">
+    <table class="table is-fullwidth suite-cards">
+      <thead><tr><th scope="col">{{ tr.t("server-for") }}</th><th scope="col">{{ tr.t("server-host") }}</th><th scope="col">{{ tr.t("server-port") }}</th><th scope="col">{{ tr.t("server-security") }}</th></tr></thead>
+      <tbody>{% for s in servers %}<tr><td>{{ s.label }}</td><td><code>{{ s.host }}</code></td><td>{{ s.port }}</td><td>{{ s.security }}</td></tr>{% endfor %}</tbody>
+    </table>
+  </div>
+</section>
+{% endif %}
+{% endblock %}

@@ -2,7 +2,7 @@
 resolver = "2"
 members = [
     "crates/tiny-core",
-    "crates/tiny-mail",
+    "crates/tiny-mail-core",
     "crates/tiny-ui",
     "crates/tiny-crm-api",
     "crates/tiny-crm-client",
@@ -25,6 +25,9 @@ members = [
     "crates/tiny-time-api",
     "crates/tiny-time-client",
     "crates/tiny-time",
+    "crates/tiny-mail-api",
+    "crates/tiny-mail-client",
+    "crates/tiny-mail",
 ]
 
 [workspace.package]
@@ -62,7 +65,7 @@ fundament-files = { git = "https://github.com/haltingdev/fundament", tag = "v0.7
 
 # Suite-internal libraries
 tiny-core = { path = "crates/tiny-core" }
-tiny-mail = { path = "crates/tiny-mail" }
+tiny-mail-core = { path = "crates/tiny-mail-core" }
 tiny-ui = { path = "crates/tiny-ui" }
 tiny-crm-api = { path = "crates/tiny-crm-api" }
 tiny-crm-client = { path = "crates/tiny-crm-client" }
@@ -78,6 +81,8 @@ tiny-files-api = { path = "crates/tiny-files-api" }
 tiny-files-client = { path = "crates/tiny-files-client" }
 tiny-time-api = { path = "crates/tiny-time-api" }
 tiny-time-client = { path = "crates/tiny-time-client" }
+tiny-mail-api = { path = "crates/tiny-mail-api" }
+tiny-mail-client = { path = "crates/tiny-mail-client" }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

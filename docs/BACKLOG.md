@@ -398,10 +398,20 @@ ADR 57, have shipped).
 - [ ] **Contact form** in tiny-crm: a public form to link or embed that
   lands in the triage inbox (ADR 50), with spam protection and a
   privacy notice.
-- [ ] **Calendar and booking page**, a new app; needs a plan first.
-  Start with due dates and absences in one view and a feed to subscribe
-  to; then connect an existing calendar; then a public booking page that
-  creates the contact.
+- [ ] **tiny-mail**, a new app: each person's own email, a domain
+  assistant for DNS, and addresses created in the suite where the
+  operator offers them. In progress: [plans/mail.md](plans/mail.md).
+  The domain assistant is built (ADR 77); next is the provisioning
+  contract, then the mail program. Smaller things that are open:
+  - SPF's limit of ten lookups isn't checked, and a merged record can go
+    over it.
+  - A UI review of the domain pages against generic AI looks (unslop,
+    impeccable), together with the pages for addresses.
+- [ ] **tiny-calendar**, a new app: appointments and team calendars, the
+  suite's due dates and absences in one view, a feed, phones in sync,
+  invitations, and later a public booking page that creates the contact.
+  Proposed in [plans/calendar.md](plans/calendar.md); its open questions
+  need answers first.
 
 - [ ] **Integrations** (in progress:
   [plans/integrations.md](plans/integrations.md); the overview,

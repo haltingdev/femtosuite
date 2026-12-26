@@ -36,8 +36,8 @@ const DROPDOWN_PER_APP: i64 = 4;
 const PAGE_PER_APP: i64 = 25;
 /// Shortest query that is sent out.
 const MIN_CHARS: usize = 2;
-/// Apps that have no records to search.
-const NOT_SEARCHED: &[&str] = &["auth"];
+/// Apps that have no records to search (tiny-mail: until it shows mail).
+const NOT_SEARCHED: &[&str] = &["auth", "mail"];
 
 pub(crate) fn http() -> &'static reqwest::Client {
     static CLIENT: std::sync::OnceLock<reqwest::Client> = std::sync::OnceLock::new();

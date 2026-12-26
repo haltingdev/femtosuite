@@ -10,7 +10,7 @@ use std::sync::Arc;
 use serde_json::{json, Value};
 use tiny_crm_client::api::{BillingDetails, CreateCompany, MailboxInput};
 use tiny_crm_client::TinyCrmClient;
-use tiny_mail::FakeBackend;
+use tiny_mail_core::FakeBackend;
 
 #[tokio::test]
 async fn overdue_invoices_get_three_reminder_levels() {

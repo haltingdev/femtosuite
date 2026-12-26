@@ -52,8 +52,8 @@ pub fn start(settings: &MailSettings, mailbox: &Mailbox, caller: &str) -> Result
     if mailbox.oauth_client_id.trim().is_empty() || !mailbox.has_oauth_client_secret {
         return Err(OAuthError::NoClient);
     }
-    let (verifier, challenge) = tiny_mail::oauth::pkce_pair();
-    let state = tiny_mail::oauth::random_state();
+    let (verifier, challenge) = tiny_mail_core::oauth::pkce_pair();
+    let state = tiny_mail_core::oauth::random_state();
     {
         let mut pending = settings.oauth_pending.lock().unwrap();
         pending.retain(|_, p| p.created.elapsed() < STATE_TTL);
@@ -79,7 +79,7 @@ pub async fn finish(pool: &SqlitePool, settings: &MailSettings, state: &str, cod
         .await
         .map_err(|e| OAuthError::Provider(e.to_string()))?;
     let client_secret = open_opt(key, mailbox.id, "oauth_client_secret", &sealed_secret).map_err(|e| OAuthError::Secret(e.to_string()))?;
-    let tokens = tiny_mail::oauth::exchange_code(
+    let tokens = tiny_mail_core::oauth::exchange_code(
         &settings.http,
         &provider,
         &mailbox.oauth_client_id,
@@ -95,7 +95,7 @@ pub async fn finish(pool: &SqlitePool, settings: &MailSettings, state: &str, cod
         .clone()
         .filter(|t| !t.is_empty())
         .ok_or_else(|| OAuthError::Provider("no refresh token returned (offline access not granted)".into()))?;
-    let account = tokens.id_token.as_deref().and_then(tiny_mail::oauth::id_token_email).unwrap_or_default();
+    let account = tokens.id_token.as_deref().and_then(tiny_mail_core::oauth::id_token_email).unwrap_or_default();
     let sealed = seal_opt(key, mailbox.id, "oauth_refresh_token", &refresh).map_err(|e| OAuthError::Secret(e.to_string()))?;
     sqlx::query(
         "UPDATE mailboxes SET oauth_refresh_token_enc = ?, oauth_account = ?, needs_reconnect = 0, last_error = ''

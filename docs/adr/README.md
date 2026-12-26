@@ -97,4 +97,4 @@ is then marked done.
 | 74 | [Security review before opening: no script from elsewhere, a content policy, and limits that hold under load](0074-security-review-before-opening.md) | accepted · amended by 76 |
 | 75 | [Security review, second round: tokens kept as hashes, reads as the person, deleted mail gone, MCP behind a proxy](0075-security-fixes-second-round.md) | accepted |
 | 76 | [Security review, the decisions: a domain of the suite's own, staff mail confirmed by the server, no internal addresses, tighter defaults](0076-security-decisions-before-opening.md) | accepted |
-
+| 77 | [tiny-mail: an app of its own, starting with the domain assistant](0077-tiny-mail-domain-assistant.md) | accepted |

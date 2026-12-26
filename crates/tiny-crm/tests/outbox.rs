@@ -10,7 +10,7 @@ use sqlx::SqlitePool;
 use tiny_crm::mail::outbox::{post_message, process_due, retry, Author, MAX_ATTEMPTS};
 use tiny_crm::mail::{ingest_mail, mailboxes, Ingested, MailSettings};
 use tiny_crm_api::{CreateMessage, Mailbox, MailboxInput, Message};
-use tiny_mail::{FakeBackend, MailError};
+use tiny_mail_core::{FakeBackend, MailError};
 
 struct Env {
     pool: SqlitePool,

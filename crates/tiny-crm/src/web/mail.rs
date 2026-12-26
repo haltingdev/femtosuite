@@ -93,7 +93,7 @@ pub(super) async fn dev_mail_submit(
             None => subject = format!("{subject} [#{tid}]"),
         }
         if input.subject.trim().is_empty() {
-            subject = tiny_mail::thread::reply_subject(&ticket.subject, tid);
+            subject = tiny_mail_core::thread::reply_subject(&ticket.subject, tid);
         }
     }
     let nonce: u64 = rand_nonce();

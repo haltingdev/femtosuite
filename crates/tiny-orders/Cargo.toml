@@ -45,7 +45,7 @@ tiny-orders-client.workspace = true
 tiny-auth = { path = "../tiny-auth" } # ingest_auth.rs boots a real auth server
 tiny-auth-api.workspace = true
 quick-xml = "0.42" # einvoice_cases.rs: the XML is well-formed
-tiny-mail.workspace = true # invoice_send.rs: the fake mail backend
+tiny-mail-core.workspace = true # invoice_send.rs: the fake mail backend
 tiny-files = { path = "../tiny-files" } # attachments.rs boots tiny-files
 tiny-files-client.workspace = true
 

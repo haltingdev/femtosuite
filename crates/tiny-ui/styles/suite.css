@@ -97,6 +97,7 @@ html[data-theme] {
 [data-app="wiki"]     { --suite-signal: #8b5cf6; --suite-signal-ink: #6d3fd6; }
 [data-app="files"]    { --suite-signal: #14a3b8; --suite-signal-ink: #0b7d8f; }
 [data-app="time"]     { --suite-signal: #e0662d; --suite-signal-ink: #b84a16; }
+[data-app="mail"]     { --suite-signal: #d6478f; --suite-signal-ink: #b02a70; }
 
 /* ---- 2. Base ----------------------------------------------------------- */
 
@@ -2174,6 +2175,35 @@ td.files-num { font-family: var(--suite-mono); font-size: 0.8125rem; }
 }
 .admin-about { display: block; max-width: 60ch; font-weight: 400; color: var(--suite-muted); }
 .settings-access .tag { vertical-align: baseline; }
+
+/* ---- tiny-mail (ADR 77) ---- */
+.mail-form { display: grid; gap: 1rem; padding: 1rem; max-width: 44rem; }
+.mail-form .field { margin: 0; }
+.mail-form .help { max-width: 65ch; }
+.mail-form textarea { font-family: var(--bulma-family-code); font-size: 0.8125rem; }
+.mail-prose { max-width: 70ch; }
+.mail-check + .mail-check { border-top: 1px solid var(--suite-rule); }
+.mail-check { padding: 1rem; }
+.mail-check-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-bottom: 0.25rem; }
+.mail-check-head h3 { font-weight: 600; color: var(--suite-strong); }
+.mail-records { margin: 0.75rem 0 0; }
+.mail-records h4 { font-size: 0.8125rem; font-weight: 600; color: var(--suite-strong); margin-bottom: 0.375rem; }
+.mail-record {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 0.375rem 1rem;
+  align-items: start;
+  padding: 0.625rem 0.75rem;
+  margin: 0 0 0.5rem;
+  border: 1px solid var(--suite-divider);
+  border-radius: var(--suite-radius);
+  background: var(--suite-subtle);
+}
+.mail-record dt { color: var(--suite-muted); font-size: 0.8125rem; line-height: 1.75rem; }
+.mail-record dd { display: flex; align-items: flex-start; gap: 0.5rem; min-width: 0; margin: 0; }
+.mail-record code { background: none; padding: 0.25rem 0; color: var(--suite-strong); overflow-wrap: anywhere; min-width: 0; }
+.mail-record .button { margin-left: auto; flex: none; }
+.mail-record.is-old { background: none; }
 
 /* ---- tiny-time (ADR 38) ---- */
 .time-head { flex-wrap: wrap; gap: 0.5rem 1rem; }

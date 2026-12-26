@@ -78,6 +78,7 @@ cap-files-delete = Dateien endgültig löschen (Papierkorb leeren)
 cap-time-entries-approve = Alle Zeiten sehen und Wochen freigeben
 cap-time-pay-read = Bezahlung, Abwesenheiten und Monatsabrechnungen aller sehen
 cap-time-settings-manage = Wochenfreigabe und Rundung ändern
+cap-mail-domains-manage = Mail-Domains einrichten und ihre DNS-Einträge prüfen
 
 # Validierungs-Fehlercodes (i18n Schritt 5) — der Schlüssel IST der
 # stabile Code, den die API zurückgibt; { } markiert Argumente.

@@ -18,7 +18,7 @@
 
 use sqlx::SqlitePool;
 use tiny_crm_api::Mailbox;
-use tiny_mail::MailError;
+use tiny_mail_core::MailError;
 
 use super::logins::{login_for, mark_needs_reconnect, LoginError};
 use super::{ingest_mail, Ingested, MailSettings};
@@ -152,7 +152,7 @@ async fn fetch_session(
     pool: &SqlitePool,
     settings: &MailSettings,
     mailbox: &Mailbox,
-    session: &mut dyn tiny_mail::ImapSession,
+    session: &mut dyn tiny_mail_core::ImapSession,
 ) -> Result<FetchReport, FetchError> {
     let folder = session.select(&mailbox.imap_folder).await.map_err(FetchError::Mail)?;
     let (stored_validity, mut last_uid): (i64, i64) = sqlx::query_as("SELECT uidvalidity, last_uid FROM mailboxes WHERE id = ?")

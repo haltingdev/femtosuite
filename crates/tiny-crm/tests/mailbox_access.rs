@@ -153,7 +153,7 @@ async fn world(tag: &str) -> World {
     let pool = tiny_core::db::init_pool(&format!("sqlite:{}", dir.join("crm.db").display()), tiny_crm::migrator()).await.unwrap();
     // The mailboxes here are on `localhost`, as with a mail server on the same host.
     let settings = MailSettings::for_tests(dir.join("mail"))
-        .with_backend(Arc::new(tiny_mail::FakeBackend::new()))
+        .with_backend(Arc::new(tiny_mail_core::FakeBackend::new()))
         .with_internal_hosts(tiny_core::net::InternalHosts::Allow);
     let key = settings.secret_key.clone();
     let restricted = mailboxes::create(&pool, key.as_ref(), &mailbox("Board", "board@example.com", "members", vec![2])).await.unwrap();

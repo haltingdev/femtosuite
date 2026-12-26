@@ -11,7 +11,7 @@
 use sha2::{Digest, Sha256};
 use sqlx::SqlitePool;
 use tiny_crm_api::Mailbox;
-use tiny_mail::{thread, Addr, ParsedMail};
+use tiny_mail_core::{thread, Addr, ParsedMail};
 
 use super::{raw, MailSettings};
 
@@ -36,13 +36,13 @@ pub enum Ingested {
 
 /// Import one raw mail that arrived in `mailbox`.
 pub async fn ingest_mail(pool: &SqlitePool, settings: &MailSettings, mailbox: &Mailbox, raw_mail: &[u8]) -> anyhow::Result<Ingested> {
-    let Some(mail) = tiny_mail::parse(raw_mail) else {
+    let Some(mail) = tiny_mail_core::parse(raw_mail) else {
         return Ok(dropped(mailbox, "unparseable", None, ""));
     };
 
     // 2. Noise: never a ticket, never a contact.
     let own: Vec<String> = sqlx::query_scalar("SELECT lower(address) FROM mailboxes").fetch_all(pool).await?;
-    if let Some(reason) = tiny_mail::classify(&mail, &own) {
+    if let Some(reason) = tiny_mail_core::classify(&mail, &own) {
         return Ok(dropped(mailbox, reason.as_str(), mail.from.as_ref(), &mail.subject));
     }
     let from = mail.from.clone().expect("classify drops mail without a sender");

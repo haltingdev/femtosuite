@@ -1,0 +1,16 @@
+[package]
+name = "tiny-mail-client"
+description = "Typed HTTP client for tiny-mail's REST API"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+reqwest = { version = "0.13.5", features = ["json", "rustls"] }
+serde.workspace = true
+serde_json.workspace = true
+tiny-core.workspace = true
+tiny-mail-api.workspace = true
+
+[lints]
+workspace = true

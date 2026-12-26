@@ -48,6 +48,11 @@ time.{$TINY_DOMAIN} {
 	reverse_proxy time:3004
 }
 
+mail.{$TINY_DOMAIN} {
+	import common
+	reverse_proxy mail:3007
+}
+
 orders.{$TINY_DOMAIN} {
 	import common
 	reverse_proxy orders:3002

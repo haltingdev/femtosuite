@@ -19,8 +19,8 @@
 //!   callers respond as if no mail was sent (anti-enumeration,
 //!   ADR 17) while logging the failure loudly. Startup warns.
 
-pub use tiny_mail::SmtpTls;
-use tiny_mail::{OutgoingMail, SmtpAuth, SmtpConfig};
+pub use tiny_mail_core::SmtpTls;
+use tiny_mail_core::{OutgoingMail, SmtpAuth, SmtpConfig};
 
 /// A sent mail, returned so dev-mode UIs can display it.
 #[derive(Debug, Clone)]
@@ -87,7 +87,7 @@ impl Mailer {
         };
         // Build once up front so a bad host fails at startup, not on
         // the first sign-in mail.
-        tiny_mail::smtp::transport(&config).map_err(|e| e.to_string())?;
+        tiny_mail_core::smtp::transport(&config).map_err(|e| e.to_string())?;
         Ok(Self { transport: Transport::Smtp(config), from: from.to_string() })
     }
 
@@ -128,7 +128,7 @@ impl Mailer {
                     body: body.to_string(),
                     ..Default::default()
                 };
-                tiny_mail::smtp::send(config, &out).await.map_err(|e| format!("smtp send: {e}"))?;
+                tiny_mail_core::smtp::send(config, &out).await.map_err(|e| format!("smtp send: {e}"))?;
                 tracing::info!("sent mail to {to}: {subject}");
             }
             Transport::Dev => {

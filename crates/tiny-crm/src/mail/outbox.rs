@@ -13,8 +13,8 @@
 use sqlx::SqlitePool;
 use tiny_auth_client::Caller;
 use tiny_crm_api::{CreateMessage, Mailbox, Message, TicketWithContact};
-use tiny_mail::smtp::OutgoingMail;
-use tiny_mail::thread::{new_message_id, reply_references, reply_subject};
+use tiny_mail_core::smtp::OutgoingMail;
+use tiny_mail_core::thread::{new_message_id, reply_references, reply_subject};
 
 use super::logins::{login_for, mark_needs_reconnect, LoginError};
 use super::MailSettings;
@@ -315,7 +315,9 @@ pub async fn send_from(pool: &SqlitePool, settings: &MailSettings, mailbox: &Mai
             mark_needs_reconnect(pool, settings, mailbox.id, &msg).await;
             return Err(SendError::Login(msg));
         }
-        Err(e @ (tiny_mail::MailError::Rejected(_) | tiny_mail::MailError::Invalid(_))) => return Err(SendError::Permanent(e.to_string())),
+        Err(e @ (tiny_mail_core::MailError::Rejected(_) | tiny_mail_core::MailError::Invalid(_))) => {
+            return Err(SendError::Permanent(e.to_string()))
+        }
         Err(e) => return Err(SendError::Other(e.to_string())),
     }
     if mailbox.append_sent {
@@ -329,10 +331,10 @@ pub async fn send_from(pool: &SqlitePool, settings: &MailSettings, mailbox: &Mai
 
 async fn append_sent(
     settings: &MailSettings,
-    imap: &tiny_mail::ImapConfig,
+    imap: &tiny_mail_core::ImapConfig,
     folder: &str,
     mail: &OutgoingMail,
-) -> Result<(), tiny_mail::MailError> {
+) -> Result<(), tiny_mail_core::MailError> {
     let raw = mail.to_bytes()?;
     let mut session = settings.backend.open_imap(imap).await?;
     let r = session.append(folder, &raw).await;

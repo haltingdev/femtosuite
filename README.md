@@ -25,6 +25,7 @@ Larger changes start as a plan in [docs/plans/](docs/plans/README.md)
 | **tiny-wiki** | book-open | 3005 | Team wiki in Markdown with revisions, templates and public share links; `[[crm:contact:12]]` links into the suite, and records show the pages that mention them (ADR 34) |
 | **tiny-files** | folder | 3006 | Documents in folders; contents on S3 (any S3-compatible storage, RustFS locally) or a local folder, stored once per content, with a size limit and a quota (ADR 36); versions, trash, thumbnails, and attachments on any suite record (ADR 45) |
 | **tiny-time** | clock | 3004 | Time tracking: a week grid per person, a timer, entries on tiny-projects projects and tasks, weekly submission with optional approval, reports (ADR 38) |
+| **tiny-mail** | mail | 3007 | Mail domains: which DNS records a domain needs for its mail provider, what is missing, and a daily check that tells the admins when one disappears (ADR 77). The mail program follows |
 | **tiny-auth** | lock | 3003 | Stack auth (ADR 17): magic links + 6-digit codes, sessions, invite-only accounts; every other app validates against it |
 
 ## Workspace layout
@@ -33,7 +34,7 @@ Larger changes start as a plan in [docs/plans/](docs/plans/README.md)
 crates/
 ├── tiny-core            # Shared infrastructure for all suite apps
 ├── tiny-ui              # Shared design language + components (Bulma, app picker), served by every app
-├── tiny-mail            # Shared mail code: SMTP sending, IMAP fetching, MIME parsing, threading
+├── tiny-mail-core       # Shared mail code: SMTP sending, IMAP fetching, MIME parsing, threading, DNS checks for a mail domain
 ├── tiny-crm-api         # tiny-crm's REST contract types
 ├── tiny-crm-client      # Typed HTTP client for tiny-crm (interop library)
 ├── tiny-crm             # App 1: CRM + support/mail (web UI, REST API, MCP)
@@ -46,6 +47,9 @@ crates/
 ├── tiny-wiki-api        # tiny-wiki's REST contract types, suite link syntax
 ├── tiny-wiki-client     # Typed HTTP client for tiny-wiki
 ├── tiny-wiki            # App 5: team wiki with links into the suite
+├── tiny-mail-api        # tiny-mail's REST contract types
+├── tiny-mail-client     # Typed HTTP client for tiny-mail
+├── tiny-mail            # Mail: the domain assistant (web UI, REST API, MCP)
 ├── tiny-auth-api        # tiny-auth's REST contract types
 ├── tiny-auth-client     # Session validation client + axum auth middleware
 └── tiny-auth            # App 4: stack auth (web UI, REST API)
@@ -55,7 +59,7 @@ crates/
 |-------|------|---------|
 | `tiny-core` | library | Shared infra: `AppError`, `HealthResponse`, `TINY_*` env config, SQLite pool setup, tracing init, `ApiError` for API clients |
 | `tiny-ui` | library | The suite's design language: vendored Bulma + thin theme layer, embedded and served by every app — one stylesheet, zero drift |
-| `tiny-mail` | library | Mail plumbing shared by tiny-auth and tiny-crm: SMTP sending (TLS rules of ADR 27), IMAP fetching, MIME parsing, noise filter, threading and quote stripping |
+| `tiny-mail-core` | library | Mail plumbing shared by tiny-auth and tiny-crm: SMTP sending (TLS rules of ADR 27), IMAP fetching, MIME parsing, noise filter, threading and quote stripping, DNS checks for a mail domain |
 | `tiny-<app>-api` | library | The app's request/response types + input validation. Used by the server **and** all clients, so the contract cannot drift |
 | `tiny-<app>-client` | library | Typed reqwest client for the app's REST API. How other suite apps interop with it |
 | `tiny-<app>` | app (lib + bin) | The application itself; the lib target allows in-process embedding in tests |
@@ -315,7 +319,7 @@ All apps at once, in one terminal (builds once, output prefixed by
 app, Ctrl+C stops all):
 
 ```bash
-scripts/dev.sh                # crm, projects, orders, time, wiki, files; auth off
+scripts/dev.sh                # crm, projects, orders, time, wiki, files, mail; auth off
 scripts/dev.sh --with-auth    # plus tiny-auth (admin@example.com), auth enforced
 scripts/dev.sh crm wiki       # only some apps
 ```
@@ -715,6 +719,36 @@ look. Web UI at `/`, REST API at `/api/v1`, MCP at `/mcp`
 | GET    | `/api/v1/holidays?year=&state=` | Public holidays of a German state |
 | GET    | `/api/v1/worktime/{user}/{2026-11}` | Working-time sheet with ArbZG warnings; `…/csv` as CSV |
 
+## tiny-mail
+
+Mail for the org's own domain (ADR 77, [plan](docs/plans/mail.md)). So
+far it is the **domain assistant**: people holding `mail.domains.manage`
+(admins have it) add a domain and pick the mail provider or enter what it
+asks for. The page then shows, for receiving, SPF, DKIM and DMARC, what is
+right, what is missing and what has to go, with copy buttons, and warns
+when mail arrives somewhere else today. Nothing is changed in DNS, and no
+host found there is contacted.
+
+It looks again every half hour during the setup and once a day after
+that. When a record that was right is gone, all admins get a mail in
+their language, sent by tiny-auth. Presets are data in
+`crates/tiny-mail/src/presets.rs`; add a provider only with the values
+from its own help pages.
+
+### REST API
+
+Everything but `health` and `commands` needs `mail.domains.manage`.
+
+| Method | Path | Description |
+|--------|------|-------------|
+| GET    | `/api/v1/health` | Health check |
+| GET    | `/api/v1/providers` | The presets: what each asks the org for, and its IMAP and SMTP servers |
+| GET/POST | `/api/v1/domains` | All domains with the last check / add one: `{"name", "provider", "mx"?, "spf"?, "dkim"?}` |
+| GET/PUT/DELETE | `/api/v1/domains/{id}` | One domain / change its provider or records / forget it (DNS and mail stay as they are) |
+| POST   | `/api/v1/domains/{id}/check` | Look at the DNS records now |
+
+MCP tools at `/mcp`: `list_mail_domains`, `check_mail_domain`.
+
 ## Suite-wide search
 
 A search bar in every app's navbar (ADR 35) searches all apps at once:
@@ -936,6 +970,9 @@ stacks.
   `TINY_STACK_SECRET` (applied automatically by the client wrappers).
   The secret is not an admin credential (ADR 24) and is refused on
   requests that came through a reverse proxy (ADR 68).
+- **Notices to the admins** (ADR 77): `POST /api/v1/admin-notice`, only
+  with the stack secret, mails a plain text to every admin in their
+  language. tiny-mail uses it when a DNS record disappears.
 - **Fail closed**: if tiny-auth is unreachable, apps reject requests
   (401 API / redirect to login) — unlike data interop, which degrades
   gracefully. Health endpoints stay open for the app picker.

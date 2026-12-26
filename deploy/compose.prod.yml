@@ -40,6 +40,7 @@ x-prod-env: &prod-env
   TINY_WIKI_PUBLIC_URL: https://wiki.${TINY_DOMAIN}
   TINY_FILES_PUBLIC_URL: https://files.${TINY_DOMAIN}
   TINY_TIME_PUBLIC_URL: https://time.${TINY_DOMAIN}
+  TINY_MAIL_PUBLIC_URL: https://mail.${TINY_DOMAIN}
   # Session cookie (tiny-auth) and language cookie (every app) are
   # shared across the subdomains (ADR 23, ADR 30).
   TINY_COOKIE_DOMAIN: ${TINY_DOMAIN}
@@ -99,6 +100,11 @@ services:
       TINY_FILES_TRASH_DAYS: ${TINY_FILES_TRASH_DAYS:-30}
 
   time:
+    <<: *prod-app
+    environment:
+      <<: *prod-env
+
+  mail:
     <<: *prod-app
     environment:
       <<: *prod-env

@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}{% if id.is_some() %}{{ form.name }}{% else %}{{ tr.t("domain-add") }}{% endif %} · Tiny Mail{% endblock %}
+{% block content %}
+<h1 class="title is-4">{% if id.is_some() %}{{ tr.t_var("domain-edit-heading", "domain", form.name.as_str()) }}{% else %}{{ tr.t("domain-add") }}{% endif %}</h1>
+<section class="suite-panel" aria-label="{{ tr.t("field-provider") }}">
+  <form method="post" action="{% if let Some(id) = id %}/domains/{{ id }}/edit{% else %}/domains{% endif %}" class="mail-form">
+    {% if !error.is_empty() %}<p class="notification is-danger is-light py-2 px-3 mb-0" role="alert">{{ error }}</p>{% endif %}
+    {% if id.is_none() %}
+    <div class="field">
+      <label class="label" for="d-name">{{ tr.t("field-domain") }}</label>
+      <input class="input" id="d-name" name="name" value="{{ form.name }}" required autofocus autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="d-name-help">
+      <p class="help" id="d-name-help">{{ tr.t("domain-name-help") }}</p>
+    </div>
+    {% endif %}
+    <div class="field">
+      <label class="label" for="d-provider">{{ tr.t("field-provider") }}</label>
+      <div class="select"><select id="d-provider" name="provider" required data-provider aria-describedby="d-provider-help">
+        <option value="">{{ tr.t("provider-choose") }}</option>
+        {% for p in providers %}<option value="{{ p.id }}" data-asks="{{ p.asks }}"{% if p.selected %} selected{% endif %}>{{ p.name }}</option>{% endfor %}
+      </select></div>
+      <p class="help" id="d-provider-help">{{ tr.t("provider-help") }}</p>
+    </div>
+    <div class="field" data-ask="mx">
+      <label class="label" for="d-mx">{{ tr.t("field-mx") }}</label>
+      <textarea class="textarea" id="d-mx" name="mx" rows="3" spellcheck="false" placeholder="10 mx1.example.com" aria-describedby="d-mx-help">{{ form.mx }}</textarea>
+      <p class="help" id="d-mx-help">{{ tr.t("mx-help") }}</p>
+    </div>
+    <div class="field" data-ask="spf">
+      <label class="label" for="d-spf">{{ tr.t("field-spf") }}</label>
+      <textarea class="textarea" id="d-spf" name="spf" rows="2" spellcheck="false" placeholder="v=spf1 include:spf.example.com ~all" aria-describedby="d-spf-help">{{ form.spf }}</textarea>
+      <p class="help" id="d-spf-help">{{ tr.t("spf-help") }}</p>
+    </div>
+    <div class="field" data-ask="dkim">
+      <label class="label" for="d-dkim">{{ tr.t("field-dkim") }}</label>
+      <textarea class="textarea" id="d-dkim" name="dkim" rows="4" spellcheck="false" placeholder="key1._domainkey key1.example.com" aria-describedby="d-dkim-help">{{ form.dkim }}</textarea>
+      <p class="help" id="d-dkim-help">{{ tr.t("dkim-help") }}</p>
+    </div>
+    <div class="buttons mb-0">
+      <button type="submit" class="button is-link">{% if id.is_some() %}{{ tr.t("save-and-check") }}{% else %}{{ tr.t("add-and-check") }}{% endif %}</button>
+      <a class="button is-light" href="{% if let Some(id) = id %}/domains/{{ id }}{% else %}/domains{% endif %}">{{ tr.t("cancel") }}</a>
+    </div>
+  </form>
+</section>
+{% endblock %}

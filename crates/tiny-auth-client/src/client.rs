@@ -273,6 +273,32 @@ impl AuthClient {
         resp.json().await.map(Some).map_err(|e| ApiError::Decode(e.to_string()))
     }
 
+    /// Mail a notice to every admin, through tiny-auth (ADR 77), with
+    /// the stack secret. Returns how many got it; `Ok(None)` when auth
+    /// is off or no secret is set.
+    pub async fn notify_admins(&self, notice: &tiny_auth_api::AdminNotice) -> Result<Option<usize>, ApiError> {
+        let Some(secret) = self.stack_secret.as_deref().filter(|s| !s.is_empty()) else {
+            return Ok(None);
+        };
+        if !self.enabled {
+            return Ok(None);
+        }
+        let resp = self
+            .http
+            .post(format!("{}/api/v1/admin-notice", self.base_url))
+            .bearer_auth(secret)
+            .json(notice)
+            .send()
+            .await
+            .map_err(|e| ApiError::Transport(e.to_string()))?;
+        let status = resp.status();
+        if !status.is_success() {
+            let body = resp.text().await.unwrap_or_default();
+            return Err(ApiError::Status { status: status.as_u16(), body });
+        }
+        resp.json::<tiny_auth_api::NoticeSent>().await.map(|n| Some(n.sent)).map_err(|e| ApiError::Decode(e.to_string()))
+    }
+
     /// The org settings (plan settings.md): a public read, no secret
     /// needed. `Ok(None)` when auth is off (dev mode).
     pub async fn org_settings(&self) -> Result<Option<tiny_auth_api::OrgSettings>, ApiError> {

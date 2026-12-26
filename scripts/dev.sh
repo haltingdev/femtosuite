@@ -4,7 +4,7 @@
 #   scripts/dev.sh                  # every app, auth off
 #   scripts/dev.sh --with-auth      # every app plus tiny-auth, auth enforced
 #   scripts/dev.sh crm wiki         # only these apps
-#                                   # (crm projects orders time wiki files auth)
+#                                   # (crm projects orders time wiki files mail auth)
 #
 # Builds once, then runs the binaries side by side with their output
 # prefixed by app. Ctrl+C stops them all. Data stays in the usual
@@ -26,6 +26,7 @@ APPS=(
   "wiki 3005 tiny-wiki"
   "files 3006 tiny-files"
   "time 3004 tiny-time"
+  "mail 3007 tiny-mail"
 )
 AUTH="auth 3003 tiny-auth"
 

@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}{{ tr.t("nav-domains") }} · Tiny Mail{% endblock %}
+{% block content %}
+<h1 class="title is-4">{{ tr.t("nav-domains") }}</h1>
+<p class="has-text-grey mb-4 mail-prose">{{ tr.t("domains-intro") }}</p>
+<section class="suite-panel" aria-labelledby="list-title">
+  <header class="suite-panel-head">
+    <h2 class="suite-panel-title" id="list-title">{{ tr.t("domains-all") }}</h2>
+    <span class="suite-panel-meta">{{ domains.len() }}</span>
+    <div class="suite-panel-actions">
+      <a class="button is-small is-link" href="/domains/new"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-plus"/></svg>{{ tr.t("domain-add") }}</a>
+    </div>
+  </header>
+  {% if domains.is_empty() %}
+  <p class="suite-empty mail-prose">{{ tr.t("domains-empty") }}</p>
+  {% else %}
+  <div class="table-container">
+    <table class="table is-fullwidth is-hoverable suite-cards">
+      <thead><tr>
+        <th scope="col">{{ tr.t("field-domain") }}</th>
+        <th scope="col">{{ tr.t("field-provider") }}</th>
+        <th scope="col">{{ tr.t("field-status") }}</th>
+        <th scope="col">{{ tr.t("field-checked") }}</th>
+      </tr></thead>
+      <tbody>
+        {% for d in domains %}
+        <tr>
+          <td><a href="/domains/{{ d.id }}">{{ d.name }}</a></td>
+          <td>{{ d.provider }}</td>
+          <td><span class="tag {{ d.status_class }}">{{ d.status_label }}</span></td>
+          <td>{{ d.checked }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+</section>
+{% endblock %}

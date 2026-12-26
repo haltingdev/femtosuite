@@ -13,7 +13,7 @@ use tiny_crm::mail::fetch::{fetch_mailbox, FetchError};
 use tiny_crm::mail::secrets::SecretKey;
 use tiny_crm::mail::{mailboxes, oauth_flow, startup_secret_guard, MailSettings};
 use tiny_crm_api::{Mailbox, MailboxInput};
-use tiny_mail::FakeBackend;
+use tiny_mail_core::FakeBackend;
 
 const PASSWORD: &str = "correct-horse-battery";
 
@@ -291,17 +291,21 @@ async fn a_huge_references_header_is_imported() {
 /// A backend that panics while opening one account's mailbox.
 struct PanickyBackend(FakeBackend);
 
-impl tiny_mail::MailBackend for PanickyBackend {
-    fn open_imap<'a>(&'a self, config: &'a tiny_mail::ImapConfig) -> tiny_mail::BoxFut<'a, Box<dyn tiny_mail::ImapSession>> {
+impl tiny_mail_core::MailBackend for PanickyBackend {
+    fn open_imap<'a>(&'a self, config: &'a tiny_mail_core::ImapConfig) -> tiny_mail_core::BoxFut<'a, Box<dyn tiny_mail_core::ImapSession>> {
         if config.host == "panics.test" {
             panic!("a bug in fetching this mailbox");
         }
         self.0.open_imap(config)
     }
-    fn send<'a>(&'a self, config: &'a tiny_mail::SmtpConfig, mail: &'a tiny_mail::OutgoingMail) -> tiny_mail::BoxFut<'a, ()> {
+    fn send<'a>(
+        &'a self,
+        config: &'a tiny_mail_core::SmtpConfig,
+        mail: &'a tiny_mail_core::OutgoingMail,
+    ) -> tiny_mail_core::BoxFut<'a, ()> {
         self.0.send(config, mail)
     }
-    fn check_smtp<'a>(&'a self, config: &'a tiny_mail::SmtpConfig) -> tiny_mail::BoxFut<'a, ()> {
+    fn check_smtp<'a>(&'a self, config: &'a tiny_mail_core::SmtpConfig) -> tiny_mail_core::BoxFut<'a, ()> {
         self.0.check_smtp(config)
     }
 }
@@ -338,55 +342,59 @@ async fn one_broken_mailbox_does_not_stop_the_others() {
 }
 
 /// A backend whose IMAP server stops answering while `stalled` is set:
-/// SELECT ends the way tiny-mail ends a command that ran out of time.
+/// SELECT ends the way tiny-mail-core ends a command that ran out of time.
 struct StallingBackend {
     inner: FakeBackend,
     stalled: Arc<std::sync::atomic::AtomicBool>,
 }
 
 struct StallingSession {
-    inner: Box<dyn tiny_mail::ImapSession>,
+    inner: Box<dyn tiny_mail_core::ImapSession>,
     stalled: Arc<std::sync::atomic::AtomicBool>,
 }
 
-impl tiny_mail::MailBackend for StallingBackend {
-    fn open_imap<'a>(&'a self, config: &'a tiny_mail::ImapConfig) -> tiny_mail::BoxFut<'a, Box<dyn tiny_mail::ImapSession>> {
+impl tiny_mail_core::MailBackend for StallingBackend {
+    fn open_imap<'a>(&'a self, config: &'a tiny_mail_core::ImapConfig) -> tiny_mail_core::BoxFut<'a, Box<dyn tiny_mail_core::ImapSession>> {
         Box::pin(async move {
             let inner = self.inner.open_imap(config).await?;
-            Ok(Box::new(StallingSession { inner, stalled: self.stalled.clone() }) as Box<dyn tiny_mail::ImapSession>)
+            Ok(Box::new(StallingSession { inner, stalled: self.stalled.clone() }) as Box<dyn tiny_mail_core::ImapSession>)
         })
     }
-    fn send<'a>(&'a self, config: &'a tiny_mail::SmtpConfig, mail: &'a tiny_mail::OutgoingMail) -> tiny_mail::BoxFut<'a, ()> {
+    fn send<'a>(
+        &'a self,
+        config: &'a tiny_mail_core::SmtpConfig,
+        mail: &'a tiny_mail_core::OutgoingMail,
+    ) -> tiny_mail_core::BoxFut<'a, ()> {
         self.inner.send(config, mail)
     }
-    fn check_smtp<'a>(&'a self, config: &'a tiny_mail::SmtpConfig) -> tiny_mail::BoxFut<'a, ()> {
+    fn check_smtp<'a>(&'a self, config: &'a tiny_mail_core::SmtpConfig) -> tiny_mail_core::BoxFut<'a, ()> {
         self.inner.check_smtp(config)
     }
 }
 
-impl tiny_mail::ImapSession for StallingSession {
-    fn select<'a>(&'a mut self, folder: &'a str) -> tiny_mail::BoxFut<'a, tiny_mail::backend::FolderState> {
+impl tiny_mail_core::ImapSession for StallingSession {
+    fn select<'a>(&'a mut self, folder: &'a str) -> tiny_mail_core::BoxFut<'a, tiny_mail_core::backend::FolderState> {
         if self.stalled.load(std::sync::atomic::Ordering::SeqCst) {
-            return Box::pin(async { Err(tiny_mail::MailError::Connect("imap: SELECT timed out after 60 s".into())) });
+            return Box::pin(async { Err(tiny_mail_core::MailError::Connect("imap: SELECT timed out after 60 s".into())) });
         }
         self.inner.select(folder)
     }
-    fn list_after<'a>(&'a mut self, after_uid: u32) -> tiny_mail::BoxFut<'a, Vec<tiny_mail::backend::RemoteMessage>> {
+    fn list_after<'a>(&'a mut self, after_uid: u32) -> tiny_mail_core::BoxFut<'a, Vec<tiny_mail_core::backend::RemoteMessage>> {
         self.inner.list_after(after_uid)
     }
-    fn fetch<'a>(&'a mut self, uid: u32) -> tiny_mail::BoxFut<'a, Vec<u8>> {
+    fn fetch<'a>(&'a mut self, uid: u32) -> tiny_mail_core::BoxFut<'a, Vec<u8>> {
         self.inner.fetch(uid)
     }
-    fn mark_seen<'a>(&'a mut self, uid: u32) -> tiny_mail::BoxFut<'a, ()> {
+    fn mark_seen<'a>(&'a mut self, uid: u32) -> tiny_mail_core::BoxFut<'a, ()> {
         self.inner.mark_seen(uid)
     }
-    fn move_to<'a>(&'a mut self, uid: u32, folder: &'a str) -> tiny_mail::BoxFut<'a, ()> {
+    fn move_to<'a>(&'a mut self, uid: u32, folder: &'a str) -> tiny_mail_core::BoxFut<'a, ()> {
         self.inner.move_to(uid, folder)
     }
-    fn append<'a>(&'a mut self, folder: &'a str, raw: &'a [u8]) -> tiny_mail::BoxFut<'a, ()> {
+    fn append<'a>(&'a mut self, folder: &'a str, raw: &'a [u8]) -> tiny_mail_core::BoxFut<'a, ()> {
         self.inner.append(folder, raw)
     }
-    fn logout<'a>(&'a mut self) -> tiny_mail::BoxFut<'a, ()> {
+    fn logout<'a>(&'a mut self) -> tiny_mail_core::BoxFut<'a, ()> {
         self.inner.logout()
     }
 }
@@ -1133,11 +1141,16 @@ async fn a_stored_internal_server_is_not_connected_to() {
 
     let settings = e.settings.clone().with_backend(tiny_crm::mail::real_backend(InternalHosts::Refuse));
     let err = fetch_mailbox(&e.pool, &settings, m.id).await.expect_err("localhost is refused");
-    assert!(matches!(&err, FetchError::Mail(tiny_mail::MailError::Connect(_))), "{err:?}");
+    assert!(matches!(&err, FetchError::Mail(tiny_mail_core::MailError::Connect(_))), "{err:?}");
     assert!(err.to_string().contains("localhost is an address inside the server's own network"), "{err}");
     assert!(e.mailbox_row(m.id).await.last_error.contains("TINY_ALLOW_INTERNAL_HOSTS"), "the mailbox page shows it");
     // Sending is refused the same way.
-    let smtp = tiny_mail::SmtpConfig { host: "127.0.0.1".into(), port, tls: tiny_mail::SmtpTls::None, auth: tiny_mail::SmtpAuth::None };
+    let smtp = tiny_mail_core::SmtpConfig {
+        host: "127.0.0.1".into(),
+        port,
+        tls: tiny_mail_core::SmtpTls::None,
+        auth: tiny_mail_core::SmtpAuth::None,
+    };
     let err = settings.backend.check_smtp(&smtp).await.expect_err("127.0.0.1 is refused");
     assert!(err.to_string().contains("inside the server's own network"), "{err}");
     assert!(!reached.load(std::sync::atomic::Ordering::SeqCst), "no connection was made");

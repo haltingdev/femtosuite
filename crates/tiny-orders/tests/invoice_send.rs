@@ -11,7 +11,7 @@ use std::sync::Arc;
 use serde_json::{json, Value};
 use tiny_crm_client::api::{BillingDetails, CreateCompany, MailboxInput};
 use tiny_crm_client::TinyCrmClient;
-use tiny_mail::{FakeBackend, MailError};
+use tiny_mail_core::{FakeBackend, MailError};
 
 #[tokio::test]
 async fn invoices_go_out_through_a_crm_mailbox() {

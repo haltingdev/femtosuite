@@ -66,7 +66,7 @@ async fn call_opens_the_own_link_and_mails_it_to_the_contact() {
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let pool = tiny_core::db::init_pool(&format!("sqlite:{}", dir.join("crm.db").display()), tiny_crm::migrator()).await.unwrap();
-    let fake = tiny_mail::FakeBackend::new();
+    let fake = tiny_mail_core::FakeBackend::new();
     fake.add_account("support", "pw");
     let settings = MailSettings::for_tests(dir.join("mail")).with_backend(Arc::new(fake.clone()));
     let key = settings.secret_key.clone();
@@ -149,7 +149,7 @@ async fn call_opens_the_own_link_and_mails_it_to_the_contact() {
     assert!(html.contains("The meeting link has been sent."), "{html}");
 
     // A failed send says so and keeps the text.
-    fake.fail_next_sends(vec![tiny_mail::MailError::Rejected("no such user".into())]);
+    fake.fail_next_sends(vec![tiny_mail_core::MailError::Rejected("no such user".into())]);
     let html = send(WITH_LINK, ada, open, "Again").await.text().await.unwrap();
     assert!(html.contains("The mail was not sent") && html.contains("value=\"Again\""), "{html}");
 

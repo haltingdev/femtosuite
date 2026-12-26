@@ -162,8 +162,8 @@ async fn send(
         ..Default::default()
     };
     input.validate().map_err(|e| tr.t_code(e.code, &e.args))?;
-    let message_id = tiny_mail::thread::new_message_id(0, &mailbox.address);
-    let mail = tiny_mail::OutgoingMail {
+    let message_id = tiny_mail_core::thread::new_message_id(0, &mailbox.address);
+    let mail = tiny_mail_core::OutgoingMail {
         to: input.to,
         subject: input.subject,
         body: input.body,

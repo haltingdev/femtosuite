@@ -1,7 +1,7 @@
 //! Parsing, noise filter and threading against `.eml` fixtures from
 //! English and German mail clients.
 
-use tiny_mail::{classify, parse, thread, NoiseReason, ParsedMail};
+use tiny_mail_core::{classify, parse, thread, NoiseReason, ParsedMail};
 
 fn load(name: &str) -> ParsedMail {
     let path = format!("{}/tests/fixtures/{name}", env!("CARGO_MANIFEST_DIR"));
