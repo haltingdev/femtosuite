@@ -1,10 +1,10 @@
 ---
 title: "tiny-calendar: appointments, the team's dates, and phones in sync"
-status: proposed
+status: in-progress
 created: 2026-12-26
-started:
+started: 2026-12-26
 done:
-adrs: []
+adrs: [78]
 notes: >-
   K2 (we keep the appointments) decided with the user on 2026-12-26; the
   other decisions are proposals. Developed next to mail.md; the points
@@ -96,28 +96,21 @@ recognise an invitation without depending on the app.
 
 ## Libraries
 
-Tried on 2026-12-26 in a throwaway program, `calcard` 0.3.14 without its
-default features.
+**`calcard`** (Apache-2.0 or MIT) reads and writes the format and counts
+out repeat rules; `rrule` is not needed. Tried on 2026-12-26, version
+0.3.14 has faults that `tiny-ical` works around, with a test for each:
 
-**Proposal: `calcard`** (Apache-2.0 or MIT) for reading, writing and
-expanding. It kept an unknown property with its parameter, read
-Outlook's zone names, kept 9:00 at 9:00 over a clock change and honoured
-skipped dates. `rrule` is then not needed. What our library has to add:
+- **No window.** It takes a number of occurrences counted from the start
+  of the series: with 1,000, a daily event from 2010 ends in 2012.
+- **Clock changes.** A repeated time in the missing or the doubled hour
+  comes back without a zone, one or two hours off.
+- **The last occurrence is lost** when the rule ends in UTC, as Apple and
+  Google write it.
+- **Addresses get backslashes**, which breaks Apple's map points.
+- A date without its type marking is written back as midnight.
 
-- **No window.** `expand_dates` takes a number of occurrences, counted
-  from the start of the series: with 1,000, a daily event from 2010 ends
-  in 2012 and is missing today. The iterator behind it is not public. We
-  pass the number of days from the start to the end of the window, which
-  is enough once rules within a day are refused, `BYHOUR`, `BYMINUTE` and
-  `BYSECOND` with several values included. 100,000 occurrences took
-  about 0.1 s in a debug build, so 16 years of a daily event cost
-  a few milliseconds.
-- **Clock changes.** When a repeated time falls into the missing or the
-  doubled hour, the result has no zone, and reading it as UTC is one or
-  two hours off. We resolve these with `jiff`, as RFC 5545 says: the
-  first of two, or shifted by the gap.
-- It uses `chrono`, which is in our tree already. `chrono` stays inside
-  `tiny-ical`; its interface speaks `jiff`.
+So it counts in local time only, and zones, exceptions and the end of a
+rule are ours, with `jiff`. `chrono` stays inside `tiny-ical`.
 
 `dav-server` is built around files, and CalDAV needs few methods. Our own
 handlers on axum are probably smaller; decide in step 4.
@@ -156,14 +149,16 @@ After each step: UI review, translations, an ADR for what was settled.
 
 Four parts, each ends with `scripts/ci.sh` passing.
 
-**1a. `tiny-ical`** (library, no database, no network)
+**1a. `tiny-ical`** (library, no database, no network). **Built on
+2026-12-26** ([ADR 78](../adr/0078-calendar-events-and-tiny-ical.md)).
 
 - Read, write and change an event without losing what we don't know.
 - `occurrences(event, from, to)` with the two corrections above; an
   error for rules we refuse.
 - The three kinds of change to a series, as functions on iCalendar.
 - Limits on input: size, number of events, occurrences per answer.
-- Fixtures: files from Apple, Google, Outlook and Thunderbird, both
+- Fixtures: files as Apple, Google, Outlook and Thunderbird write them
+  (written by hand so far; real exports are to replace them), both
   clock changes, all-day events over a change, 29 February, a moved and
   a cancelled occurrence, one of them in the doubled hour.
 

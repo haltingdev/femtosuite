@@ -1,0 +1,15 @@
+[package]
+name = "tiny-ical"
+description = "Tiny suite: iCalendar events — reading, writing, repeating events and changes to them"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+# Without `jmap` (JSCalendar), which we don't use.
+calcard = { version = "0.3.14", default-features = false }
+jiff.workspace = true
+sha2.workspace = true
+
+[lints]
+workspace = true

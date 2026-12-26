@@ -2,6 +2,7 @@
 resolver = "2"
 members = [
     "crates/tiny-core",
+    "crates/tiny-ical",
     "crates/tiny-mail-core",
     "crates/tiny-ui",
     "crates/tiny-crm-api",

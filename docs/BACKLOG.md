@@ -410,8 +410,10 @@ ADR 57, have shipped).
 - [ ] **tiny-calendar**, a new app: appointments and team calendars, the
   suite's due dates and absences in one view, a feed, phones in sync,
   invitations, and later a public booking page that creates the contact.
-  Proposed in [plans/calendar.md](plans/calendar.md); its open questions
-  need answers first.
+  In progress: [plans/calendar.md](plans/calendar.md). The library
+  `tiny-ical` is built (ADR 78); next is the app without pages (1b).
+  - Replace the hand-written `.ics` files in its tests by real exports
+    from Apple, Google, Outlook and Thunderbird.
 
 - [ ] **Integrations** (in progress:
   [plans/integrations.md](plans/integrations.md); the overview,

@@ -34,6 +34,7 @@ Larger changes start as a plan in [docs/plans/](docs/plans/README.md)
 crates/
 ├── tiny-core            # Shared infrastructure for all suite apps
 ├── tiny-ui              # Shared design language + components (Bulma, app picker), served by every app
+├── tiny-ical            # Calendar events: iCalendar files, repeating events and changes to them
 ├── tiny-mail-core       # Shared mail code: SMTP sending, IMAP fetching, MIME parsing, threading, DNS checks for a mail domain
 ├── tiny-crm-api         # tiny-crm's REST contract types
 ├── tiny-crm-client      # Typed HTTP client for tiny-crm (interop library)
@@ -59,6 +60,7 @@ crates/
 |-------|------|---------|
 | `tiny-core` | library | Shared infra: `AppError`, `HealthResponse`, `TINY_*` env config, SQLite pool setup, tracing init, `ApiError` for API clients |
 | `tiny-ui` | library | The suite's design language: vendored Bulma + thin theme layer, embedded and served by every app — one stylesheet, zero drift |
+| `tiny-ical` | library | Calendar events as iCalendar: reading files, when a repeating event takes place, changes to one, some or all occurrences (ADR 78). For tiny-calendar, which is planned |
 | `tiny-mail-core` | library | Mail plumbing shared by tiny-auth and tiny-crm: SMTP sending (TLS rules of ADR 27), IMAP fetching, MIME parsing, noise filter, threading and quote stripping, DNS checks for a mail domain |
 | `tiny-<app>-api` | library | The app's request/response types + input validation. Used by the server **and** all clients, so the contract cannot drift |
 | `tiny-<app>-client` | library | Typed reqwest client for the app's REST API. How other suite apps interop with it |
