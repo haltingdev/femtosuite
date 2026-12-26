@@ -92,6 +92,12 @@ impl Series {
         self.main().map(|i| details(&self.cal.components[i])).unwrap_or_default()
     }
 
+    /// Whether anything in it is private: the series, or a single changed
+    /// occurrence.
+    pub fn is_private(&self) -> bool {
+        self.events().into_iter().any(|i| details(&self.cal.components[i]).private)
+    }
+
     /// The first occurrence by the event's own start, even if that one was
     /// deleted or moved.
     pub fn when(&self) -> Result<When> {

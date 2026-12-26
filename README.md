@@ -51,6 +51,9 @@ crates/
 ├── tiny-mail-api        # tiny-mail's REST contract types
 ├── tiny-mail-client     # Typed HTTP client for tiny-mail
 ├── tiny-mail            # Mail: the domain assistant (web UI, REST API, MCP)
+├── tiny-calendar-api    # tiny-calendar's REST contract types
+├── tiny-calendar-client # Typed HTTP client for tiny-calendar
+├── tiny-calendar        # Calendar: appointments of people and teams (REST API, MCP)
 ├── tiny-auth-api        # tiny-auth's REST contract types
 ├── tiny-auth-client     # Session validation client + axum auth middleware
 └── tiny-auth            # App 4: stack auth (web UI, REST API)
@@ -60,7 +63,7 @@ crates/
 |-------|------|---------|
 | `tiny-core` | library | Shared infra: `AppError`, `HealthResponse`, `TINY_*` env config, SQLite pool setup, tracing init, `ApiError` for API clients |
 | `tiny-ui` | library | The suite's design language: vendored Bulma + thin theme layer, embedded and served by every app — one stylesheet, zero drift |
-| `tiny-ical` | library | Calendar events as iCalendar: reading files, when a repeating event takes place, changes to one, some or all occurrences (ADR 78). For tiny-calendar, which is planned |
+| `tiny-ical` | library | Calendar events as iCalendar: reading files, when a repeating event takes place, changes to one, some or all occurrences (ADR 78). Used by tiny-calendar |
 | `tiny-mail-core` | library | Mail plumbing shared by tiny-auth and tiny-crm: SMTP sending (TLS rules of ADR 27), IMAP fetching, MIME parsing, noise filter, threading and quote stripping, DNS checks for a mail domain |
 | `tiny-<app>-api` | library | The app's request/response types + input validation. Used by the server **and** all clients, so the contract cannot drift |
 | `tiny-<app>-client` | library | Typed reqwest client for the app's REST API. How other suite apps interop with it |
@@ -321,7 +324,7 @@ All apps at once, in one terminal (builds once, output prefixed by
 app, Ctrl+C stops all):
 
 ```bash
-scripts/dev.sh                # crm, projects, orders, time, wiki, files, mail; auth off
+scripts/dev.sh                # crm, projects, orders, time, wiki, files, mail, calendar; auth off
 scripts/dev.sh --with-auth    # plus tiny-auth (admin@example.com), auth enforced
 scripts/dev.sh crm wiki       # only some apps
 ```
@@ -750,6 +753,37 @@ Everything but `health` and `commands` needs `mail.domains.manage`.
 | POST   | `/api/v1/domains/{id}/check` | Look at the DNS records now |
 
 MCP tools at `/mcp`: `list_mail_domains`, `check_mail_domain`.
+
+## tiny-calendar
+
+Appointments of people and teams (ADR 79, [plan](docs/plans/calendar.md)).
+In progress: there is a REST API and MCP, and no pages yet, so it isn't in
+the app picker or the containers. `scripts/dev.sh calendar` starts it on
+port 3008.
+
+Everyone has a calendar of their own, of which colleagues and admins see
+only when it is taken until its owner shares more. Team calendars are
+open to members or restricted to groups. Events repeat at most once a day
+and can be changed for one occurrence, for one and all after it, or as a
+whole. Deleted ones can be restored for 30 days.
+
+### REST API
+
+| Method | Path | Description |
+|--------|------|-------------|
+| GET    | `/api/v1/health` | Health check |
+| GET/POST | `/api/v1/calendars` | Calendars the person sees, with their `access` / add a team calendar: `{"name", "color"?, "group_ids"?}` |
+| GET/PUT/DELETE | `/api/v1/calendars/{id}` | One calendar / rename or recolour / to the trash |
+| PUT    | `/api/v1/calendars/{id}/access` | `{"share": "busy" \| "read" \| "edit"}` for one's own, `{"group_ids"}` for a team calendar |
+| GET    | `/api/v1/entries?from=&to=&calendar_id=&zone=` | What is in the calendars, one entry per occurrence; taken time without details as `busy` |
+| POST   | `/api/v1/events` | Add an event: `{"title", "start", "end", "all_day"?, "zone"?, "repeat"?, "calendar_id"?, …}` |
+| GET/PUT/DELETE | `/api/v1/events/{id}` | One event / change / delete, with `scope` `all`, `one` or `following`, `occurrence` and `etag` |
+| GET    | `/api/v1/events/{id}/occurrences/{occurrence}` | One occurrence with its own time and details |
+| GET    | `/api/v1/events/{id}/ics` | The event as an iCalendar file |
+| GET    | `/api/v1/trash` | Deleted events and calendars; `POST …/events/{id}/restore`, `…/calendars/{id}/restore` |
+
+MCP tools at `/mcp`: `list_calendars`, `list_entries`, `read_event`,
+`create_event`.
 
 ## Suite-wide search
 

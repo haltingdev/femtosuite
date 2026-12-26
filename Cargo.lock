@@ -5254,6 +5254,50 @@ dependencies = [
 ]
 
 [[package]]
+name = "tiny-calendar"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "axum",
+ "jiff",
+ "reqwest",
+ "rmcp",
+ "schemars",
+ "serde",
+ "serde_json",
+ "sqlx",
+ "tiny-auth-client",
+ "tiny-calendar-api",
+ "tiny-calendar-client",
+ "tiny-core",
+ "tiny-ical",
+ "tiny-ui",
+ "tokio",
+ "tower-http",
+ "tracing",
+]
+
+[[package]]
+name = "tiny-calendar-api"
+version = "0.1.0"
+dependencies = [
+ "schemars",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "tiny-calendar-client"
+version = "0.1.0"
+dependencies = [
+ "reqwest",
+ "serde",
+ "serde_json",
+ "tiny-calendar-api",
+ "tiny-core",
+]
+
+[[package]]
 name = "tiny-core"
 version = "0.1.0"
 dependencies = [

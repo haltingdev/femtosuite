@@ -71,7 +71,7 @@ pub fn parse_time_zone(name: &str) -> Option<TimeZone> {
 /// The display timezone for one request: the user's setting header
 /// (validated session user) ahead of the server-wide [`tz`]. An
 /// unknown zone name is logged and falls back to the server default.
-fn display_tz(headers: &HeaderMap) -> TimeZone {
+pub fn display_tz(headers: &HeaderMap) -> TimeZone {
     if let Some(name) = headers.get(USER_TZ_HEADER).and_then(|v| v.to_str().ok()) {
         match parse_time_zone(name) {
             Some(zone) => return zone,

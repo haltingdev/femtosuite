@@ -4,7 +4,7 @@ status: in-progress
 created: 2026-12-26
 started: 2026-12-26
 done:
-adrs: [78]
+adrs: [78, 79]
 notes: >-
   K2 (we keep the appointments) decided with the user on 2026-12-26; the
   other decisions are proposals. Developed next to mail.md; the points
@@ -163,15 +163,15 @@ Four parts, each ends with `scripts/ci.sh` passing.
   a cancelled occurrence, one of them in the doubled hour.
 
 **1b. The app without pages**: `tiny-calendar-api`, `-client`, and the
-app with migrations, REST and access.
+app with migrations, REST and access. **Built on 2026-12-26**
+([ADR 79](../adr/0079-tiny-calendar-access-and-storage.md)).
 
 | Table | Holds |
 |---|---|
-| `calendars` | name, colour, `kind` (`personal`, `team`), `owner_id`, `share` (`busy`, `titles`, `edit`), a counter that rises with each change |
+| `calendars` | name, colour, `kind` (`personal`, `team`), `owner_id`, `share` (`busy`, `read`, `edit`), a counter that rises with each change |
 | `calendar_groups` | groups of a team calendar (ADR 37) |
 | `events` | `calendar_id`, `uid` (unique per calendar), the iCalendar source, `etag`; for queries: title, start, end, zone, all-day, repeats until, private, busy or free |
 | `event_changes` | what changed at which counter, deletions included |
-| `reminders` | event, person, minutes before, last occurrence sent |
 | `job_leases` | as in ADR 70 |
 
 - One row holds a series with its exceptions, as CalDAV wants it.
@@ -194,8 +194,14 @@ app with migrations, REST and access.
 - Times in the person's zone; an event in another zone shows both.
 - Import of an `.ics` file with a preview; the same file twice adds
   nothing (`uid`).
+- With "all", the API takes the time of the first occurrence. A form
+  opened on a later one has to move the series by the same amount.
+- Moving an event to another calendar, which 1b doesn't offer.
+- Entering the app everywhere (below), left out of 1b: a picker entry
+  without a page helps nobody.
 
-**1d. Reminders**: the call in tiny-auth (K13), and the job in
+**1d. Reminders**: a table `reminders` (event, person, minutes before,
+last occurrence sent), the call in tiny-auth (K13), and the job in
 tiny-calendar with a lease. A reminder is noted as sent before it is
 mailed, so a crash loses one rather than sending it twice. One that is
 over an hour late is dropped.
@@ -210,10 +216,6 @@ tables, ADR index.
 no title in any page, API or MCP answer, a weekly event survives both
 clock changes, and a file exported from each of the four programs shows
 the same dates as there.
-
-**Before starting:** the rename to `tiny-mail-core` is committed, since
-it changes the workspace files this step changes too. Then in a worktree
-of its own.
 
 ## Risks
 

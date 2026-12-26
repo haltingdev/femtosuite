@@ -99,3 +99,4 @@ is then marked done.
 | 76 | [Security review, the decisions: a domain of the suite's own, staff mail confirmed by the server, no internal addresses, tighter defaults](0076-security-decisions-before-opening.md) | accepted |
 | 77 | [tiny-mail: an app of its own, starting with the domain assistant](0077-tiny-mail-domain-assistant.md) | accepted |
 | 78 | [The suite keeps appointments itself, as iCalendar, through tiny-ical](0078-calendar-events-and-tiny-ical.md) | accepted |
+| 79 | [tiny-calendar: who sees what, and how events are stored](0079-tiny-calendar-access-and-storage.md) | accepted |

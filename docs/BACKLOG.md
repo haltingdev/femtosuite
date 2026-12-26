@@ -411,7 +411,8 @@ ADR 57, have shipped).
   suite's due dates and absences in one view, a feed, phones in sync,
   invitations, and later a public booking page that creates the contact.
   In progress: [plans/calendar.md](plans/calendar.md). The library
-  `tiny-ical` is built (ADR 78); next is the app without pages (1b).
+  `tiny-ical` (ADR 78) and the app without pages (ADR 79) are built; next
+  are the pages (1c), and with them the app picker and the containers.
   - Replace the hand-written `.ics` files in its tests by real exports
     from Apple, Google, Outlook and Thunderbird.
 
