@@ -137,6 +137,7 @@ async fn admins_switch_apps_off_and_on() {
     let page = html("/admin/apps", &admin).await;
     let at = |what: &str| page.find(what).unwrap_or_else(|| panic!("{what}: {page}"));
     assert!(at("/admin/apps/crm\"") < at("/admin/apps/crm.deals\"") && at("/admin/apps/crm.tickets\"") < at("/admin/apps/projects\""));
+    assert!(page.contains("suite-toggle is-on\" href=\"/admin/apps/crm.tickets\" aria-label=\"Switch off Tickets\""), "{page}");
     let page = html("/admin/apps/crm.tickets", &admin).await;
     assert!(page.contains("Switch off Tickets?") && page.contains("no mail is fetched") && page.contains("value=\"\""), "{page}");
     let r = post("/admin/apps/crm.tickets", &admin, &[("enabled", "false"), ("along", "")]).await;

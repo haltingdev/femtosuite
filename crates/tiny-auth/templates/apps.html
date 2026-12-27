@@ -16,21 +16,21 @@
   <div class="suite-panel-body is-flush">
   <div class="table-container">
   <table class="table is-fullwidth suite-cards">
-    <thead><tr><th>{{ tr.t("apps-column-name") }}</th><th>{{ tr.t("integrations-column-status") }}</th><th>{{ tr.t("integrations-column-action") }}</th></tr></thead>
+    <thead><tr><th>{{ tr.t("apps-column-name") }}</th><th>{{ tr.t("integrations-column-status") }}</th></tr></thead>
     <tbody>
       {% for a in apps %}
       <tr>
         <td{% if a.area %} class="admin-area"{% endif %}><strong>{{ a.name }}</strong><span class="admin-about">{{ a.about }}</span></td>
-        <td>{% if !a.enabled %}<span class="tag is-light">{{ tr.t("integrations-off") }}</span>{% else if a.running %}<span class="tag is-success is-light">{{ tr.t("integrations-on") }}</span>{% else %}<span class="tag is-warning is-light">{{ tr.t("apps-not-running") }}</span>{% endif %}</td>
         <td><div class="admin-actions">
           {% if a.enabled || a.asks %}
-          <p><a class="button is-small {% if a.enabled %}is-light{% else %}is-link{% endif %}" href="/admin/apps/{{ a.id }}" aria-label="{{ a.action_named }}">{{ a.action }}</a></p>
+          <a class="suite-toggle{% if a.enabled %} is-on{% endif %}" href="/admin/apps/{{ a.id }}" aria-label="{{ a.action_named }}" title="{{ a.action_named }}"></a>
           {% else %}
           <form method="post" action="/admin/apps/{{ a.id }}">
             <input type="hidden" name="enabled" value="true">
-            <button class="button is-small is-link" type="submit" aria-label="{{ a.action_named }}">{{ a.action }}</button>
+            <button class="suite-toggle" type="submit" aria-label="{{ a.action_named }}" title="{{ a.action_named }}"></button>
           </form>
           {% endif %}
+          {% if a.enabled && !a.running %}<span class="tag is-warning is-light">{{ tr.t("apps-not-running") }}</span>{% endif %}
         </div></td>
       </tr>
       {% endfor %}

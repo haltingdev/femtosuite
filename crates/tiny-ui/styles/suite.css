@@ -2594,6 +2594,29 @@ form:has(input[name="contact"]:not([value="link"]):checked) .inbox-if-link { dis
 /* An integration's actions stand together, on a phone too. */
 .admin-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
 .admin-actions > p { margin: 0; }
+/* A switch: green with its knob at the end is on, red with it at the start
+   is off, so it doesn't depend on colour. Both are quieter than the lamps,
+   since a page can be full of them, and >= 3:1 on white. The element is the button or
+   link that changes it, and its aria-label says what it does. */
+.suite-toggle {
+  position: relative; display: inline-block; flex: none; vertical-align: middle;
+  width: 2rem; height: 1.125rem; padding: 0; border: 1px solid transparent; border-radius: 1.125rem;
+  background: #b0645a; cursor: pointer; transition: background-color 0.12s ease;
+}
+.suite-toggle.is-on { background: #4f8767; }
+.suite-toggle:hover { filter: brightness(0.9); }
+.suite-toggle::after {
+  content: ""; position: absolute; top: 50%; inset-inline-start: 0.125rem; width: 0.75rem; height: 0.75rem;
+  border: 1px solid transparent; border-radius: 50%; background: #fff; transform: translateY(-50%);
+}
+.suite-toggle.is-on::after { inset-inline-start: auto; inset-inline-end: 0.125rem; }
+/* Easier to hit than it looks. */
+.suite-toggle::before { content: ""; position: absolute; inset: -0.75rem -0.5rem; }
+.table.suite-cards.is-carded td:has(.suite-toggle) { align-items: center; }
+@media (forced-colors: active) {
+  .suite-toggle { border-color: ButtonText; }
+  .suite-toggle::after { background: ButtonText; }
+}
 /* Two columns fit a phone: the fields stay a table there. */
 .brevo-fields td { vertical-align: middle; }
 .brevo-fields label { font-weight: 600; }

@@ -459,3 +459,5 @@ The suite's dates have no box and no colour, only an icon, so that they stay beh
 | No way back to the free times | cancelled appointment | a link to book a new one |
 
 **Added on 2026-12-27 (searching for a record to link):** the event and the new event, against a running tiny-crm and tiny-projects. `impeccable detect` (4.13.16) at 1280x800 and 390x844 found only the kept *hard-offset-shadow*. By hand: the frame of the focused field covered its label, and the edge of the list cut off the shadow of the button below it, which was also out of reach after many results. All three are fixed.
+
+**Added on 2026-12-27 (switches):** apps, areas and integrations are switched with a toggle, green or red, instead of a tag with a button next to it. The knob stands at the other end when it is off, so it doesn't depend on colour, and a screen reader hears what the switch does. Looked at by hand at desktop and phone size.

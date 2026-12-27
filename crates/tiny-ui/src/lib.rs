@@ -47,6 +47,9 @@
 //!   - green — done, won
 //!   - off (hollow dot) — closed, lost, low, archived
 //!   - red — high (urgent)
+//! - **Switches**: whatever is on or off is a `suite-toggle`, a link or a
+//!   button that is green with `is-on` and red without, instead of a tag
+//!   and a button next to each other. Its `aria-label` says what it does.
 //!
 //! New apps get the whole language by mounting one route and linking one
 //! stylesheet — and new states join the palette here, in one place.
