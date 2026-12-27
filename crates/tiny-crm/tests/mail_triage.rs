@@ -498,7 +498,7 @@ async fn hidden_mailboxes_hide_search_bulk_and_blocks() {
     let find = |viewer: Viewer| {
         let pool = e.pool.clone();
         async move {
-            let q = tiny_core::search::SearchParams { q: "salary".into(), limit: None };
+            let q = tiny_core::search::SearchParams { q: "salary".into(), ..Default::default() };
             tiny_crm::api::search_records(&pool, &viewer, &q).await.unwrap().hits
         }
     };
@@ -530,7 +530,7 @@ async fn search_finds_waiting_mail() {
     let id = e.queued(&mail("Ann Example <ann@example.org>", "Printer", "a1@x", None)).await;
     e.ingest(&mail("Ann <ann@example.org>", "Toner", "a2@x", Some("a1@x"))).await;
     let find = |q: &str| {
-        let (pool, q) = (e.pool.clone(), tiny_core::search::SearchParams { q: q.into(), limit: None });
+        let (pool, q) = (e.pool.clone(), tiny_core::search::SearchParams { q: q.into(), ..Default::default() });
         async move {
             let r = tiny_crm::api::search_records(&pool, &Viewer::All, &q).await.unwrap();
             r.hits.into_iter().map(|h| (h.kind, h.id)).collect::<Vec<_>>()

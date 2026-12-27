@@ -351,7 +351,7 @@ impl Reader {
         }
         let filter = format!("s.record_id IN (SELECT e.id FROM events e WHERE e.deleted_at IS NULL AND ({}))", may.join(" OR "));
         let path = |_: &str, id: i64| Some(format!("/events/{id}"));
-        let mut hits = search::search(&self.pool, &params.q, params.limit(), &filter, path).await?;
+        let mut hits = search::search(&self.pool, params, &filter, path).await?;
         // Many events have the same title, so each says when it is.
         for hit in &mut hits {
             let (row, _) = self.event(hit.id).await?;
@@ -393,10 +393,20 @@ impl Reader {
         let mut found: Vec<(Timestamp, Entry)> = Vec::new();
         for c in self.calendars.iter().filter(|c| c.deleted_at.is_none() && only.is_none_or(|ids| ids.contains(&c.id))) {
             let Some(level) = self.level_of(c) else { continue };
+            let cancelled = db::cancelled_bookings(&self.pool, c.id).await?;
             for row in db::events_between(&self.pool, c.id, &first, &last).await? {
+                let before = found.len();
                 if let Err(e) = self.add(&mut found, &row, self.reads(&row, c, level), level >= Level::Edit, (from, to), zone) {
                     // One event we can't show must not hide the others.
                     tracing::error!(event_id = row.id, "an event can't be shown: {e}");
+                }
+                if cancelled.contains(&row.id) {
+                    // Whoever booked it isn't coming, so the time is free.
+                    let ones = found.split_off(before);
+                    found.extend(ones.into_iter().filter_map(|(at, e)| match e {
+                        Entry::Event(e) => Some((at, Entry::Event(EventEntry { free: true, ..e }))),
+                        Entry::Busy(_) => None,
+                    }));
                 }
                 if found.len() > MAX_ENTRIES {
                     return Err(validation_err(ValidationError::new("entries-too-many").arg("max", MAX_ENTRIES.to_string())));
@@ -491,7 +501,7 @@ impl Reader {
         let c = self.calendars.iter().find(|c| c.id == own).ok_or_else(calendar_not_found)?;
         let day = SignedDuration::from_hours(24);
         let (first, last) = (stamp(from.saturating_sub(day).unwrap_or(from)), stamp(to.saturating_add(day).unwrap_or(to)));
-        let cancelled = db::cancelled_bookings(tx, own).await?;
+        let cancelled = db::cancelled_bookings(&mut *tx, own).await?;
         let mut taken = Vec::new();
         for row in db::events_between(&mut *tx, own, &first, &last).await? {
             if cancelled.contains(&row.id) {
@@ -543,11 +553,15 @@ impl Reader {
         let (from, to) = (now.saturating_sub(year).unwrap_or(now), now.saturating_add(year).unwrap_or(now));
         let mut series = Vec::new();
         let mut taken = BTreeSet::new();
+        let cancelled = db::cancelled_bookings(&self.pool, c.id).await?;
         for row in db::events_between(&self.pool, c.id, &stamp(from), "9999").await? {
             let mut add = || -> tiny_ical::Result<()> {
                 let one = Series::parse(&row.source)?;
                 if self.reads(&row, c, level) {
                     series.push(one);
+                    return Ok(());
+                }
+                if cancelled.contains(&row.id) {
                     return Ok(());
                 }
                 for o in one.occurrences(from, to, zone)?.into_iter().filter(|o| o.details.busy) {

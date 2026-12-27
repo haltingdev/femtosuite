@@ -74,6 +74,14 @@ fn reply(id: &'static str, uri: &Uri, headers: &HeaderMap, asked: &Asked) -> Res
         ("crm", "/api/v1/deals") => {
             json!([{"id": 4, "contact_id": 12, "title": "Relaunch", "value_cents": 1, "currency": "EUR", "stage": "lead", "created_at": at}])
         }
+        ("crm" | "projects", "/api/v1/search") => {
+            let hit = |kind: &str, id: i64, title: &str| json!({"kind": kind, "id": id, "title": title, "title_parts": [], "snippet": [], "path": "/"});
+            let all = match id {
+                "crm" => vec![hit("contact", 12, "Anna Lindqvist"), hit("deal", 4, "Relaunch")],
+                _ => vec![hit("project", 7, "Website")],
+            };
+            json!({"app": id, "hits": all})
+        }
         ("crm", "/api/v1/contacts") => json!([{"id": 12, "company_id": 1, "company_name": "Acme", "name": "Anna Lindqvist",
             "email": "", "phone": "", "notes": "", "created_at": at}]),
         _ => return StatusCode::NOT_FOUND.into_response(),
@@ -196,12 +204,12 @@ async fn an_app_that_is_down_is_named() {
 
 #[tokio::test]
 async fn events_are_linked_with_records() {
-    let (w, _) = suite("links").await;
+    let (w, asked) = suite("links").await;
     let mara = w.client(MARA);
 
     // From the page of a contact: chosen already, and changeable.
     let (_, page) = w.page(MARA, "/events/new?link=crm:contact:12&date=2026-06-02").await;
-    assert!(page.contains("<option value=\"crm:contact:12\" selected>Anna Lindqvist (Acme)</option>"), "{page}");
+    assert!(page.contains("value=\"crm:contact:12\" checked> <span>Anna Lindqvist (Acme)"), "{page}");
     let form = [
         ("title", "Call"),
         ("start_date", "2026-06-02"),
@@ -223,8 +231,21 @@ async fn events_are_linked_with_records() {
     assert_eq!((status, to.as_str()), (303, "/events/1?view=month"));
     let (_, page) = w.page(MARA, "/events/1").await;
     assert!(page.contains("<a href=\"https://crm.test/deals/4/edit\">Relaunch</a>"), "{page}");
-    assert!(page.contains("<option value=\"projects:project:7\">Website</option>"), "{page}");
-    assert!(!page.contains("<option value=\"crm:deal:4\">"), "it is linked already: {page}");
+    assert!(!page.contains("projects:project:7"), "nothing is offered unasked: {page}");
+    // Typing asks for a part of the page; without a script it is the page.
+    for path in ["/records?event=1&q=we", "/events/1?q=we"] {
+        let (_, found) = w.page(MARA, path).await;
+        assert!(found.contains("name=\"target\" value=\"projects:project:7\" required> Website"), "{found}");
+        assert!(!found.contains("type=\"radio\" name=\"target\" value=\"crm:"), "both are linked already: {found}");
+    }
+    assert!(asked.lock().unwrap().iter().any(|a| a.1 == "/api/v1/search?q=we&limit=20&kinds=contact,deal" && a.2 == MARA));
+    assert!(!w.page(MARA, "/records?event=1&q=w").await.1.contains("radio"), "one letter is too little");
+    assert_eq!(w.page(OLE, "/records?event=1&q=we").await.0, 404);
+    // For a new event, what was chosen stays chosen.
+    let (_, found) = w.page(MARA, "/records?q=we&link=crm:deal:4").await;
+    assert!(found.contains("name=\"link\" value=\"crm:deal:4\" checked"), "{found}");
+    assert!(found.contains("name=\"link\" value=\"crm:contact:12\"> Anna Lindqvist (Acme)"), "{found}");
+    assert_eq!(found.matches("crm:deal:4").count(), 1, "{found}");
     let (status, page) = w.send(MARA, "/events/1/link", &link("orders:invoice:9", "")).await;
     assert!(
         status == 422 && page.contains("“orders:invoice:9” isn&#x27;t a contact") | page.contains("isn't a contact"),
@@ -316,7 +337,7 @@ async fn the_search_finds_what_someone_may_read() {
     let find = |who: &str, q: &str| {
         let (client, q) = (w.client(who), q.to_string());
         async move {
-            let answer = client.search(&SearchParams { q, limit: None }).await.unwrap();
+            let answer = client.search(&SearchParams { q, ..Default::default() }).await.unwrap();
             assert_eq!(answer.app, "calendar");
             answer.hits.into_iter().map(|h| h.title).collect::<Vec<_>>()
         }
@@ -332,7 +353,7 @@ async fn the_search_finds_what_someone_may_read() {
             assert!(find(other, q).await.is_empty(), "{q}: only that she is busy");
         }
     }
-    let hit = mara.search(&SearchParams { q: "jour".into(), limit: None }).await.unwrap().hits.remove(0);
+    let hit = mara.search(&SearchParams { q: "jour".into(), ..Default::default() }).await.unwrap().hits.remove(0);
     assert_eq!((hit.kind.as_str(), hit.path), ("event", format!("/events/{}", event.id)));
     assert!(!hit.snippet[0].text.is_empty(), "says when it is");
 
@@ -342,7 +363,7 @@ async fn the_search_finds_what_someone_may_read() {
         let secret = EventFields { private: true, ..fields(&format!("Jour {i}"), "2026-06-03T09:00", "2026-06-03T10:00") };
         mara.create_event(&own(secret)).await.unwrap();
     }
-    let few = ole.search(&SearchParams { q: "jour".into(), limit: Some(1) }).await.unwrap();
+    let few = ole.search(&SearchParams { q: "jour".into(), limit: Some(1), ..Default::default() }).await.unwrap();
     assert_eq!(few.hits.iter().map(|h| h.title.as_str()).collect::<Vec<_>>(), ["Jour fixe"]);
     assert_eq!(find(MARA, "jour").await.len(), 6);
 
@@ -362,4 +383,26 @@ async fn the_search_finds_what_someone_may_read() {
     let left: i64 =
         sqlx::query_scalar("SELECT COUNT(*) FROM search_index WHERE record_id = ?1").bind(event.id).fetch_one(&w.state.pool).await.unwrap();
     assert_eq!(left, 0);
+}
+
+#[tokio::test]
+async fn events_from_before_the_search_are_filled_in() {
+    let (w, _) = suite("fill").await;
+    let mara = w.client(MARA);
+    let id = mara.create_event(&own(fields("Old", "2026-06-01T09:00", "2026-06-01T10:00"))).await.unwrap().id;
+    let broken = mara.create_event(&own(fields("Broken", "2026-06-01T09:00", "2026-06-01T10:00"))).await.unwrap().id;
+    let before = mara.get_event(id).await.unwrap();
+    // As they were when the search came.
+    let pool = &w.state.pool;
+    sqlx::query("UPDATE events SET search_text = ''").execute(pool).await.unwrap();
+    sqlx::query("UPDATE events SET source = 'x' WHERE id = ?1").bind(broken).execute(pool).await.unwrap();
+    sqlx::query("INSERT INTO search_to_fill SELECT id FROM events").execute(pool).await.unwrap();
+    let find = || async { mara.search(&SearchParams { q: "notes".into(), ..Default::default() }).await.unwrap().hits.len() };
+    assert_eq!(find().await, 0);
+
+    tiny_calendar::service::fill_search(&w.state).await.unwrap();
+    assert_eq!(find().await, 1);
+    let left: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM search_to_fill").fetch_one(pool).await.unwrap();
+    assert_eq!(left, 0, "one that can't be read doesn't hold up the rest");
+    assert_eq!(mara.get_event(id).await.unwrap().etag, before.etag, "no change of the event");
 }

@@ -145,6 +145,12 @@ async fn own_events(w: &World) -> Vec<EventEntry> {
     all.into_iter().filter_map(|e| if let Entry::Event(e) = e { Some(e) } else { None }).collect()
 }
 
+/// How much of Mara's time a colleague sees taken.
+async fn seen_by_ole(w: &World) -> usize {
+    let all = w.client(OLE).entries(&window(&monday().to_string(), &monday().saturating_add(1.day()).to_string())).await.unwrap();
+    all.iter().filter(|e| matches!(e, Entry::Busy(_))).count()
+}
+
 #[tokio::test]
 async fn a_visitor_books_and_cancels() {
     let (apps, there) = suite().await;
@@ -176,6 +182,7 @@ async fn a_visitor_books_and_cancels() {
     assert_eq!((to_whom, subject.as_str()), (2, "Neuer Termin: First call: Anna Weber"));
     assert!(text.contains("About the garden") && text.contains("anna@example.org") && text.contains("09:30"), "{text}");
 
+    assert_eq!(seen_by_ole(&w).await, 1);
     let event = own_events(&w).await.remove(0);
     let full = mara.get_event(event.event_id).await.unwrap();
     assert_eq!((full.guests[0].answer.as_str(), full.links.as_slice()), ("accepted", ["crm:contact:40".to_string()].as_slice()));
@@ -187,6 +194,8 @@ async fn a_visitor_books_and_cancels() {
     assert_eq!(visit(&w, path, Some(&[("answer", "declined")]), None).await.0, 303);
     assert!(visit(&w, path, None, None).await.1.contains("href=\"/book/mara\""));
     assert_eq!(offered(&w).await.len(), 4);
+    assert_eq!(seen_by_ole(&w).await, 0, "colleagues see that the time is free as well");
+    assert!(own_events(&w).await[0].free, "it stays on its owner's page");
     w.post.lock().unwrap().mails.clear();
     round(&w, 1).await;
     assert_eq!(w.post.lock().unwrap().mails[0].1, "anna@example.org hat abgesagt: First call: Anna Weber");

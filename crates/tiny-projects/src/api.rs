@@ -62,7 +62,7 @@ pub async fn search_records(
     params: &tiny_core::search::SearchParams,
 ) -> Result<tiny_core::search::SearchResponse, sqlx::Error> {
     let tasks = if r.sees_all() { None } else { Some(r.visible_task_ids().await?) };
-    let hits = tiny_core::search::search(pool, &params.q, params.limit(), "1", |kind, id| {
+    let hits = tiny_core::search::search(pool, params, "1", |kind, id| {
         Some(match kind {
             "project" if r.sees_project(id) => format!("/projects/{id}"),
             "task" if tasks.as_ref().is_none_or(|t| t.contains(&id)) => format!("/tasks/{id}/edit"),

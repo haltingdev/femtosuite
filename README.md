@@ -974,7 +974,8 @@ MCP tools at `/mcp`, reading only: `list_receipts`, `get_receipt`,
 A search bar in every app's navbar (ADR 35) searches all apps at once:
 `/` or Ctrl/⌘+K focuses it, results appear while typing, grouped by
 app, Enter opens `/search` with all results. Every app answers
-`GET /api/v1/search?q=&limit=` from its own SQLite FTS5 index (kept
+`GET /api/v1/search?q=&limit=&kinds=` (`kinds=contact,deal` leaves out
+the rest) from its own SQLite FTS5 index (kept
 current by triggers) with the caller's permissions; the bar forwards
 the user's own session token. Apps that don't answer within 1.5 s are
 named instead of failing the search.

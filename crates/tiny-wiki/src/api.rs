@@ -173,10 +173,8 @@ async fn backlinks(State(state): State<AppState>, c: CallerExt, Query(q): Query<
 /// pages the reader sees.
 pub async fn search_pages(state: &AppState, r: &Reader, params: &SearchParams) -> Result<SearchResponse, sqlx::Error> {
     // `/p/{id}` redirects to the page's current slug.
-    let hits = tiny_core::search::search(&state.pool, &params.q, params.limit(), "1", |kind, id| {
-        (kind == "page" && r.sees(id)).then(|| page_path(id, ""))
-    })
-    .await?;
+    let hits =
+        tiny_core::search::search(&state.pool, params, "1", |kind, id| (kind == "page" && r.sees(id)).then(|| page_path(id, ""))).await?;
     Ok(SearchResponse { app: "wiki".into(), hits })
 }
 

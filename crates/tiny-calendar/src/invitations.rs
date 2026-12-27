@@ -42,6 +42,8 @@ pub const PREFIX: &str = "/invitation/";
 
 const INVITE: &str = "invite";
 const UPDATE: &str = "update";
+/// The time is new, so they are asked again.
+const MOVED: &str = "moved";
 const CANCEL: &str = "cancel";
 
 /// Changes within this time are one mail.
@@ -856,7 +858,8 @@ fn reason(kind: &str, guest: &GuestRow) -> &'static str {
         INVITE => "invite",
         CANCEL if guest.removed => "uninvite",
         CANCEL => "cancel",
-        _ if guest.answer == ANSWER_OPEN => "moved",
+        MOVED if guest.answer == ANSWER_OPEN => "moved",
+        _ if guest.answer == ANSWER_OPEN => "open",
         _ => "update",
     }
 }

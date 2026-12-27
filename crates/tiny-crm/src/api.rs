@@ -91,7 +91,7 @@ pub async fn search_records(
         viewer.ticket_visible("t"),
         viewer.ticket_visible("im")
     );
-    let hits = tiny_core::search::search(pool, &params.q, params.limit(), &filter, |kind, id| {
+    let hits = tiny_core::search::search(pool, params, &filter, |kind, id| {
         Some(match kind {
             "contact" => format!("/contacts/{id}"),
             "company" => format!("/companies/{id}"),

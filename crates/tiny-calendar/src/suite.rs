@@ -11,6 +11,8 @@ use tiny_core::config::SuiteApp;
 use tiny_core::dates::{DatesResponse, DaysOff, SuiteDate, ABSENCE, HOLIDAY, INVOICE, TASK};
 use tiny_core::http::ApiError;
 use tiny_core::i18n::Tr;
+use tiny_core::search::SearchResponse;
+use tiny_core::web::urlencode;
 use tiny_crm_client::TinyCrmClient;
 use tiny_projects_client::TinyProjectsClient;
 
@@ -124,8 +126,8 @@ fn found<T>(kind: (&str, &str), answer: Result<Vec<T>, ApiError>, name: impl Fn(
     }
 }
 
-/// The records of one kind: those with these ids, or all to choose from.
-async fn records(state: &AppState, token: Option<&str>, kind: (&str, &str), ids: Option<&[i64]>) -> Found {
+/// The names of the records of one kind with these ids.
+async fn records(state: &AppState, token: Option<&str>, kind: (&str, &str), ids: &[i64]) -> Found {
     let Some(app) = app(state, kind.0) else { return Found::Down };
     if !tiny_core::availability::is_available(&app.url).await {
         return Found::Down;
@@ -137,15 +139,13 @@ async fn records(state: &AppState, token: Option<&str>, kind: (&str, &str), ids:
     }
     let client = TinyCrmClient::with_timeout(&app.url, TIMEOUT);
     let client = if let Some(t) = token { client.with_user_token(t) } else { client };
-    match (kind.1, ids) {
-        ("deal", Some(ids)) => found(kind, client.list_deals_by_ids(ids).await, |d| (d.id, d.title)),
-        ("deal", None) => found(kind, client.list_deals().await, |d| (d.id, d.title)),
-        (_, Some(ids)) => found(kind, client.list_contacts_by_ids(ids).await, |c| (c.id, c.name)),
-        (_, None) => found(kind, client.list_contacts().await, |c| {
-            let company = c.company_name.filter(|n| !n.is_empty()).map(|n| format!(" ({n})")).unwrap_or_default();
-            (c.id, format!("{}{company}", c.name))
-        }),
+    if kind == DEAL {
+        return found(kind, client.list_deals_by_ids(ids).await, |d| (d.id, d.title));
     }
+    found(kind, client.list_contacts_by_ids(ids).await, |c| {
+        let company = c.company_name.filter(|n| !n.is_empty()).map(|n| format!(" ({n})")).unwrap_or_default();
+        (c.id, format!("{}{company}", c.name))
+    })
 }
 
 const CONTACT: (&str, &str) = Record::KINDS[0];
@@ -153,12 +153,12 @@ const DEAL: (&str, &str) = Record::KINDS[1];
 const PROJECT: (&str, &str) = Record::KINDS[2];
 
 /// The three kinds at once, `None` for what isn't asked for.
-async fn all_kinds(state: &AppState, token: Option<&str>, wanted: impl Fn((&str, &str)) -> Option<Option<Vec<i64>>>) -> [Option<Found>; 3] {
+async fn all_kinds(state: &AppState, token: Option<&str>, wanted: impl Fn((&str, &str)) -> Option<Vec<i64>>) -> [Option<Found>; 3] {
     let one = |kind: (&'static str, &'static str)| {
         let ids = wanted(kind);
         async move {
             match ids {
-                Some(ids) => Some(records(state, token, kind, ids.as_deref()).await),
+                Some(ids) => Some(records(state, token, kind, &ids).await),
                 None => None,
             }
         }
@@ -187,7 +187,7 @@ fn href(state: &AppState, r: &Record) -> String {
 pub async fn links(state: &AppState, token: Option<&str>, tr: &Tr, records: Vec<Record>) -> Vec<LinkView> {
     let ids = |kind: (&str, &str)| {
         let ids: Vec<i64> = records.iter().filter(|r| r.is(kind)).map(|r| r.id).collect();
-        (!ids.is_empty()).then_some(Some(ids))
+        (!ids.is_empty()).then_some(ids)
     };
     let answers = all_kinds(state, token, ids).await;
     let mut views = Vec::new();
@@ -214,17 +214,69 @@ pub struct OptionGroup {
     pub options: Vec<RecordOption>,
 }
 
-/// Everything an event could be linked with, as far as the apps answer.
-pub async fn options(state: &AppState, token: Option<&str>, tr: &Tr) -> Vec<OptionGroup> {
-    let answers = all_kinds(state, token, |_| Some(None)).await;
-    let mut groups = Vec::new();
-    for (kind, answer) in Record::KINDS.iter().zip(answers) {
-        if let Some(Found::Names(mut options)) = answer {
-            if !options.is_empty() {
-                options.sort_by_key(|o| o.name.to_lowercase());
-                groups.push(OptionGroup { label: tr.t(&format!("records-{}", kind.1)), options });
+/// What a search for records to link with found.
+#[derive(Default)]
+pub struct Choice {
+    pub groups: Vec<OptionGroup>,
+    /// Names of the apps that didn't answer.
+    pub missing: Vec<&'static str>,
+}
+
+/// Records shown of each app.
+const MOST: i64 = 20;
+
+/// Whether an app with records to link with is there.
+pub async fn can_choose(state: &AppState) -> bool {
+    let there = |id| async move {
+        match app(state, id) {
+            Some(app) => tiny_core::availability::is_available(&app.url).await,
+            None => false,
+        }
+    };
+    let (crm, projects) = tokio::join!(there(CONTACT.0), there(PROJECT.0));
+    crm || projects
+}
+
+/// Searches the contacts, deals and projects as the person, best first.
+pub async fn choose(state: &AppState, token: Option<&str>, tr: &Tr, q: &str, except: &[Record]) -> Choice {
+    let mut choice = Choice::default();
+    let ask = |id: &'static str| async move {
+        let app = app(state, id)?;
+        let kinds: Vec<&str> = Record::KINDS.iter().filter(|k| k.0 == id).map(|k| k.1).collect();
+        let path = format!("/api/v1/search?q={}&limit={MOST}&kinds={}", urlencode(q), kinds.join(","));
+        Some((app.name, tiny_ui::search::ask::<SearchResponse>(&app.url, &path, token).await))
+    };
+    let (crm, projects) = tokio::join!(ask(CONTACT.0), ask(PROJECT.0));
+    let mut found: Vec<RecordOption> = Vec::new();
+    for (id, (name, answer)) in [(CONTACT.0, crm), (PROJECT.0, projects)].into_iter().filter_map(|(id, a)| Some((id, a?))) {
+        match answer {
+            Err(_) => choice.missing.push(name),
+            Ok(answer) => found.extend(
+                answer
+                    .into_iter()
+                    .flat_map(|a| a.hits)
+                    .map(|h| RecordOption { record: Record { app: id.into(), kind: h.kind, id: h.id }, name: h.title }),
+            ),
+        }
+    }
+    found.retain(|o| !except.contains(&o.record));
+    // Two people of one name differ by their company.
+    let people: Vec<i64> = found.iter().filter(|o| o.record.is(CONTACT)).map(|o| o.record.id).collect();
+    if !people.is_empty() {
+        if let Found::Names(named) = records(state, token, CONTACT, &people).await {
+            for o in &mut found {
+                if let Some(n) = named.iter().find(|n| n.record == o.record) {
+                    o.name.clone_from(&n.name);
+                }
             }
         }
     }
-    groups
+    for kind in Record::KINDS {
+        let (options, rest): (Vec<_>, Vec<_>) = found.into_iter().partition(|o| o.record.is(kind));
+        found = rest;
+        if !options.is_empty() {
+            choice.groups.push(OptionGroup { label: tr.t(&format!("records-{}", kind.1)), options });
+        }
+    }
+    choice
 }

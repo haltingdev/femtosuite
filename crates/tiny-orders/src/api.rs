@@ -88,7 +88,7 @@ pub async fn search_records(
     pool: &sqlx::SqlitePool,
     params: &tiny_core::search::SearchParams,
 ) -> Result<tiny_core::search::SearchResponse, sqlx::Error> {
-    let hits = tiny_core::search::search(pool, &params.q, params.limit(), "1", |kind, id| {
+    let hits = tiny_core::search::search(pool, params, "1", |kind, id| {
         Some(match kind {
             "order" => format!("/orders/{id}"),
             "invoice" => format!("/invoices/{id}"),

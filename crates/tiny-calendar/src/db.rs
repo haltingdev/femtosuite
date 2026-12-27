@@ -835,11 +835,12 @@ pub async fn invite_seq(tx: &mut SqliteConnection, event: i64) -> Result<i64, sq
     sqlx::query_scalar("SELECT invite_seq FROM events WHERE id = ?1").bind(event).fetch_one(tx).await
 }
 
-/// The guests are to hear of a change. `ask`: they have to answer again.
+/// The guests are to hear of a change. `ask`: they have to answer again,
+/// for the time is new, and that stays the news until they are told.
 /// Whoever declined all of it hears only of a new time.
 pub async fn guests_hear(tx: &mut SqliteConnection, event: i64, ask: bool, at: &str) -> Result<(), sqlx::Error> {
     sqlx::query(
-        "UPDATE event_guests SET pending = COALESCE(pending, 'update'), next_at = ?3, tries = 0, failed = 0,
+        "UPDATE event_guests SET pending = CASE WHEN ?2 AND pending IS NOT 'invite' THEN 'moved' ELSE COALESCE(pending, 'update') END, next_at = ?3, tries = 0, failed = 0,
          answer = CASE WHEN ?2 THEN 'open' ELSE answer END, tell = CASE WHEN ?2 THEN 0 ELSE tell END,
          asked_seq = CASE WHEN ?2 THEN (SELECT invite_seq FROM events WHERE id = ?1) ELSE asked_seq END
          WHERE event_id = ?1 AND removed = 0
@@ -897,6 +898,30 @@ pub async fn guests_due(pool: &SqlitePool, now: &str) -> Result<Vec<GuestRow>, s
     .bind(now)
     .fetch_all(pool)
     .await
+}
+
+/// Events from before the search was built, which it finds by their title
+/// only: their ids and sources.
+pub async fn search_to_fill(pool: &SqlitePool, most: i64) -> Result<Vec<(i64, String)>, sqlx::Error> {
+    sqlx::query_as("SELECT e.id, e.source FROM search_to_fill f JOIN events e ON e.id = f.event_id ORDER BY e.id LIMIT ?1")
+        .bind(most)
+        .fetch_all(pool)
+        .await
+}
+
+/// `text`: `None` if the source can't be read. An event that was changed
+/// meanwhile has its text already.
+pub async fn fill_search(tx: &mut SqliteConnection, id: i64, source: &str, text: Option<&str>) -> Result<(), sqlx::Error> {
+    if let Some(text) = text.filter(|t| !t.is_empty()) {
+        sqlx::query("UPDATE events SET search_text = ?3 WHERE id = ?1 AND source = ?2")
+            .bind(id)
+            .bind(source)
+            .bind(text)
+            .execute(&mut *tx)
+            .await?;
+    }
+    sqlx::query("DELETE FROM search_to_fill WHERE event_id = ?1").bind(id).execute(tx).await?;
+    Ok(())
 }
 
 /// Takes the mail to a guest on, unless something changed meanwhile. A
@@ -1210,14 +1235,14 @@ pub async fn set_booking_page(tx: &mut SqliteConnection, p: &BookingPageRow, hou
 
 /// Events in a calendar that were booked and cancelled by who booked them,
 /// with nobody else invited: their time is free again.
-pub async fn cancelled_bookings(tx: &mut SqliteConnection, calendar: i64) -> Result<Vec<i64>, sqlx::Error> {
+pub async fn cancelled_bookings(conn: impl SqliteExecutor<'_>, calendar: i64) -> Result<Vec<i64>, sqlx::Error> {
     sqlx::query_scalar(
         "SELECT e.id FROM events e JOIN event_guests g ON g.event_id = e.id WHERE e.calendar_id = ?1 AND g.booked = 1
          AND g.answer = 'declined'
          AND NOT EXISTS (SELECT 1 FROM event_guests o WHERE o.event_id = e.id AND o.id <> g.id AND o.removed = 0)",
     )
     .bind(calendar)
-    .fetch_all(tx)
+    .fetch_all(conn)
     .await
 }
 

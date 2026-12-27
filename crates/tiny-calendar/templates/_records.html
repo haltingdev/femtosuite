@@ -1,0 +1,16 @@
+{% if chosen.is_some() || !choice.groups.is_empty() %}<div class="cal-records">
+{% if let Some(l) = chosen %}
+<label class="access-check"><input type="radio" name="link" value="{{ l.record }}" checked> <span>{{ l.name }} <span class="has-text-grey">{{ l.kind }}</span></span></label>
+<label class="access-check"><input type="radio" name="link" value=""> {{ tr.t("link-none") }}</label>
+{% endif %}
+{% for g in choice.groups %}
+<fieldset class="cal-record-group"><legend>{{ g.label }}</legend>
+  {% for o in g.options %}
+  <label class="access-check"><input type="radio" {% if for_new %}name="link" value="{{ o.record }}"{% else %}name="target" value="{{ o.record }}" required{% endif %}> {{ o.name }}</label>
+  {% endfor %}
+</fieldset>
+{% endfor %}
+</div>{% endif %}
+{% if choice.groups.is_empty() && q.chars().count() > 1 %}<p class="help">{{ tr.t_var("link-nothing-found", "q", q.clone()) }}</p>{% endif %}
+{% if !choice.missing.is_empty() %}<p class="help">{{ tr.t_var("link-missing", "apps", choice.missing.join(", ")) }}</p>{% endif %}
+{% if !for_new && !choice.groups.is_empty() %}<button type="submit" class="button is-small is-light">{{ tr.t("link-add") }}</button>{% endif %}

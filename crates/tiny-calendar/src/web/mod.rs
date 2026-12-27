@@ -43,6 +43,7 @@ pub fn router() -> Router<AppState> {
         .route("/events/{id}/reminder", post(events::remind))
         .route("/events/{id}/guests", post(events::invite))
         .route("/events/{id}/link", post(events::link))
+        .route("/records", get(events::records))
         .route("/events/{id}/delete", post(events::delete))
         .route("/free", get(view::free))
         .route("/invitations", get(invitations::list))

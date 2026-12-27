@@ -22,7 +22,7 @@ there is no single place to query.
   (with notes); orders (with their lines) and invoices; wiki pages
   (title, text without Markdown). Text of a child (a ticket message, an
   order line) is indexed with its parent's id and shown as the parent.
-- **Each app answers** `GET /api/v1/search?q=&limit=` with
+- **Each app answers** `GET /api/v1/search?q=&limit=&kinds=` with
   `tiny_core::search::SearchResponse`; the query building, ranking
   (title over body, bm25) and marked snippets are shared in
   `tiny_core::search`. Snippets travel as text parts with a `hit` flag,

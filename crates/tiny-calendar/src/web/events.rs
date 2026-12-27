@@ -21,15 +21,18 @@ use super::{calendar_label, form_error, form_status, is_member, reader, text, vi
 use crate::access::Reader;
 use crate::db::BookingRow;
 use crate::i18n::{tr, validation_err};
-use crate::suite::{self, LinkView, OptionGroup};
+use crate::suite::{self, LinkView};
 use crate::{caller, invitations, service, AppState, CallerExt};
 
-#[derive(Deserialize)]
+#[derive(Default, Deserialize)]
 pub struct EventQuery {
     #[serde(default)]
     occurrence: String,
     #[serde(default)]
     view: String,
+    /// A record to link it with, where the page searches without a script.
+    #[serde(default)]
+    q: String,
 }
 
 fn given(text: &str) -> Option<&str> {
@@ -72,8 +75,9 @@ struct EventTemplate {
     /// change it.
     booking: Option<BookingRow>,
     links: Vec<LinkView>,
-    /// What else it could be linked with, for those who may change it.
-    link_groups: Vec<OptionGroup>,
+    /// The search for a record to link it with, for those who may change
+    /// it: the words, and what they found.
+    link_search: Option<(String, RecordsTemplate)>,
     date: String,
     error: String,
 }
@@ -205,14 +209,12 @@ async fn page(state: &AppState, c: &CallerExt, headers: &HeaderMap, id: i64, q: 
     let token = session_token(headers);
     let records: Vec<Record> = event.links.iter().filter_map(|l| Record::parse(l).ok()).collect();
     let choose = async {
-        match event.can_edit {
-            true => suite::options(state, token.as_deref(), &tr).await,
-            false => Vec::new(),
+        match event.can_edit && suite::can_choose(state).await {
+            true => Some((q.q.clone(), found_records(state, headers, &q.q, &records, None).await)),
+            false => None,
         }
     };
-    let (links, mut link_groups) = tokio::join!(suite::links(state, token.as_deref(), &tr, records.clone()), choose);
-    link_groups.iter_mut().for_each(|g| g.options.retain(|o| !records.contains(&o.record)));
-    link_groups.retain(|g| !g.options.is_empty());
+    let (links, link_search) = tokio::join!(suite::links(state, token.as_deref(), &tr, records.clone()), choose);
     Ok((
         status,
         HtmlTemplate(EventTemplate {
@@ -223,7 +225,7 @@ async fn page(state: &AppState, c: &CallerExt, headers: &HeaderMap, id: i64, q: 
             invited_by,
             booking,
             links,
-            link_groups,
+            link_search,
             elsewhere: own_clock().unwrap_or_default(),
             current: "calendar",
             view: view_name(&q.view),
@@ -357,7 +359,7 @@ pub async fn invite(
         }
         Err(e) => {
             let error = form_error(e, &tr(&headers))?;
-            page(&state, &c, &headers, id, &EventQuery { occurrence: form.occurrence, view: form.view }, error).await
+            page(&state, &c, &headers, id, &EventQuery { occurrence: form.occurrence, view: form.view, ..Default::default() }, error).await
         }
     }
 }
@@ -388,9 +390,73 @@ pub async fn link(
         }
         Err(e) => {
             let error = form_error(e, &tr(&headers))?;
-            page(&state, &c, &headers, id, &EventQuery { occurrence: form.occurrence, view: form.view }, error).await
+            page(&state, &c, &headers, id, &EventQuery { occurrence: form.occurrence, view: form.view, ..Default::default() }, error).await
         }
     }
+}
+
+/// The records a search found, to choose one of: a part of both pages.
+#[derive(Template)]
+#[template(path = "_records.html")]
+struct RecordsTemplate {
+    tr: Tr,
+    /// Which is linked once it is saved; an event that is there at once.
+    for_new: bool,
+    q: String,
+    /// What a new event is linked with so far.
+    chosen: Option<LinkView>,
+    choice: suite::Choice,
+}
+
+/// `chosen` is only for a new event.
+async fn found_records(
+    state: &AppState,
+    headers: &HeaderMap,
+    q: &str,
+    except: &[Record],
+    chosen: Option<Option<LinkView>>,
+) -> RecordsTemplate {
+    let q: String = q.trim().chars().take(100).collect();
+    let tr = tr(headers);
+    let choice = match q.chars().count() {
+        0 | 1 => suite::Choice::default(),
+        _ => suite::choose(state, session_token(headers).as_deref(), &tr, &q, except).await,
+    };
+    RecordsTemplate { tr, for_new: chosen.is_some(), q, chosen: chosen.flatten(), choice }
+}
+
+#[derive(Default, Deserialize)]
+#[serde(default)]
+pub struct RecordsQuery {
+    q: String,
+    /// The event to link, or none for a new one.
+    event: Option<i64>,
+    /// Chosen for the new one.
+    link: String,
+}
+
+/// Searches while someone types.
+pub async fn records(
+    State(state): State<AppState>,
+    c: CallerExt,
+    headers: HeaderMap,
+    Query(q): Query<RecordsQuery>,
+) -> AppResult<Response> {
+    let r = reader(&state, &c).await?;
+    let linked = match q.event {
+        Some(id) => service::event(&r, id).await?.links,
+        None => Vec::new(),
+    };
+    let mut except: Vec<Record> = linked.iter().filter_map(|l| Record::parse(l).ok()).collect();
+    let chosen = match (q.event, Record::parse(&q.link)) {
+        (Some(_), _) => None,
+        (None, Err(_)) => Some(None),
+        (None, Ok(record)) => {
+            except.push(record.clone());
+            Some(suite::links(&state, session_token(&headers).as_deref(), &tr(&headers), vec![record]).await.pop())
+        }
+    };
+    Ok(HtmlTemplate(found_records(&state, &headers, &q.q, &except, chosen).await).into_response())
 }
 
 // ---- The form ----
@@ -442,9 +508,8 @@ struct FormTemplate {
     /// Someone is invited already and will hear of a change.
     has_guests: bool,
     /// and for the record it is about.
-    link_groups: Vec<OptionGroup>,
-    /// The record it was opened from, if that isn't among them.
-    link_given: Option<LinkView>,
+    /// The search for a record to link it with.
+    link_search: Option<RecordsTemplate>,
     view: &'static str,
     error: String,
 }
@@ -488,13 +553,14 @@ async fn form_page(
     let scopes = [SCOPE_ONE, SCOPE_FOLLOWING, SCOPE_ALL];
     let scopes = if form.occurrence.is_empty() { Vec::new() } else { scopes.map(|s| choice("scope", s, &form.scope)).into() };
     let reminders = if id.is_none() { reminder_choices(&tr, reminder_minutes(&form.reminder), None) } else { Vec::new() };
-    let (mut link_groups, mut link_given) = (Vec::new(), None);
+    let mut link_search = None;
     if id.is_none() {
-        let token = session_token(headers);
-        link_groups = suite::options(state, token.as_deref(), &tr).await;
-        let given = Record::parse(&form.link).ok();
-        if let Some(record) = given.filter(|r| !link_groups.iter().flat_map(|g| &g.options).any(|o| o.record == *r)) {
-            link_given = suite::links(state, token.as_deref(), &tr, vec![record]).await.pop();
+        let given = match Record::parse(&form.link) {
+            Ok(record) => suite::links(state, session_token(headers).as_deref(), &tr, vec![record]).await.pop(),
+            Err(_) => None,
+        };
+        if given.is_some() || suite::can_choose(state).await {
+            link_search = Some(found_records(state, headers, "", &[], Some(given)).await);
         }
     }
     let r = reader(state, c).await?;
@@ -519,8 +585,7 @@ async fn form_page(
         scopes,
         zones: zones(),
         reminders,
-        link_groups,
-        link_given,
+        link_search,
         view,
         error,
         tr,
@@ -606,7 +671,15 @@ pub async fn create(State(state): State<AppState>, c: CallerExt, headers: Header
             Ok(_) => Ok(to_day(&form)),
             Err(e) => {
                 let error = form_error(e, &tr(&headers))?;
-                page(&state, &c, &headers, event.id, &EventQuery { occurrence: String::new(), view: form.view }, error).await
+                page(
+                    &state,
+                    &c,
+                    &headers,
+                    event.id,
+                    &EventQuery { occurrence: String::new(), view: form.view, ..Default::default() },
+                    error,
+                )
+                .await
             }
         },
         Err(e) => {
@@ -720,7 +793,7 @@ pub async fn delete(
         Ok(()) => Ok(Redirect::to(&format!("/{}?date={}", view_name(&form.view), urlencode(&form.date))).into_response()),
         Err(e) => {
             let error = form_error(e, &tr(&headers))?;
-            page(&state, &c, &headers, id, &EventQuery { occurrence: form.occurrence, view: form.view }, error).await
+            page(&state, &c, &headers, id, &EventQuery { occurrence: form.occurrence, view: form.view, ..Default::default() }, error).await
         }
     }
 }

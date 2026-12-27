@@ -2790,6 +2790,11 @@ a.cal-entry.is-date:hover { background: var(--suite-subtle); }
 .cal-reminder { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
 .cal-links { margin-bottom: 0.5rem; }
 .cal-links li { display: flex; flex-wrap: wrap; align-items: center; gap: 0 0.5rem; }
+.cal-record-search .input { width: auto; flex: 1 1 14rem; max-width: 24rem; }
+.cal-record-search label { display: block; margin-bottom: 0.375rem; }
+.cal-records { max-height: 16rem; overflow-y: auto; margin: 0.375rem 0; padding: 0.125rem; }
+.cal-record-group { margin-top: 0.5rem; }
+.cal-record-group legend { font-size: 0.75rem; font-weight: 600; }
 .cal-notes { white-space: pre-wrap; }
 .cal-public { background: var(--suite-bg); }
 .suite-record .cal-respond { grid-template-columns: minmax(0, 1fr); border-top: 1px solid var(--suite-divider); }
