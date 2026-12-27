@@ -6,8 +6,10 @@
 //! tiny-orders) depend on these types. Input types carry `validate()`
 //! so all interfaces apply identical rules (ADR 4).
 
+mod device;
 mod org;
 mod types;
 
+pub use device::*;
 pub use org::*;
 pub use types::*;

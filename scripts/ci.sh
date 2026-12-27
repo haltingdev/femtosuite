@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # CI checks for the tiny suite. Run locally from anywhere:
 #   scripts/ci.sh            # all checks
-#   scripts/ci.sh compose    # one check: fmt | clippy | build | test | compose | editor
+#   scripts/ci.sh compose    # one check: fmt | clippy | build | test | sync | compose | editor
 #                            # | licences | deny | unused | secrets | workflows | shell | staged
 # The GitHub Actions workflow (.github/workflows/ci.yml) runs the same
 # steps, so a green local run means a green pipeline. The check tools
@@ -27,6 +27,14 @@ step_build() {
 
 step_test() {
   cargo test --workspace --locked
+}
+
+# Folder sync with the real client (ADR 84): the rclone that DriveCraft
+# bundles syncs a folder with tiny-files, signed in through tiny-auth.
+step_sync() {
+  local rclone
+  rclone="$(scripts/tools.sh path rclone)"
+  TINY_TEST_RCLONE="$rclone" cargo test --locked -p tiny-files --test sync -- --ignored
 }
 
 # Validates the production overlay (ADR 27) the way deploy/ uses it:
@@ -132,6 +140,7 @@ if [ $# -eq 0 ]; then
   step_clippy
   step_build
   step_test
+  step_sync
   step_deny
   step_unused
   step_secrets
@@ -143,8 +152,8 @@ if [ $# -eq 0 ]; then
 else
   for step in "$@"; do
     case "$step" in
-      fmt | clippy | build | test | compose | editor | licences | deny | unused | secrets | workflows | shell | staged) "step_$step" ;;
-      *) echo "unknown step: $step (fmt | clippy | build | test | compose | editor | licences | deny | unused | secrets | workflows | shell | staged)" >&2; exit 2 ;;
+      fmt | clippy | build | test | sync | compose | editor | licences | deny | unused | secrets | workflows | shell | staged) "step_$step" ;;
+      *) echo "unknown step: $step (fmt | clippy | build | test | sync | compose | editor | licences | deny | unused | secrets | workflows | shell | staged)" >&2; exit 2 ;;
     esac
   done
 fi

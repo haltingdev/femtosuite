@@ -11,6 +11,44 @@
     if (msg && !window.confirm(msg)) e.preventDefault();
   });
 
+  // Copy buttons, where the browser lets a page write to the clipboard.
+  if (navigator.clipboard) {
+    document.querySelectorAll("button[data-copy]").forEach(function (button) {
+      var label = button.textContent;
+      button.hidden = false;
+      button.addEventListener("click", function () {
+        navigator.clipboard.writeText(button.getAttribute("data-copy")).then(function () {
+          button.textContent = button.getAttribute("data-copied");
+          setTimeout(function () { button.textContent = label; }, 2000);
+        });
+      });
+    });
+  }
+
+  // When a chosen file was last changed; the form alone doesn't say.
+  function changedAt(file) {
+    return file.lastModified > 0 ? new Date(file.lastModified).toISOString() : "";
+  }
+
+  // The form's data with that time before each file.
+  function withTimes(form, input) {
+    var data = new FormData(form);
+    data.delete(input.name);
+    Array.prototype.forEach.call(input.files, function (f) {
+      data.append("modified", changedAt(f));
+      data.append(input.name, f, f.name);
+    });
+    return data;
+  }
+
+  // The same for a form with one file, sent by the browser itself. In the
+  // capture phase: nav.js submits the form on this very event.
+  document.addEventListener("change", function (e) {
+    var input = e.target;
+    var field = input.type === "file" && input.form && input.form.querySelector("[data-modified]");
+    if (field) field.value = input.files.length === 1 ? changedAt(input.files[0]) : "";
+  }, true);
+
   document.addEventListener("DOMContentLoaded", function () {
     var form = document.querySelector("[data-upload-form]");
     var zone = document.querySelector("[data-drop-zone]");
@@ -48,7 +86,7 @@
         }
       });
       xhr.addEventListener("error", function () { form.submit(); });
-      xhr.send(new FormData(form));
+      xhr.send(withTimes(form, input));
     }
 
     // Leaving the page would cancel a running upload.

@@ -4,7 +4,7 @@
 - Date: 2026-12-19
 - Plan: [files.md](../plans/files.md)
 - Extends: [ADR 5](0005-interop-loose-ids-read-time-resolution.md), [ADR 14](0014-docker-compose-deployment.md), [ADR 17](0017-stack-auth.md), [ADR 27](0027-production-on-a-vps.md), [ADR 35](0035-suite-search.md)
-- Amended by: [ADR 37](0037-groups-capabilities-guests.md) (restricted folders, `files.delete`), [ADR 67](0067-file-contents-per-instance.md)
+- Amended by: [ADR 37](0037-groups-capabilities-guests.md) (restricted folders, `files.delete`), [ADR 67](0067-file-contents-per-instance.md), [ADR 80](0080-unique-names-in-tiny-files.md) (names are unique in a folder, rename, moving folders), [ADR 81](0081-folder-trash-times-sha1.md) (folders go to the trash with their content)
 
 ## Context
 

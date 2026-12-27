@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}{{ tr.t("sync-title") }} · Tiny Files{% endblock %}
+{% block content %}
+<nav class="files-crumbs" aria-label="{{ tr.t("crumbs-label") }}"><a href="/">{{ tr.t("nav-files") }}</a> <span aria-hidden="true">/</span></nav>
+<section class="suite-panel" aria-labelledby="sync-heading">
+  <header class="suite-panel-head"><h1 class="suite-panel-title" id="sync-heading">{{ tr.t("sync-title") }}</h1></header>
+  <div class="suite-panel-body files-sync">
+    <p>{{ tr.t("sync-intro") }}</p>
+    <p>{{ tr.t("sync-app") }}</p>
+    <div class="notification is-warning is-light">{{ tr.t("sync-untested") }}</div>
+    <ol>
+      <li>
+        <h2>{{ tr.t("sync-install-title") }}</h2>
+        <p>{{ tr.t("sync-install") }}</p>
+        <p><a class="button is-link" href="{{ download }}" target="_blank" rel="noopener noreferrer">{{ tr.t("sync-download") }}</a></p>
+        <p>{{ tr.t("sync-windows-warning") }}</p>
+      </li>
+      <li>
+        <h2>{{ tr.t("sync-account-title") }}</h2>
+        <p>{{ tr.t("sync-account") }}</p>
+      </li>
+      <li>
+        <h2>{{ tr.t("sync-address-title") }}</h2>
+        <p>{{ tr.t("sync-address") }}</p>
+        <p class="files-sync-address"><code>{{ address }}</code><button type="button" class="button is-small" hidden data-copy="{{ address }}" data-copied="{{ tr.t("sync-copied") }}" aria-label="{{ tr.t("sync-copy-label") }}" aria-live="polite">{{ tr.t("sync-copy") }}</button></p>
+      </li>
+      <li>
+        <h2>{{ tr.t("sync-allow-title") }}</h2>
+        <p>{{ tr.t("sync-allow") }}</p>
+      </li>
+      <li>
+        <h2>{{ tr.t("sync-folders-title") }}</h2>
+        <p>{{ tr.t("sync-folders") }}</p>
+      </li>
+    </ol>
+  </div>
+</section>
+<section class="suite-panel" aria-labelledby="sync-later-heading">
+  <header class="suite-panel-head"><h2 class="suite-panel-title" id="sync-later-heading">{{ tr.t("sync-later-title") }}</h2></header>
+  <div class="suite-panel-body files-sync">
+    <p>{{ tr.t_var("sync-later-changes", "days", days) }}</p>
+    <p>{{ tr.t("sync-later-conflict") }}</p>
+    <p>{{ tr.t("sync-later-stopped") }}</p>
+    <p>{{ tr.t("sync-later-devices") }}</p>
+    <p><a class="button" href="{{ devices }}">{{ tr.t("sync-devices") }}</a></p>
+  </div>
+</section>
+{% endblock %}

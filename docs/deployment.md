@@ -220,7 +220,8 @@ done
 
 `docker compose logs -f auth` and so on. Writes are logged with the
 caller as audit events (`request.write`, `user.role_changed`,
-`user.removed`, `user.sessions_revoked`; ADR 24). An audit line carries
+`user.removed`, `user.sessions_revoked`; ADR 24;
+`device.added`, `device.removed`; ADR 83). An audit line carries
 the field `log="audit"`, so `docker compose logs auth | grep
 'log="audit"'` shows them; lines don't name the module they come from
 (ADR 73). `TINY_LOG_FORMAT=json` in `deploy/.env` writes one JSON object

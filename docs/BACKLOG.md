@@ -186,8 +186,8 @@ fixed at once and are in
   panel in CRM, projects, wiki and on tiny-orders invoices, versions,
   trash, thumbnails). Next:
   - step 4, email attachments in tickets; step 5, locked invoice files;
-  - moving folders (files move since ADR 45), and moving several files
-    at once from the listing;
+  - moving several files at once from the listing (files move since ADR
+    45, folders since ADR 80);
   - links of deleted records stay, and their uploads are visible to
     admins only (ADR 62) while they count against the quota; a cleanup
     needs the record apps to report deletions.
@@ -196,6 +196,12 @@ fixed at once and are in
   - v1: PDF, images, text, media, `.eml` and Range requests; needs no
     new service.
   - v2: Office files through one Gotenberg sidecar per host.
+- [ ] Try DriveCraft with tiny-files on Windows and Linux. Folder sync is
+  done ([plans/files-sync.md](plans/files-sync.md), ADR 80, 81, 83, 84),
+  but was only tried on macOS, and the page `/sync` says so
+  (`sync-untested`). Also not tried: the released app package, "Add
+  account" in its window, and a real Office program. When it works,
+  remove or change that sentence.
 - [ ] tiny-time follow-ups (the plan is done, ADR 38):
   - a service type per row in the week grid, if people book many
     hours there that need one (the entry form and the timer have the

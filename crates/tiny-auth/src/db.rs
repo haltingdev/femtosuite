@@ -374,10 +374,16 @@ pub async fn delete_user(pool: &SqlitePool, id: i64) -> Result<(), sqlx::Error> 
     tx.commit().await
 }
 
-/// End all of a user's sessions (sign out everywhere).
-pub async fn delete_sessions_for_user(pool: &SqlitePool, user_id: i64) -> Result<u64, sqlx::Error> {
-    let r = sqlx::query("DELETE FROM sessions WHERE user_id = ?1").bind(user_id).execute(pool).await?;
-    Ok(r.rows_affected())
+/// End all of a user's sessions and remove their devices (sign out
+/// everywhere): how many of each there were.
+pub async fn delete_access_for_user(pool: &SqlitePool, user_id: i64) -> Result<(u64, u64), sqlx::Error> {
+    let mut tx = tiny_core::db::begin_write(pool).await?;
+    let sessions = sqlx::query("DELETE FROM sessions WHERE user_id = ?1").bind(user_id).execute(&mut *tx).await?.rows_affected();
+    let devices = sqlx::query("DELETE FROM device_passwords WHERE user_id = ?1").bind(user_id).execute(&mut *tx).await?.rows_affected();
+    // Approved but not fetched yet: would become a device in a moment.
+    sqlx::query("DELETE FROM device_requests WHERE approved_by = ?1").bind(user_id).execute(&mut *tx).await?;
+    tx.commit().await?;
+    Ok((sessions, devices))
 }
 
 // ---- Groups and capabilities (plan permissions.md) ----

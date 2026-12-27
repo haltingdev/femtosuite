@@ -96,7 +96,19 @@ impl TinyFilesClient {
 
     /// Upload one file. Fails with 413 over the size limit or the quota.
     pub async fn upload(&self, folder_id: Option<i64>, name: &str, content: Vec<u8>) -> Result<FileMeta, ApiError> {
-        let mut form = reqwest::multipart::Form::new();
+        self.upload_modified(folder_id, name, content, "").await
+    }
+
+    /// Upload one file and say when it was last changed (RFC 3339; empty:
+    /// now).
+    pub async fn upload_modified(
+        &self,
+        folder_id: Option<i64>,
+        name: &str,
+        content: Vec<u8>,
+        modified_at: &str,
+    ) -> Result<FileMeta, ApiError> {
+        let mut form = reqwest::multipart::Form::new().text("modified", modified_at.to_string());
         if let Some(id) = folder_id {
             form = form.text("folder_id", id.to_string());
         }
@@ -136,6 +148,21 @@ impl TinyFilesClient {
         self.send(self.http.post(self.url(&format!("/api/v1/files/{id}/move"))).json(&MoveFile { folder_id })).await
     }
 
+    /// Give a file another name (409 when the folder has it already).
+    pub async fn rename_file(&self, id: i64, name: &str) -> Result<FileMeta, ApiError> {
+        self.send(self.http.post(self.url(&format!("/api/v1/files/{id}/rename"))).json(&Rename { name: name.to_string() })).await
+    }
+
+    /// Give a folder another name (409 when its parent has it already).
+    pub async fn rename_folder(&self, id: i64, name: &str) -> Result<Folder, ApiError> {
+        self.send(self.http.post(self.url(&format!("/api/v1/folders/{id}/rename"))).json(&Rename { name: name.to_string() })).await
+    }
+
+    /// Put a folder into another one (`None`: the top level).
+    pub async fn move_folder(&self, id: i64, parent_id: Option<i64>) -> Result<Folder, ApiError> {
+        self.send(self.http.post(self.url(&format!("/api/v1/folders/{id}/move"))).json(&MoveFolder { parent_id })).await
+    }
+
     // ---- Versions ----
 
     /// A file's versions, newest first.
@@ -146,7 +173,15 @@ impl TinyFilesClient {
     /// Upload new content as the file's next version (409 when it is the
     /// same content as the current one).
     pub async fn upload_version(&self, id: i64, content: Vec<u8>) -> Result<FileMeta, ApiError> {
-        let form = reqwest::multipart::Form::new().part("file", reqwest::multipart::Part::bytes(content).file_name("upload"));
+        self.upload_version_modified(id, content, "").await
+    }
+
+    /// The same, saying when the content was last changed (RFC 3339;
+    /// empty: now).
+    pub async fn upload_version_modified(&self, id: i64, content: Vec<u8>, modified_at: &str) -> Result<FileMeta, ApiError> {
+        let form = reqwest::multipart::Form::new()
+            .text("modified", modified_at.to_string())
+            .part("file", reqwest::multipart::Part::bytes(content).file_name("upload"));
         self.send(self.http.post(self.url(&format!("/api/v1/files/{id}/versions"))).multipart(form)).await
     }
 
@@ -198,6 +233,28 @@ impl TinyFilesClient {
 
     pub async fn restore(&self, id: i64) -> Result<FileMeta, ApiError> {
         self.send(self.http.post(self.url(&format!("/api/v1/trash/{id}/restore")))).await
+    }
+
+    /// Move a folder to the trash with everything in it.
+    pub async fn delete_folder(&self, id: i64) -> Result<(), ApiError> {
+        self.send_raw(self.http.delete(self.url(&format!("/api/v1/folders/{id}")))).await.map(|_| ())
+    }
+
+    /// The folders in the trash; files deleted on their own are in
+    /// [`Self::trash`].
+    pub async fn trashed_folders(&self) -> Result<Vec<TrashedFolder>, ApiError> {
+        self.send(self.http.get(self.url("/api/v1/trash/folders"))).await
+    }
+
+    /// Bring a folder back with everything that was deleted with it.
+    pub async fn restore_folder(&self, id: i64) -> Result<Folder, ApiError> {
+        self.send(self.http.post(self.url(&format!("/api/v1/trash/folders/{id}/restore")))).await
+    }
+
+    /// Remove a folder in the trash for good, with everything in it (needs
+    /// `files.delete`).
+    pub async fn purge_folder(&self, id: i64) -> Result<(), ApiError> {
+        self.send_raw(self.http.delete(self.url(&format!("/api/v1/trash/folders/{id}")))).await.map(|_| ())
     }
 
     /// Remove a file in the trash for good (needs `files.delete`).
