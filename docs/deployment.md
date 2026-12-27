@@ -16,11 +16,12 @@ VPS with Docker works.
 
 ## 2. DNS
 
-Point eight records at the VPS (A, and AAAA if it has IPv6):
+Point nine records at the VPS (A, and AAAA if it has IPv6):
 
 ```
 crm.<domain>  projects.<domain>  orders.<domain>  time.<domain>
-wiki.<domain>  files.<domain>  mail.<domain>  auth.<domain>
+wiki.<domain>  files.<domain>  mail.<domain>  books.<domain>
+auth.<domain>
 ```
 
 `<domain>` should serve nothing but the suite, for example
@@ -220,7 +221,8 @@ done
 
 `docker compose logs -f auth` and so on. Writes are logged with the
 caller as audit events (`request.write`, `user.role_changed`,
-`user.removed`, `user.sessions_revoked`; ADR 24). An audit line carries
+`user.removed`, `user.sessions_revoked`; ADR 24;
+`device.added`, `device.removed`; ADR 83). An audit line carries
 the field `log="audit"`, so `docker compose logs auth | grep
 'log="audit"'` shows them; lines don't name the module they come from
 (ADR 73). `TINY_LOG_FORMAT=json` in `deploy/.env` writes one JSON object

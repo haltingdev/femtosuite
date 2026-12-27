@@ -96,7 +96,7 @@ pub async fn auth_mw(State(auth): State<AuthClient>, req: Request, next: Next) -
     }
     if let Some(token) = request_token(&req) {
         match auth.validate(&token).await {
-            Some(user) if user.is_guest() && !auth.allow_guests => return no_guests(&path, &auth),
+            Some(user) if user.is_guest() && !auth.allow_guests => return refuse_guest(&path, &auth),
             Some(user) => return run_as(Caller::User(user), req, next).await,
             None => return unauthorized(&path, &auth, &req),
         }
@@ -166,10 +166,10 @@ fn unauthorized(path: &str, auth: &AuthClient, req: &Request) -> Response {
     (StatusCode::SEE_OTHER, [(header::LOCATION, url)]).into_response()
 }
 
-/// A guest in an app that isn't open to guests: 403 JSON for API/MCP
-/// paths; browsers go to their account page in tiny-auth, which says
+/// A guest in an app that isn't open to guests, or not to this one:
+/// 403 JSON for API/MCP paths; browsers go to their account page in tiny-auth, which says
 /// why.
-fn no_guests(path: &str, auth: &AuthClient) -> Response {
+pub fn refuse_guest(path: &str, auth: &AuthClient) -> Response {
     if path.starts_with("/api/") || path.starts_with("/mcp") {
         return (
             StatusCode::FORBIDDEN,

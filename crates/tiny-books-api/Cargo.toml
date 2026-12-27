@@ -1,0 +1,16 @@
+[package]
+name = "tiny-books-api"
+description = "REST API contract types for tiny-books — shared by the server and its client"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+schemars.workspace = true
+serde.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
+
+[lints]
+workspace = true

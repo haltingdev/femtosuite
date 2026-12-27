@@ -44,16 +44,24 @@ async fn an_instance_with_files_keeps_its_keys() {
     let url = format!("sqlite:{}", temp("old.db").display());
     let old = tiny_core::db::init_pool(&url, before).await.unwrap();
     let unprefixed = BlobStore::local(&blobs).unwrap();
-    let (addr, _h) =
-        tiny_files::spawn_ephemeral(AppState::new(old.clone(), unprefixed.clone(), Limits::with_max_bytes(1_000_000))).await.unwrap();
-    let file = TinyFilesClient::new(format!("http://{addr}")).upload(None, "old.txt", b"from before".to_vec()).await.unwrap();
+    // Written as that version did: today's code needs today's columns.
+    let sha256 = "66c9067036e28168c49762231eb7d58d482dab41191a62455ec10def5bf4ede9";
+    let content = temp("old.txt");
+    std::fs::write(&content, b"from before").unwrap();
+    unprefixed.put_file(sha256, &content).await.unwrap();
+    for sql in [
+        "INSERT INTO files (id, name, content_type, size, sha256) VALUES (1, 'old.txt', 'text/plain', 11, ?)",
+        "INSERT INTO file_versions (file_id, number, content_type, size, sha256) VALUES (1, 1, 'text/plain', 11, ?)",
+    ] {
+        sqlx::query(sql).bind(sha256).execute(&old).await.unwrap();
+    }
 
     let updated = tiny_core::db::init_pool(&url, tiny_files::migrator()).await.unwrap();
     let files = boot(&updated, &blobs).await;
-    assert_eq!(files.download(file.id).await.unwrap(), b"from before");
-    files.delete(file.id).await.unwrap();
-    files.purge(file.id).await.unwrap();
-    assert!(!unprefixed.exists(&file.sha256).await.unwrap(), "its own content goes with the last file");
+    assert_eq!(files.download(1).await.unwrap(), b"from before");
+    files.delete(1).await.unwrap();
+    files.purge(1).await.unwrap();
+    assert!(!unprefixed.exists(sha256).await.unwrap(), "its own content goes with the last file");
 }
 
 /// The version before stores one more upload while the new one starts:

@@ -28,8 +28,30 @@
         <input class="input is-small" id="new-folder-name" name="name" required maxlength="200" placeholder="{{ tr.t("folder-new-placeholder") }}">
         <button type="submit" class="button is-small is-light"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-plus"/></svg>{{ tr.t("folder-new") }}</button>
       </form>
+      {% if show_place %}
+      <details class="access-menu" name="folder-menu">
+        <summary class="button is-small is-light"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-edit"/></svg>{{ tr.t("place-button") }}</summary>
+        <div class="access-panel">
+          <form method="post" action="/f/{{ folder_id }}/rename" class="files-place">
+            <label class="access-title" for="folder-name">{{ tr.t("rename-label") }}</label>
+            <input class="input is-small" id="folder-name" name="name" value="{{ heading }}" required maxlength="200" autocomplete="off">
+            <button type="submit" class="button is-small is-link">{{ tr.t("rename-submit") }}</button>
+          </form>
+          <form method="post" action="/f/{{ folder_id }}/move" class="files-place">
+            <label class="access-title" for="folder-parent">{{ tr.t("move-folder-label") }}</label>
+            <div class="select is-small">
+              <select id="folder-parent" name="folder_id">
+                {% for o in move_options %}<option value="{{ o.value }}"{% if o.selected %} selected{% endif %}>{{ o.label }}</option>{% endfor %}
+              </select>
+            </div>
+            <p class="access-note">{{ tr.t("move-folder-hint") }}</p>
+            <button type="submit" class="button is-small is-link">{{ tr.t("move-submit") }}</button>
+          </form>
+        </div>
+      </details>
+      {% endif %}
       {% if show_access %}
-      <details class="access-menu">
+      <details class="access-menu" name="folder-menu">
         <summary class="button is-small is-light"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-lock"/></svg>{{ tr.t("access-button") }}</summary>
         <form method="post" action="/f/{{ folder_id }}/access" class="access-panel">
           <p class="access-title">{{ tr.t("access-title") }}</p>
@@ -62,6 +84,9 @@
   {% if !error.is_empty() %}
   <div class="notification is-danger is-light files-error" role="alert">{{ error }}</div>
   {% endif %}
+  {% if !notice.is_empty() %}
+  <div class="notification is-info is-light files-error" role="status">{{ notice }}</div>
+  {% endif %}
 
   <div class="files-progress" data-upload-progress hidden>
     <span>{{ tr.t("upload-progress") }}</span>
@@ -72,10 +97,10 @@
 
   {% if folders.is_empty() && files.is_empty() %}
   <p class="suite-empty files-empty">{% if can_write %}{{ tr.t("folder-empty") }}{% else %}{{ tr.t("shared-nothing") }}{% endif %}</p>
-  {% if !folder_id.is_empty() && can_write %}
+  {% if !folder_id.is_empty() && can_delete %}
   <form method="post" action="/f/{{ folder_id }}/delete" class="files-empty-delete">
     <button type="submit" class="button is-small is-danger is-light" data-confirm="{{ tr.t("folder-delete-confirm") }}">
-      <svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-trash"/></svg>{{ tr.t("folder-delete") }}</button>
+      <svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-trash"/></svg>{{ tr.t("file-to-trash") }}</button>
   </form>
   {% endif %}
   {% else %}
@@ -95,7 +120,11 @@
         <td><a class="files-name" href="{{ f.path }}"><svg class="suite-icon files-icon is-folder" aria-hidden="true"><use href="/static/icons.svg#i-folder"/></svg>{{ f.name }}</a>{% if !f.restricted_to.is_empty() %} <span class="files-row-lock" title="{{ tr.t_var("access-only", "groups", f.restricted_to.clone()) }}"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-lock"/></svg><span class="is-sr-only">{{ tr.t_var("access-only", "groups", f.restricted_to.clone()) }}</span></span>{% endif %}</td>
         <td class="files-num"></td>
         <td></td>
-        <td></td>
+        <td class="files-row-actions actions-cell">{% if can_delete %}
+          <form method="post" action="/f/{{ f.id }}/delete" class="inline-form">
+            <button type="submit" class="button is-small is-white" data-confirm="{{ tr.t("folder-delete-confirm") }}"
+                    title="{{ tr.t_var("folder-delete-name", "name", f.name.clone()) }}" aria-label="{{ tr.t_var("folder-delete-name", "name", f.name.clone()) }}"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-trash"/></svg></button>
+          </form>{% endif %}</td>
       </tr>
       {% endfor %}
       {% for f in files %}
@@ -123,6 +152,7 @@
   <footer class="files-usage">
     {% if has_quota %}<progress class="files-meter{% if usage_full %} is-full{% endif %}" max="100" value="{{ usage_percent }}" aria-hidden="true"></progress>{% endif %}
     <span>{{ usage }}</span>
+    {% if can_sync %}<a class="files-sync-link" href="/sync">{{ tr.t("sync-title") }}</a>{% endif %}
   </footer>
   {% endif %}
 </section>

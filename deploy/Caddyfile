@@ -15,7 +15,9 @@
 		# "same-origin": the attachments panel posts uploads to the files
 		# app, and the browser would send them with "Origin: null".
 		?Referrer-Policy "strict-origin-when-cross-origin"
-		X-Frame-Options "DENY"
+		# Only where the app set none: tiny-books shows a receipt's PDF
+		# inside its own page (ADR 85).
+		?X-Frame-Options "DENY"
 		-Server
 	}
 }
@@ -51,6 +53,11 @@ time.{$TINY_DOMAIN} {
 mail.{$TINY_DOMAIN} {
 	import common
 	reverse_proxy mail:3007
+}
+
+books.{$TINY_DOMAIN} {
+	import common
+	reverse_proxy books:3009
 }
 
 orders.{$TINY_DOMAIN} {

@@ -4,7 +4,7 @@
 - Date: 2026-12-20
 - Plan: [files.md](../plans/files.md), steps 2 and 3
 - Extends: [ADR 5](0005-interop-loose-ids-read-time-resolution.md), [ADR 34](0034-tiny-wiki.md), [ADR 36](0036-tiny-files.md), [ADR 37](0037-groups-capabilities-guests.md)
-- Amended by: [ADR 62](0062-attachments-follow-the-record.md) (who sees a file uploaded to a record; taking it off its last record)
+- Amended by: [ADR 62](0062-attachments-follow-the-record.md) (who sees a file uploaded to a record; taking it off its last record), [ADR 80](0080-unique-names-in-tiny-files.md) (a restored file may get a number), [ADR 81](0081-folder-trash-times-sha1.md) (folders in the trash, modification time, SHA-1)
 - Note: Numbered 42 on its branch, renumbered at the merge.
 
 ## Context
@@ -106,7 +106,8 @@ embed; step 3 for versions, a trash and thumbnails.
   `file.version_restored`,
   `file.attached`, `file.detached`.
 - A file in the trash still keeps its folder from being deleted: moving
-  it elsewhere could widen who sees it.
+  it elsewhere could widen who sees it. (ADR 81: folders go to the trash
+  with their files.)
 
 **Thumbnails**
 

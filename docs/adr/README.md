@@ -56,7 +56,7 @@ is then marked done.
 | 33 | [Wizard for long forms](0033-wizard-for-long-forms.md) | accepted |
 | 34 | [tiny-wiki: team wiki with links into the suite](0034-tiny-wiki.md) | accepted · amended by 37, 68, 74, 75 |
 | 35 | [Suite-wide search](0035-suite-search.md) | accepted |
-| 36 | [tiny-files: documents in folders, contents on S3](0036-tiny-files.md) | accepted · amended by 37, 67, 74, 76 |
+| 36 | [tiny-files: documents in folders, contents on S3](0036-tiny-files.md) | accepted · amended by 37, 67, 74, 76, 80, 81 |
 | 37 | [Permissions: groups, capabilities, guests](0037-groups-capabilities-guests.md) | accepted |
 | 38 | [tiny-time: time entries, timer, weekly submission](0038-tiny-time.md) | accepted · amended by 69, 75, 76 |
 | 39 | [Invoices with line items, recipients and tax cases](0039-invoices-with-lines-and-tax.md) | accepted · amended by 54, 69 |
@@ -65,7 +65,7 @@ is then marked done.
 | 42 | [Invoice PDF with Typst, as ZUGFeRD](0042-invoice-pdf-zugferd.md) | accepted |
 | 43 | [Invoices by email, through a tiny-crm mailbox](0043-invoices-by-email-via-crm-mailbox.md) | accepted |
 | 44 | [Nav groups, row controls and shared chrome keys](0044-nav-groups-and-row-controls.md) | accepted |
-| 45 | [tiny-files: attachments on records, versions, trash, thumbnails](0045-files-attachments-versions-trash.md) | accepted · amended by 74 |
+| 45 | [tiny-files: attachments on records, versions, trash, thumbnails](0045-files-attachments-versions-trash.md) | accepted · amended by 74, 80, 81 |
 | 46 | [Record lists as cards on phones](0046-tables-as-cards-on-phones.md) | accepted |
 | 47 | [Amounts typed in either language's notation](0047-amount-input-in-either-language.md) | accepted |
 | 48 | [Slash commands in the search bar](0048-slash-commands-in-the-search-bar.md) | accepted |
@@ -98,4 +98,12 @@ is then marked done.
 | 75 | [Security review, second round: tokens kept as hashes, reads as the person, deleted mail gone, MCP behind a proxy](0075-security-fixes-second-round.md) | accepted |
 | 76 | [Security review, the decisions: a domain of the suite's own, staff mail confirmed by the server, no internal addresses, tighter defaults](0076-security-decisions-before-opening.md) | accepted |
 | 77 | [tiny-mail: an app of its own, starting with the domain assistant](0077-tiny-mail-domain-assistant.md) | accepted |
+| 80 | [tiny-files: a name is there once per folder](0080-unique-names-in-tiny-files.md) | accepted |
+| 81 | [tiny-files: folders in the trash, modification time, SHA-1](0081-folder-trash-times-sha1.md) | accepted |
 | 82 | [Email addresses are created through a contract, not through provider code](0082-addresses-through-a-contract.md) | accepted |
+| 83 | [tiny-auth: device passwords](0083-device-passwords.md) | accepted |
+| 84 | [tiny-files: folder sync through Nextcloud's interface](0084-folder-sync.md) | accepted |
+| 85 | [tiny-books: an app of its own for receipts, seen by who handed them in](0085-tiny-books-receipts.md) | accepted |
+| 86 | [A record's app can lock a file in tiny-files for good](0086-locked-files.md) | accepted |
+| 87 | [E-invoices are read without a model and fill in a receipt's details](0087-reading-e-invoices.md) | accepted |
+| 88 | [A month is handed over as a snapshot, and the tax adviser may read checked receipts](0088-monthly-handover-tax-adviser.md) | accepted |

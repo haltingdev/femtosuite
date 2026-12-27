@@ -70,6 +70,7 @@ const KNOWN_ERRORS: &[&str] = &[
     "target-invalid",
     "record-not-found",
     "record-unavailable",
+    "file-locked",
 ];
 
 /// The page the panel sits on: htmx sends it as `HX-Current-URL`; else

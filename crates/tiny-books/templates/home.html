@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+{% block title %}{{ tr.t("nav-receipts") }} · Tiny Books{% endblock %}
+{% block content %}
+{% if !notice.is_empty() %}<div class="notification is-success is-light py-3 px-4" role="status">{{ notice }}</div>{% endif %}
+{% if !errors.is_empty() %}
+<div class="notification is-danger is-light py-3 px-4" role="alert">
+  {% if errors.len() == 1 %}{{ errors[0] }}{% else %}
+  <p>{{ tr.t("upload-some-refused") }}</p>
+  <ul class="books-reasons">{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul>
+  {% endif %}
+</div>
+{% endif %}
+
+{% if !adviser %}
+<section class="suite-panel" aria-labelledby="upload-heading">
+  <form method="post" action="/receipts" enctype="multipart/form-data" class="books-upload" data-upload>
+    <div class="books-upload-text">
+      <h2 class="suite-panel-title" id="upload-heading">{{ tr.t("upload-heading") }}</h2>
+      <p class="help" id="upload-help">{{ tr.t_var("upload-help", "max", max_mb.clone()) }}</p>
+    </div>
+    <label class="is-sr-only" for="upload-files">{{ tr.t("upload-choose") }}</label>
+    <input class="input books-file" type="file" id="upload-files" name="file" multiple required aria-describedby="upload-help"
+           accept="application/pdf,image/jpeg,image/png,application/xml,text/xml,.pdf,.xml">
+    <button type="submit" class="button is-link" data-busy="{{ tr.t("upload-busy") }}"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-upload"/></svg><span>{{ tr.t("upload-submit") }}</span></button>
+  </form>
+</section>
+{% endif %}
+
+<section class="suite-panel" aria-labelledby="receipts-heading">
+  <header class="suite-panel-head">
+    <h1 class="suite-panel-title" id="receipts-heading">{{ tr.t("nav-receipts") }}</h1>
+    {% if !adviser %}<nav class="suite-filter" aria-label="{{ tr.t("tabs-label") }}">
+      {% for t in tabs %}<a href="/?state={{ t.state }}"{% if t.current %} aria-current="page"{% endif %}>{{ t.label }} ({{ t.count }})</a>
+      {% endfor %}
+    </nav>{% endif %}
+  </header>
+  <form class="suite-panel-body suite-filter-form" method="get" action="/" aria-label="{{ tr.t("filter-label") }}">
+    <input type="hidden" name="state" value="{{ state }}">
+    <div class="field is-grouped is-grouped-multiline mb-0">
+      <div class="control">
+        <label class="is-sr-only" for="filter-q">{{ tr.t("filter-words") }}</label>
+        <input class="input is-small books-search" type="search" id="filter-q" name="q" value="{{ q }}" placeholder="{{ tr.t("filter-words") }}">
+      </div>
+      <div class="control">
+        <label class="is-sr-only" for="filter-month">{{ tr.t("filter-month") }}</label>
+        <div class="select is-small"><select id="filter-month" name="month">
+          <option value="">{{ tr.t("filter-month-all") }}</option>
+          {% for m in months %}<option value="{{ m.value }}"{% if m.selected %} selected{% endif %}>{{ m.label }}</option>{% endfor %}
+        </select></div>
+      </div>
+      <div class="control">
+        <label class="is-sr-only" for="filter-category">{{ tr.t("change-category") }}</label>
+        <div class="select is-small"><select id="filter-category" name="category">
+          <option value="">{{ tr.t("filter-category-all") }}</option>
+          {% for c in categories %}<option value="{{ c.value }}"{% if c.selected %} selected{% endif %}>{{ c.label }}</option>{% endfor %}
+        </select></div>
+      </div>
+      <div class="control"><button class="button is-small" type="submit">{{ tr.t("filter-apply") }}</button></div>
+      {% if filtered %}<div class="control"><a class="button is-small is-light" href="/?state={{ state }}">{{ tr.t("filter-clear") }}</a></div>{% endif %}
+    </div>
+  </form>
+  {% if receipts.is_empty() %}
+  <p class="suite-empty">{% if filtered %}{{ tr.t("empty-filtered") }}{% else %}{% if adviser %}{{ tr.t("empty-adviser") }}{% else %}{{ tr.t_enum("empty", state) }}{% endif %}{% endif %}</p>
+  {% else %}
+  <div class="table-container">
+    <table class="table is-fullwidth is-hoverable suite-cards">
+      <thead>
+        <tr>
+          <th scope="col">{{ tr.t("change-supplier") }}</th>
+          <th scope="col">{{ tr.t("change-date") }}</th>
+          <th scope="col">{{ tr.t("change-category") }}</th>
+          {% if manages %}<th scope="col">{{ tr.t("column-by") }}</th>{% endif %}
+          <th scope="col">{{ tr.t("column-status") }}</th>
+          <th scope="col" class="books-num">{{ tr.t("column-total") }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in receipts %}
+        <tr>
+          <td><a class="books-title" href="/receipts/{{ r.id }}">{{ r.title }}</a>{% if !r.number.is_empty() %} <span class="suite-record-meta">{{ r.number }}</span>{% endif %}</td>
+          <td>{{ r.date }}</td>
+          <td>{{ r.category }}</td>
+          {% if manages %}<td>{{ r.by }}</td>{% endif %}
+          <td><span class="tag {{ r.status_class }}">{{ r.status }}</span>{% if r.duplicate %} <span class="tag is-warning">{{ tr.t("duplicate-tag") }}</span>{% endif %}{% if r.changed %} <span class="tag is-info">{{ tr.t("changed-tag") }}</span>{% endif %}</td>
+          <td class="books-num">{{ r.total }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if !newer.is_empty() || !older.is_empty() %}
+  <nav class="suite-panel-foot books-pages" aria-label="{{ tr.t("pages-label") }}">
+    {% if !newer.is_empty() %}<a class="button is-small" href="{{ newer }}">{{ tr.t("page-previous") }}</a>{% endif %}
+    {% if !older.is_empty() %}<a class="button is-small" href="{{ older }}">{{ tr.t("page-next") }}</a>{% endif %}
+    <span class="suite-panel-meta">{{ tr.t_var("page-total", "count", total) }}</span>
+  </nav>
+  {% endif %}
+  {% endif %}
+</section>
+{% endblock %}

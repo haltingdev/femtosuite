@@ -9,21 +9,25 @@ license.workspace = true
 anyhow.workspace = true
 askama.workspace = true
 axum = { workspace = true, features = ["multipart"] }
+base64 = "0.22" # the sync client's sign-in
 bytes = "1"
 fundament-files.workspace = true
 futures = "0.3"
 infer = "0.22"
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "webp", "bmp"] }
+jiff.workspace = true
 object_store = { version = "0.14", features = ["aws"] }
 reqwest = { version = "0.13.5", features = ["rustls"] }
 rmcp.workspace = true
 schemars.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+sha1 = "0.10"
 sqlx.workspace = true
 tokio.workspace = true
 tower-http.workspace = true
 tracing.workspace = true
+unicode-normalization = "0.1"
 
 # Suite libraries
 tiny-core.workspace = true
@@ -34,6 +38,8 @@ tiny-files-api.workspace = true
 [dev-dependencies]
 image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
 reqwest = { version = "0.13.5", features = ["json", "rustls", "multipart", "form"] }
+tiny-auth = { path = "../tiny-auth" }
+tiny-auth-api.workspace = true
 tiny-files-client.workspace = true
 
 [lints]

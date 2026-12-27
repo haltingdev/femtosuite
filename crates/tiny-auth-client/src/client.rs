@@ -7,13 +7,13 @@ use tiny_auth_api::{SessionInfo, User};
 use tiny_core::http::ApiError;
 
 /// How long a successful validation is cached.
-const POSITIVE_TTL: Duration = Duration::from_secs(60);
+pub(crate) const POSITIVE_TTL: Duration = Duration::from_secs(60);
 /// How long a failed validation (bad token *or* unreachable auth app)
 /// is cached — short, so recovery is quick but storms are avoided.
 const NEGATIVE_TTL: Duration = Duration::from_secs(5);
 /// Upper bound on cached sessions; when reached, expired entries are
 /// dropped first, then the whole cache is cleared (it only saves calls).
-const MAX_CACHE_ENTRIES: usize = 10_000;
+pub(crate) const MAX_CACHE_ENTRIES: usize = 10_000;
 
 /// How often apps re-read the org settings from tiny-auth.
 const ORG_REFRESH: Duration = Duration::from_secs(60);
@@ -31,17 +31,17 @@ type CachedGroups = (Instant, Vec<tiny_auth_api::GroupSummary>);
 /// Cheap to clone; shares one connection pool and one cache.
 #[derive(Clone)]
 pub struct AuthClient {
-    http: reqwest::Client,
+    pub(crate) http: reqwest::Client,
     /// Internal (service-to-service) base URL of tiny-auth.
-    base_url: String,
+    pub(crate) base_url: String,
     /// Browser-facing base URL, for login redirects.
     pub public_url: String,
     /// The stack secret for machine-to-machine calls, if configured.
-    stack_secret: Option<String>,
+    pub(crate) stack_secret: Option<String>,
     /// The secret before the last change, still accepted (ADR 68).
     stack_secret_previous: Option<String>,
     /// Whether auth is enabled for this process.
-    enabled: bool,
+    pub(crate) enabled: bool,
     /// Path prefixes an app serves without sign-in (tiny-wiki's public
     /// share links, `/s/`), besides health and static assets.
     pub(crate) open_prefixes: Vec<&'static str>,
@@ -56,6 +56,7 @@ pub struct AuthClient {
     /// minute (pickers ask for it on every form).
     groups: Arc<Mutex<Option<CachedGroups>>>,
     cache: Arc<Mutex<HashMap<String, CacheEntry>>>,
+    pub(crate) devices: crate::device::DeviceCache,
 }
 
 impl AuthClient {
@@ -73,6 +74,7 @@ impl AuthClient {
             allow_guests: false,
             groups: Arc::new(Mutex::new(None)),
             cache: Arc::new(Mutex::new(HashMap::new())),
+            devices: Default::default(),
         }
     }
 
@@ -136,6 +138,7 @@ impl AuthClient {
             allow_guests: false,
             groups: Arc::new(Mutex::new(None)),
             cache: Arc::new(Mutex::new(HashMap::new())),
+            devices: Default::default(),
         }
     }
 

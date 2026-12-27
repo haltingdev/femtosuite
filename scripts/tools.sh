@@ -12,7 +12,7 @@
 set -euo pipefail
 
 CACHE="${DEV_TOOLS_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/dev-tools}"
-ALL="gitleaks cargo-deny cargo-machete actionlint zizmor shellcheck"
+ALL="gitleaks cargo-deny cargo-machete actionlint zizmor shellcheck rclone"
 GH=https://github.com
 
 case "$(uname -s)-$(uname -m)" in
@@ -74,6 +74,14 @@ describe() {
         macos-arm64) target=darwin.aarch64 sha=c014f7e5f766d68c9ce6f2cd322f8c2b7e531dc7ad7f008b30ec76b6d606a307 ;;
       esac
       url=$GH/koalaman/shellcheck/releases/download/v$version/shellcheck-v$version.$target.tar.gz ;;
+    rclone)
+      version=1.76.0
+      case $platform in
+        linux-x64) target=linux-amd64 sha=b00f00b3266c3764413afe599d3ec316f6f43b3e0ea8a0bc1d186d2133e46df7 ;;
+        linux-arm64) target=linux-arm64 sha=ee169016675e23a69d77240565133ff7dbc9b33d16fa8f7053d4af39f1eaeb78 ;;
+        macos-arm64) target=osx-arm64 sha=e72dc90b70f4947a7b72b61bde4a4fbba5777b2874fb448951ffdde67ebd0ab7 ;;
+      esac
+      url=$GH/rclone/rclone/releases/download/v$version/rclone-v$version-$target.zip ;;
     *) echo "tools: unknown tool $1 ($ALL)" >&2; return 2 ;;
   esac
 }
@@ -99,7 +107,10 @@ path() {
       return 1
     fi
     mkdir "$tmp/x"
-    tar -xzf "$tmp/archive" -C "$tmp/x"
+    case $url in
+      *.zip) unzip -q "$tmp/archive" -d "$tmp/x" ;;
+      *) tar -xzf "$tmp/archive" -C "$tmp/x" ;;
+    esac
     # Moved into place in one step, so a second run never sees half a tool.
     mkdir -p "$dir"
     mv -f "$(find "$tmp/x" -type f -name "$1" | head -n 1)" "$dir/$1"

@@ -63,6 +63,12 @@ pub enum AppError {
     Forbidden(String),
     /// 409 — the record changed since the caller read it.
     Conflict(String),
+    /// 409 with a stable `code`, like [`AppError::BadRequestCode`].
+    ConflictCode {
+        code: String,
+        args: Vec<(String, String)>,
+        message: String,
+    },
     /// 503 — another app is needed to answer and can't be reached.
     Unavailable(String),
     Internal(anyhow::Error),
@@ -89,10 +95,17 @@ impl AppError {
         AppError::UnauthorizedCode { code: code.to_string(), args, message: message.into() }
     }
 
+    /// 409 from a coded error with message variables.
+    pub fn conflict_coded(code: &str, args: Vec<(String, String)>, message: impl Into<String>) -> Self {
+        AppError::ConflictCode { code: code.to_string(), args, message: message.into() }
+    }
+
     /// The stable code, for coded errors.
     pub fn code(&self) -> Option<&str> {
         match self {
-            AppError::BadRequestCode { code, .. } | AppError::UnauthorizedCode { code, .. } => Some(code),
+            AppError::BadRequestCode { code, .. } | AppError::UnauthorizedCode { code, .. } | AppError::ConflictCode { code, .. } => {
+                Some(code)
+            }
             _ => None,
         }
     }
@@ -101,7 +114,9 @@ impl AppError {
     /// reader's language, others as their (English) text.
     pub fn localized(&self, tr: &crate::i18n::Tr) -> String {
         match self {
-            AppError::BadRequestCode { code, args, .. } | AppError::UnauthorizedCode { code, args, .. } => tr.t_code(code, args),
+            AppError::BadRequestCode { code, args, .. }
+            | AppError::UnauthorizedCode { code, args, .. }
+            | AppError::ConflictCode { code, args, .. } => tr.t_code(code, args),
             other => other.to_string(),
         }
     }
@@ -117,6 +132,7 @@ impl std::fmt::Display for AppError {
             AppError::UnauthorizedCode { message, .. } => write!(f, "{message}"),
             AppError::Forbidden(m) => write!(f, "{m}"),
             AppError::Conflict(m) => write!(f, "{m}"),
+            AppError::ConflictCode { message, .. } => write!(f, "{message}"),
             AppError::Unavailable(m) => write!(f, "{m}"),
             AppError::Internal(e) => write!(f, "{e:#}"),
         }
@@ -147,6 +163,9 @@ impl IntoResponse for AppError {
             AppError::BadRequest(m) => (StatusCode::BAD_REQUEST, m.clone()),
             AppError::BadRequestCode { code, message, .. } => {
                 return (StatusCode::BAD_REQUEST, Json(json!({ "error": message, "code": code }))).into_response()
+            }
+            AppError::ConflictCode { code, message, .. } => {
+                return (StatusCode::CONFLICT, Json(json!({ "error": message, "code": code }))).into_response()
             }
             AppError::UnauthorizedCode { code, message, .. } => {
                 return (StatusCode::UNAUTHORIZED, Json(json!({ "error": message, "code": code }))).into_response()

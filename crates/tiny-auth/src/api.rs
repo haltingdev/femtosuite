@@ -4,6 +4,7 @@
 //! me/locale.
 //! Directory (`users`): an admin session or the stack secret, so other
 //! apps can name people and pick mailbox members (id, email, name).
+//! Devices (`device-requests`, `device-check`): the stack secret only.
 //! Admin (an admin user's session — the stack secret is NOT accepted
 //! here, ADR 24): users, roles, sessions, invites, org settings.
 //! Public: the org settings and logo (`GET /org`, `GET /org/logo`).
@@ -23,6 +24,7 @@ use tiny_core::health::HealthResponse;
 use tiny_core::i18n::{resolve_locale, Locale};
 
 use crate::db;
+use crate::devices;
 use crate::service;
 use crate::AppState;
 
@@ -38,6 +40,9 @@ pub fn router() -> Router<AppState> {
         .route("/users", get(list_users))
         .route("/admin-notice", post(admin_notice))
         .route("/user-notice", post(user_notice))
+        .route("/device-requests", post(device_request))
+        .route("/device-requests/poll", post(device_poll))
+        .route("/device-check", post(device_check))
         .route("/admin/users", get(admin_users))
         .route("/admin/users/{id}", put(admin_update_user).delete(admin_remove_user))
         .route("/admin/users/{id}/revoke-sessions", post(admin_revoke_sessions))
@@ -218,6 +223,66 @@ async fn user_notice(
     Ok(Json(tiny_auth_api::NoticeSent { sent: 1 }))
 }
 
+fn only_apps(state: &AppState, headers: &HeaderMap) -> Result<(), AppError> {
+    if state.config.stack_caller(headers) {
+        Ok(())
+    } else {
+        Err(AppError::Unauthorized("only for the stack's apps".to_string()))
+    }
+}
+
+/// A refusal because of a limit per client: the shape of every coded
+/// error, with the status that tells a client to wait.
+fn throttled(e: &AppError, code: &'static str) -> axum::response::Response {
+    use axum::response::IntoResponse;
+    #[derive(serde::Serialize)]
+    struct Throttled {
+        error: String,
+        code: &'static str,
+    }
+    (StatusCode::TOO_MANY_REQUESTS, Json(Throttled { error: e.to_string(), code })).into_response()
+}
+
+/// An app asks for a program on a person's device (ADR 83).
+async fn device_request(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(input): Json<tiny_auth_api::DeviceRequestInput>,
+) -> Result<axum::response::Response, AppError> {
+    use axum::response::IntoResponse;
+    only_apps(&state, &headers)?;
+    match devices::start(&state, &input).await {
+        Ok(request) => Ok(Json(request).into_response()),
+        Err(e) if e.code() == Some(devices::THROTTLED) => Ok(throttled(&e, devices::THROTTLED)),
+        Err(e) => Err(e),
+    }
+}
+
+async fn device_poll(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(input): Json<tiny_auth_api::DevicePollInput>,
+) -> Result<Json<tiny_auth_api::DeviceGrant>, AppError> {
+    only_apps(&state, &headers)?;
+    let grant = devices::redeem(&state, &input.poll_token).await?;
+    grant.map(Json).ok_or_else(|| AppError::NotFound("not approved".to_string()))
+}
+
+async fn device_check(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(input): Json<tiny_auth_api::DeviceCheckInput>,
+) -> Result<axum::response::Response, AppError> {
+    use axum::response::IntoResponse;
+    only_apps(&state, &headers)?;
+    match devices::check(&state, &input.purpose, &input.password, &input.client).await {
+        Ok(Some(device)) => Ok(Json(device).into_response()),
+        Ok(None) => Err(AppError::Unauthorized("unknown device password".to_string())),
+        Err(e) if e.code() == Some(devices::THROTTLED) => Ok(throttled(&e, devices::THROTTLED)),
+        Err(e) => Err(e),
+    }
+}
+
 async fn request_link(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -230,15 +295,7 @@ async fn request_link(
     // refusal is the same for an address with an account and without.
     if let Err(e) = service::allow_link_request(&state, &client).await {
         if e.code() == Some(service::LINK_REQUESTS_THROTTLED) {
-            // The shape of every coded error, with the status that
-            // tells a client to wait.
-            #[derive(serde::Serialize)]
-            struct Throttled {
-                error: String,
-                code: &'static str,
-            }
-            let body = Throttled { error: e.to_string(), code: service::LINK_REQUESTS_THROTTLED };
-            return Ok((StatusCode::TOO_MANY_REQUESTS, Json(body)).into_response());
+            return Ok(throttled(&e, service::LINK_REQUESTS_THROTTLED));
         }
         return Err(e);
     }

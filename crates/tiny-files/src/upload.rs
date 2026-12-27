@@ -5,6 +5,9 @@
 
 use std::path::PathBuf;
 
+use futures::{Stream, TryStreamExt};
+use sha1::{Digest, Sha1};
+
 /// Why an upload was not taken: too large, the request broke off, or
 /// the temporary file could not be written.
 pub use fundament_files::upload::StageError;
@@ -13,6 +16,7 @@ pub use fundament_files::upload::StageError;
 pub struct Staged {
     pub path: PathBuf,
     pub sha256: String,
+    pub sha1: String,
     pub size: i64,
     pub content_type: String,
     /// Owns the temporary file and removes it.
@@ -29,18 +33,44 @@ pub fn staging_dir() -> std::path::PathBuf {
 /// Write `field` to a temporary file, at most `max_bytes`. The
 /// staging is fundament's (`fundament_files::upload::stage`, ADR 73):
 /// the file is readable by this process's user only. The type is
-/// sniffed here ([`sniff`]).
+/// sniffed here ([`sniff`]), and the SHA-1 computed on the way: sync
+/// clients compare that one (ADR 81). Files are named by the SHA-256.
 pub async fn stage(field: axum::extract::multipart::Field<'_>, max_bytes: i64) -> Result<Staged, StageError> {
+    stage_stream(field, max_bytes).await
+}
+
+/// [`stage`] for any stream of chunks, such as the body of a `PUT`.
+pub async fn stage_stream<S, E>(content: S, max_bytes: i64) -> Result<Staged, StageError>
+where
+    S: Stream<Item = Result<bytes::Bytes, E>> + Unpin,
+    E: std::fmt::Display,
+{
     let max_bytes = u64::try_from(max_bytes).unwrap_or(0);
-    let mut file = fundament_files::upload::stage(field, max_bytes, &staging_dir()).await?;
+    let mut sha1 = Sha1::new();
+    let body = content.inspect_ok(|chunk| sha1.update(chunk));
+    let mut file = fundament_files::upload::stage(body, max_bytes, &staging_dir()).await?;
     Ok(Staged {
         path: file.path.clone(),
         sha256: std::mem::take(&mut file.sha256),
+        sha1: hex(sha1),
         // Within `max_bytes`, which came from an i64.
         size: i64::try_from(file.size).unwrap_or(i64::MAX),
         content_type: sniff(&file.head),
         _file: file,
     })
+}
+
+/// The hex SHA-1 of a stored content.
+pub async fn sha1_of<E>(mut content: impl Stream<Item = Result<bytes::Bytes, E>> + Unpin) -> Result<String, E> {
+    let mut sha1 = Sha1::new();
+    while let Some(chunk) = content.try_next().await? {
+        sha1.update(&chunk);
+    }
+    Ok(hex(sha1))
+}
+
+fn hex(sha1: Sha1) -> String {
+    format!("{:x}", sha1.finalize())
 }
 
 /// The content type from the first bytes: a known signature, else text

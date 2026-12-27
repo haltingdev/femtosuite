@@ -71,16 +71,23 @@ pub fn router(limits: &crate::Limits) -> Router<AppState> {
         .route("/files/{id}/content", get(content))
         .route("/files/{id}/thumbnail", get(thumbnail))
         .route("/files/{id}/move", axum::routing::post(move_file))
+        .route("/files/{id}/rename", axum::routing::post(rename_file))
         .route("/files/{id}/versions", get(list_versions).post(upload_version).layer(uploads))
         .route("/files/{id}/versions/{number}/content", get(version_content))
         .route("/files/{id}/versions/{number}/restore", axum::routing::post(restore_version))
         .route("/files/{id}/attachments", get(file_targets))
         .route("/attachments", get(list_attachments).post(attach).delete(detach))
+        .route("/attachments/lock", axum::routing::post(lock))
         .route("/trash", get(list_trash))
         .route("/trash/{id}", axum::routing::delete(purge))
         .route("/trash/{id}/restore", axum::routing::post(restore))
+        .route("/trash/folders", get(list_trashed_folders))
+        .route("/trash/folders/{id}", axum::routing::delete(purge_folder))
+        .route("/trash/folders/{id}/restore", axum::routing::post(restore_folder))
         .route("/folders", get(list_folders).post(create_folder))
         .route("/folders/{id}", axum::routing::delete(delete_folder))
+        .route("/folders/{id}/rename", axum::routing::post(rename_folder))
+        .route("/folders/{id}/move", axum::routing::post(move_folder))
         .route("/folders/{id}/access", axum::routing::put(set_access))
         .route("/usage", get(usage))
         .route("/search", get(search))
@@ -94,8 +101,19 @@ async fn health(draining: tiny_core::serve::Draining) -> impl axum::response::In
 pub fn not_found(e: sqlx::Error) -> AppError {
     match e {
         sqlx::Error::RowNotFound => AppError::NotFound("not found".into()),
+        e if db::is_locked_error(&e) => conflict("file-locked"),
         other => other.into(),
     }
+}
+
+/// 409 with a code that is a message key.
+pub fn conflict(code: &str) -> AppError {
+    AppError::conflict_coded(code, Vec::new(), tr_en().t(code))
+}
+
+/// The caller, or 401.
+pub fn signed_in(c: &CallerExt) -> AppResult<&Caller> {
+    caller(c).ok_or_else(|| AppError::Unauthorized("authentication required".into()))
 }
 
 /// Who is reading, for folder and record access (ADR 37, 62). No
@@ -148,7 +166,12 @@ pub async fn listing(state: &AppState, reader: &Reader, folder_id: Option<i64>) 
     if folder_id.is_none() && !tree.visible(&reader.viewer, None) {
         let mut folders = Vec::new();
         for id in tree.roots(&reader.viewer) {
-            folders.push(with_groups(db::get_folder(&state.pool, id).await?));
+            match db::get_folder(&state.pool, id).await {
+                Ok(f) => folders.push(with_groups(f)),
+                // In the trash.
+                Err(sqlx::Error::RowNotFound) => {}
+                Err(e) => return Err(e.into()),
+            }
         }
         folders.sort_by_key(|f| f.name.to_lowercase());
         return Ok(Listing { folder: None, ancestors: Vec::new(), folders, files: Vec::new() });
@@ -209,10 +232,10 @@ pub fn upload_status(e: &UploadError) -> StatusCode {
     match e {
         UploadError::TooLarge | UploadError::OverQuota => StatusCode::PAYLOAD_TOO_LARGE,
         UploadError::GuestsOff => StatusCode::FORBIDDEN,
-        UploadError::NoFile | UploadError::Read(_) | UploadError::BadTarget => StatusCode::BAD_REQUEST,
+        UploadError::NoFile | UploadError::Read(_) | UploadError::BadTarget | UploadError::BadTime => StatusCode::BAD_REQUEST,
         UploadError::NoFolder | UploadError::NoSuchFile | UploadError::NoSuchRecord => StatusCode::NOT_FOUND,
         UploadError::RecordUnavailable => StatusCode::SERVICE_UNAVAILABLE,
-        UploadError::Unchanged => StatusCode::CONFLICT,
+        UploadError::Unchanged | UploadError::Locked => StatusCode::CONFLICT,
         UploadError::Store(_) | UploadError::Db(_) => StatusCode::INTERNAL_SERVER_ERROR,
     }
 }
@@ -314,10 +337,17 @@ async fn move_file(
     Json(input): Json<MoveFile>,
 ) -> AppResult<Json<FileMeta>> {
     require_reader(&c)?;
-    let Some(who) = caller(&c) else {
-        return Err(AppError::Unauthorized("authentication required".into()));
-    };
-    Ok(Json(service::move_file(&state, who, reader(&c), id, input.folder_id).await?))
+    Ok(Json(service::move_file(&state, signed_in(&c)?, reader(&c), id, input.folder_id).await?))
+}
+
+async fn rename_file(
+    State(state): State<AppState>,
+    c: CallerExt,
+    Path(id): Path<i64>,
+    Json(input): Json<Rename>,
+) -> AppResult<Json<FileMeta>> {
+    require_reader(&c)?;
+    Ok(Json(service::rename_file(&state, signed_in(&c)?, reader(&c), id, &input).await?))
 }
 
 // ---- Versions ----
@@ -349,7 +379,15 @@ async fn upload_version(State(state): State<AppState>, c: CallerExt, Path(id): P
 pub async fn version_file(state: &AppState, reader: &Reader, id: i64, number: i64) -> AppResult<FileMeta> {
     let file = visible_file(state, reader, id).await?;
     let v = db::get_version(&state.pool, id, number).await.map_err(not_found)?;
-    Ok(FileMeta { content_type: v.content_type, size: v.size, sha256: v.sha256, version: v.number, ..file })
+    Ok(FileMeta {
+        content_type: v.content_type,
+        size: v.size,
+        sha256: v.sha256,
+        sha1: v.sha1,
+        modified_at: v.modified_at,
+        version: v.number,
+        ..file
+    })
 }
 
 async fn version_content(State(state): State<AppState>, c: CallerExt, Path((id, number)): Path<(i64, i64)>) -> AppResult<Response> {
@@ -404,6 +442,16 @@ async fn detach(State(state): State<AppState>, c: CallerExt, Query(p): Query<Tar
     Ok(StatusCode::NO_CONTENT)
 }
 
+/// For the suite's apps only (the stack secret, or dev mode): people
+/// lock a file by what they do in the record's app.
+async fn lock(State(state): State<AppState>, c: CallerExt, Json(input): Json<LockFile>) -> AppResult<Json<FileMeta>> {
+    match caller(&c) {
+        Some(Caller::Stack | Caller::AuthDisabled) => Ok(Json(service::lock(&state, &input).await?)),
+        Some(Caller::User(_)) => Err(AppError::Forbidden("only the suite's apps can lock a file".into())),
+        _ => Err(AppError::Unauthorized("authentication required".into())),
+    }
+}
+
 async fn file_targets(State(state): State<AppState>, c: CallerExt, Path(id): Path<i64>) -> AppResult<Json<Vec<Target>>> {
     require_reader(&c)?;
     visible_file(&state, reader(&c), id).await?;
@@ -442,7 +490,7 @@ async fn list_trash(State(state): State<AppState>, c: CallerExt) -> AppResult<Js
 async fn restore(State(state): State<AppState>, c: CallerExt, Path(id): Path<i64>) -> AppResult<Json<FileMeta>> {
     require_member(&c)?;
     visible_trashed(&state, reader(&c), id).await?;
-    Ok(Json(service::restore(&state, id, &service::author(caller(&c))).await.map_err(not_found)?))
+    Ok(Json(service::restore(&state, id, &service::author(caller(&c))).await?))
 }
 
 /// Remove a file in the trash for good.
@@ -451,6 +499,24 @@ async fn purge(State(state): State<AppState>, c: CallerExt, Path(id): Path<i64>)
     require_delete(&c)?;
     visible_trashed(&state, reader(&c), id).await?;
     service::purge(&state, id, &service::author(caller(&c))).await.map_err(not_found)?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+async fn list_trashed_folders(State(state): State<AppState>, c: CallerExt) -> AppResult<Json<Vec<TrashedFolder>>> {
+    require_reader(&c)?;
+    Ok(Json(service::trashed_folders(&state, reader(&c)).await?))
+}
+
+async fn restore_folder(State(state): State<AppState>, c: CallerExt, Path(id): Path<i64>) -> AppResult<Json<Folder>> {
+    require_reader(&c)?;
+    Ok(Json(service::restore_folder(&state, signed_in(&c)?, reader(&c), id).await?.0))
+}
+
+/// Remove a folder in the trash for good, with everything in it.
+async fn purge_folder(State(state): State<AppState>, c: CallerExt, Path(id): Path<i64>) -> AppResult<StatusCode> {
+    require_reader(&c)?;
+    require_delete(&c)?;
+    service::purge_folder(&state, reader(&c), id, &service::author(caller(&c))).await?;
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -473,23 +539,33 @@ async fn list_folders(State(state): State<AppState>, c: CallerExt) -> AppResult<
 
 async fn create_folder(State(state): State<AppState>, c: CallerExt, Json(input): Json<CreateFolder>) -> AppResult<Json<Folder>> {
     require_reader(&c)?;
-    input.validate().map_err(crate::i18n::validation_err)?;
-    if !crate::access::load(&state.pool).await?.visible(&reader(&c).viewer, input.parent_id) {
-        return Err(hidden());
-    }
-    let by = service::author(caller(&c));
-    let folder = db::create_folder(&state.pool, &input, &by).await.map_err(not_found)?;
-    tracing::info!(target: "audit", log = "audit", event = "folder.created", folder_id = folder.id, by = %by);
-    Ok(Json(folder))
+    Ok(Json(service::create_folder(&state, reader(&c), &input, &service::author(caller(&c))).await?))
 }
 
+async fn rename_folder(
+    State(state): State<AppState>,
+    c: CallerExt,
+    Path(id): Path<i64>,
+    Json(input): Json<Rename>,
+) -> AppResult<Json<Folder>> {
+    require_reader(&c)?;
+    Ok(Json(service::rename_folder(&state, signed_in(&c)?, reader(&c), id, &input).await?))
+}
+
+async fn move_folder(
+    State(state): State<AppState>,
+    c: CallerExt,
+    Path(id): Path<i64>,
+    Json(input): Json<MoveFolder>,
+) -> AppResult<Json<Folder>> {
+    require_reader(&c)?;
+    Ok(Json(service::move_folder(&state, signed_in(&c)?, reader(&c), id, input.parent_id).await?))
+}
+
+/// To the trash, with everything in it.
 async fn delete_folder(State(state): State<AppState>, c: CallerExt, Path(id): Path<i64>) -> AppResult<StatusCode> {
     require_reader(&c)?;
-    visible_folder(&state, reader(&c), id).await?;
-    if !db::delete_folder(&state.pool, id).await.map_err(not_found)? {
-        return Err(AppError::Conflict(tr_en().t("folder-not-empty")));
-    }
-    tracing::info!(target: "audit", log = "audit", event = "folder.deleted", folder_id = id, by = %service::author(caller(&c)));
+    service::trash_folder(&state, signed_in(&c)?, reader(&c), id).await?;
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -529,13 +605,20 @@ pub async fn search_files(state: &AppState, reader: &Reader, params: &SearchPara
 }
 
 /// tiny-files' slash commands for the search bar (ADR 48).
-async fn commands(c: CallerExt, Query(params): Query<tiny_core::commands::CommandsParams>) -> Json<tiny_core::commands::CommandList> {
+async fn commands(
+    State(state): State<AppState>,
+    c: CallerExt,
+    Query(params): Query<tiny_core::commands::CommandsParams>,
+) -> Json<tiny_core::commands::CommandList> {
     use tiny_ui::CommandSpec as C;
     let mut specs = Vec::new();
     if require_reader(&c).is_ok() {
         specs.push(C::go("go.files", "/", "nav-files"));
         if !caller(&c).is_some_and(|c| c.is_guest()) {
             specs.push(C::go("go.trash", "/trash", "nav-trash"));
+        }
+        if crate::web::may_sync(&state, &c) {
+            specs.push(C::go("go.sync", "/sync", "sync-title"));
         }
     }
     Json(tiny_ui::command_list(
@@ -558,10 +641,7 @@ async fn set_access(
     Json(input): Json<FolderAccess>,
 ) -> AppResult<Json<Folder>> {
     require_reader(&c)?;
-    let Some(who) = caller(&c) else {
-        return Err(AppError::Unauthorized("authentication required".into()));
-    };
-    match service::set_access(&state, who, id, &input.group_ids).await {
+    match service::set_access(&state, signed_in(&c)?, id, &input.group_ids).await {
         Ok(folder) => Ok(Json(folder)),
         Err(service::AccessError::App(e)) => Err(e),
         Err(service::AccessError::Code(code, args)) => Err(AppError::bad_request_code(code, tr_en().t_code(code, &args))),
