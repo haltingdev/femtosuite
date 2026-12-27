@@ -379,6 +379,10 @@ page, the website in its own repository, a repository with one commit.
   repository keep earlier snapshots reachable. Add it again then:
   weekly for `github-actions`, `cargo` (limit 3) and `npm` in
   `/crates/tiny-wiki/editor` (limit 3), as ADR 61 and ADR 75 describe.
+- [ ] **Drop the `katex` override** in `crates/tiny-wiki/editor/package.json`
+  once `micromark-extension-math` allows katex 0.18.2 or later itself: its
+  3.1.0 asks for `^0.16.0`, which has an open advisory
+  (GHSA-238p-pmpm-9mq7). The wiki's bundle contains no KaTeX.
 - [ ] **Name** (ADR 53, accepted: FemtoSuite): trademark check (DPMA,
   EUIPO) before public use; a plan for the rename (crates, images, `TINY_*`, cookies,
   databases, volumes, running instances, the default of
