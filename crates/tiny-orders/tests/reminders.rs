@@ -119,7 +119,7 @@ async fn overdue_invoices_get_three_reminder_levels() {
     assert_eq!(overdue[0]["open_cents"], 83000);
     assert_eq!((overdue[0]["last_level"].as_i64(), overdue[0]["next_level"].as_i64()), (Some(0), Some(1)));
 
-    // The suite's dates (ADR 82) have it on the day it is due.
+    // The suite's dates (ADR 94) have it on the day it is due.
     let (s, due) = call(reqwest::Method::GET, "/dates?from=2026-01-15&to=2026-01-15", Value::Null).await;
     assert_eq!((s, due["app"].as_str()), (200, Some("orders")), "{due}");
     assert_eq!(due["dates"].as_array().unwrap().len(), 1, "{due}");

@@ -28,7 +28,7 @@ tiny-ui.workspace = true
 tiny-auth-client.workspace = true # stack auth middleware (ADR 17), names and groups
 tiny-calendar-api.workspace = true
 tiny-ical.workspace = true # everything about iCalendar (ADR 78)
-tiny-crm-client.workspace = true # contacts and deals an event is linked with (ADR 82)
+tiny-crm-client.workspace = true # contacts and deals an event is linked with (ADR 94)
 tiny-projects-client.workspace = true # projects, the same
 
 [dev-dependencies]

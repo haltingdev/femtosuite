@@ -391,7 +391,7 @@ pub async fn send(state: &AppState, id: i64, input: &SendInvoice, by: &str) -> O
 }
 
 /// Overdue invoices with their reminder state (R1).
-/// The suite's dates (ADR 82): open invoices on the day they are due.
+/// The suite's dates (ADR 94): open invoices on the day they are due.
 pub async fn dates(state: &AppState, params: &tiny_core::dates::DatesParams) -> AppResult<tiny_core::dates::DatesResponse> {
     use tiny_core::dates::{DatesResponse, SuiteDate, INVOICE};
     let (from, to) = params.window()?;

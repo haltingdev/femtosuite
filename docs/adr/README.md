@@ -102,7 +102,7 @@ is then marked done.
 | 79 | [tiny-calendar: who sees what, and how events are stored](0079-tiny-calendar-access-and-storage.md) | accepted |
 | 80 | [tiny-files: a name is there once per folder](0080-unique-names-in-tiny-files.md) | accepted |
 | 81 | [tiny-files: folders in the trash, modification time, SHA-1](0081-folder-trash-times-sha1.md) | accepted |
-| 82 | [The suite's dates in the calendar, events linked with records, events in the search](0082-suite-dates-and-links.md) | accepted |
+| 82 | [Email addresses are created through a contract, not through provider code](0082-addresses-through-a-contract.md) | accepted |
 | 83 | [tiny-auth: device passwords](0083-device-passwords.md) | accepted |
 | 84 | [tiny-files: folder sync through Nextcloud's interface](0084-folder-sync.md) | accepted |
 | 85 | [tiny-books: an app of its own for receipts, seen by who handed them in](0085-tiny-books-receipts.md) | accepted |
@@ -114,3 +114,4 @@ is then marked done.
 | 91 | [Subscribing to a calendar at a secret address](0091-calendar-feeds.md) | accepted |
 | 92 | [Calendars on phones: CalDAV with a password per device](0092-calendar-on-phones-caldav.md) | accepted |
 | 93 | [Invitations: guests beside the event, a copy with their yes](0093-calendar-invitations.md) | accepted |
+| 94 | [The suite's dates in the calendar, events linked with records, events in the search](0094-suite-dates-and-links.md) | accepted |

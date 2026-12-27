@@ -428,7 +428,7 @@ Kept: *repeated-container-text*, a daily event stands on every day, and *hard-of
 
 **Added on 2026-12-27 (ADR 90):** the choice of a reminder on the event and in the form of a new one, looked at in German at desktop and phone size. It is a select with its own button, since it is saved apart from the event.
 
-**Added on 2026-12-27 (ADR 82):** due tasks and invoices, absences and holidays in week and month, the links on an event and in its form, "Events" on the pages of a contact, a deal and a project, and events in the search. In German, on a fresh database with made-up records in five apps. `impeccable detect` (4.13.16) ran on eight pages at 1280x800 and 390x844 and found nothing but the kept *hard-offset-shadow*. By hand:
+**Added on 2026-12-27 (ADR 94):** due tasks and invoices, absences and holidays in week and month, the links on an event and in its form, "Events" on the pages of a contact, a deal and a project, and events in the search. In German, on a fresh database with made-up records in five apps. `impeccable detect` (4.13.16) ran on eight pages at 1280x800 and 390x844 and found nothing but the kept *hard-offset-shadow*. By hand:
 
 | Finding | Where | Fix |
 | --- | --- | --- |

@@ -550,12 +550,18 @@ pub async fn person(state: &AppState, id: i64) -> Result<User, AppError> {
     Ok(user)
 }
 
-/// Mail one person a notice from another app. What it says is not logged.
-pub async fn notify_user(state: &AppState, notice: &tiny_auth_api::UserNotice) -> Result<(), AppError> {
-    let user = person(state, notice.user_id).await?;
-    if let Err(e) = state.mailer.send(&user.email, &notice.subject, &notice.body).await {
+/// Mail a notice to one person, in their language (ADR 82, 90). What it
+/// says is not logged.
+pub async fn notify_user(state: &AppState, input: &tiny_auth_api::UserNotice) -> Result<(), AppError> {
+    let user = person(state, input.user_id).await?;
+    if input.members_only && user.is_guest() {
+        return Err(AppError::NotFound("no such member".to_string()));
+    }
+    let org_locale = crate::org::settings(&state.pool).await?.default_locale;
+    let text = input.notice.text_for(user.locale.as_deref().unwrap_or(&org_locale)).ok_or_else(|| AppError::bad_request("no text"))?;
+    if let Err(e) = state.mailer.send(&user.email, &text.subject, &text.body).await {
         tracing::warn!(user_id = user.id, "sending a notice failed: {e}");
-        return Err(AppError::Unavailable("the notice could not be mailed".to_string()));
+        return Err(AppError::Unavailable("the notice wasn't sent".to_string()));
     }
     tracing::info!(target: "audit", log = "audit", event = "user.notice_sent", user_id = user.id);
     Ok(())
@@ -644,7 +650,7 @@ pub async fn group_detail(state: &AppState, id: i64) -> Result<GroupDetail, AppE
         .await?
         .into_iter()
         .filter(|u| ids.contains(&u.id))
-        .map(|u| UserSummary { id: u.id, email: u.email, name: u.name })
+        .map(|u| UserSummary { guest: u.is_guest(), id: u.id, email: u.email, name: u.name })
         .collect();
     let capabilities = db::group_capabilities(&state.pool, id).await?;
     Ok(GroupDetail { group, members, capabilities })

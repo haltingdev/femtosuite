@@ -192,7 +192,7 @@ async fn restricted_projects_on_every_read_path() {
     );
     assert_eq!(w.send(OTHER, reqwest::Method::DELETE, &format!("/api/v1/projects/{abschluss}"), json!({})).await.0, 404);
 
-    // The suite's dates (ADR 82), by the same rule and without what is done.
+    // The suite's dates (ADR 94), by the same rule and without what is done.
     let due = |v: Value| names(&v["dates"], "title");
     let day = "/api/v1/dates?from=2020-01-01&to=2020-01-01";
     assert_eq!(due(w.json(GUEST, day).await), ["Bilanz geheim"]);

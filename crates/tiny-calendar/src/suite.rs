@@ -1,4 +1,4 @@
-//! The rest of the suite, asked live and as the person looking (ADR 82):
+//! The rest of the suite, asked live and as the person looking (ADR 94):
 //! its dates for the week and the month, and the contacts, deals and
 //! projects an event is linked with. Nothing is copied here, and an app
 //! that doesn't answer is only missing (ADR 6).

@@ -310,7 +310,7 @@ async fn working_time_sheet_and_who_sees_it() {
     assert!(csv.contains("2026-11-03,00:00,04:00,0:00,4.00,9:00,rest under 11 h"), "{csv}");
 }
 
-/// The suite's dates (ADR 82): that someone is away is for every
+/// The suite's dates (ADR 94): that someone is away is for every
 /// colleague, why they are is not.
 #[tokio::test]
 async fn colleagues_learn_who_is_away_and_never_why() {

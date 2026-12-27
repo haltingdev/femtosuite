@@ -416,8 +416,12 @@ ADR 57, have shipped).
 - [ ] **tiny-mail**, a new app: each person's own email, a domain
   assistant for DNS, and addresses created in the suite where the
   operator offers them. In progress: [plans/mail.md](plans/mail.md).
-  The domain assistant is built (ADR 77); next is the provisioning
-  contract, then the mail program. Smaller things that are open:
+  The domain assistant (ADR 77) and the pages for addresses (ADR 82) are
+  built, the addresses against a fake service only; the mail program
+  follows. Smaller things that are open:
+  - Try the contract with a real service, then fix it as version 1. The
+    tests in `tiny-mail-provisioner-client` run against the fake; make
+    them usable against any service, so its author can check it.
   - SPF's limit of ten lookups isn't checked, and a merged record can go
     over it.
   - A UI review of the domain pages against generic AI looks (unslop,
@@ -428,7 +432,7 @@ ADR 57, have shipped).
   In progress: [plans/calendar.md](plans/calendar.md). The library
   `tiny-ical` (ADR 78) and the app with its pages and reminders by mail
   (ADR 79, 89, 90) are built, as are the suite's dates, links with records
-  and the search (ADR 82), a feed to subscribe to (ADR 91), phones in
+  and the search (ADR 94), a feed to subscribe to (ADR 91), phones in
   sync, both ways (ADR 92), and invitations with free times side by side
   (ADR 93); next are other calendars as busy time (step 6).
   - Send invitations to Gmail, Outlook and Apple Mail, and answer them
@@ -446,7 +450,7 @@ ADR 57, have shipped).
     thousands of contacts it should be a search.
   - Tasks have no person they are assigned to, so everyone sees all due
     tasks they may read. Give tasks an assignee in tiny-projects, then let
-    the switch for due tasks offer "mine" (ADR 82).
+    the switch for due tasks offer "mine" (ADR 94).
   - Events saved before the search was built are found by their title only,
     until they are changed next. Fill `events.search_text` once for all of
     them at a start, from the stored source.

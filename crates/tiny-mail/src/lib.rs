@@ -1,13 +1,16 @@
 //! tiny-mail library, separated from the binary so tests can boot a
 //! real server in-process (ADR 77). So far: the domain assistant, which
 //! says what DNS records a domain needs for its mail provider and keeps
-//! an eye on them. The mail program follows (plan mail.md).
+//! an eye on them, and email addresses on those domains, created by a
+//! service the operator runs (ADR 82). The mail program follows (plan
+//! mail.md).
 //!
 //! One router serves:
 //!   - the web UI                    at /
 //!   - the REST API (JSON)           at /api/v1
 //!   - the MCP server                at /mcp
 
+pub mod addresses;
 pub mod api;
 pub mod db;
 pub mod entry;
@@ -24,6 +27,7 @@ use rmcp::transport::streamable_http_server::session::local::LocalSessionManager
 use rmcp::transport::streamable_http_server::{StreamableHttpServerConfig, StreamableHttpService};
 use sqlx::SqlitePool;
 use tiny_mail_core::domain::DnsLookup;
+use tiny_mail_provisioner_client::Provisioner;
 use tower_http::trace::TraceLayer;
 
 /// The request's caller, as stored by the auth middleware.
@@ -40,11 +44,29 @@ pub struct AppState {
     /// tiny-auth: sessions, and notices to the admins.
     pub auth: tiny_auth_client::AuthClient,
     pub dns: Arc<dyn DnsLookup>,
+    /// Creates addresses; `None` when this instance has no such service.
+    pub provisioner: Option<Provisioner>,
+    /// tiny-crm, where the team's addresses become shared mailboxes.
+    pub crm_url: String,
+    /// Held while an address changes, so that two changes can't leave a
+    /// password with someone who no longer has the address.
+    pub changing: Arc<tokio::sync::Mutex<()>>,
 }
 
 impl AppState {
     pub fn new(pool: SqlitePool, dns: Arc<dyn DnsLookup>) -> Self {
-        Self { pool, auth: tiny_auth_client::AuthClient::disabled(), dns }
+        Self {
+            pool,
+            auth: tiny_auth_client::AuthClient::disabled(),
+            dns,
+            provisioner: None,
+            crm_url: tiny_core::config::service_url("TINY_CRM_URL", "http://127.0.0.1:3000"),
+            changing: Arc::default(),
+        }
+    }
+
+    pub fn with_provisioner(self, provisioner: Option<Provisioner>) -> Self {
+        Self { provisioner, ..self }
     }
 
     /// For the background checks, which don't go through [`app`].

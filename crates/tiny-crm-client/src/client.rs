@@ -252,6 +252,19 @@ impl TinyCrmClient {
     }
 
     /// A contact's billing details (ADR 40); empty when none were saved.
+    /// The mailboxes (needs `crm.mailboxes.manage`, so a user's token).
+    pub async fn list_mailboxes(&self) -> Result<Vec<Mailbox>, ApiError> {
+        self.send(self.http.get(self.url("/api/v1/mailboxes"))).await
+    }
+
+    pub async fn create_mailbox(&self, input: &MailboxInput) -> Result<Mailbox, ApiError> {
+        self.send(self.http.post(self.url("/api/v1/mailboxes")).json(input)).await
+    }
+
+    pub async fn update_mailbox(&self, id: i64, input: &MailboxInput) -> Result<Mailbox, ApiError> {
+        self.send(self.http.put(self.url(&format!("/api/v1/mailboxes/{id}"))).json(input)).await
+    }
+
     /// Mailboxes other apps may send from (ADR 43).
     pub async fn mail_senders(&self) -> Result<Vec<MailSender>, ApiError> {
         self.send(self.http.get(self.url("/api/v1/mailboxes/senders"))).await

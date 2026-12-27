@@ -1,4 +1,4 @@
-//! The calendar and the rest of the suite (ADR 82): dates of other apps
+//! The calendar and the rest of the suite (ADR 94): dates of other apps
 //! in the week and the month, events linked with their records, and events
 //! in the search. The other apps are faked; what each of them answers to
 //! whom is tested there.

@@ -5,7 +5,7 @@
 - Plan: [time-tracking.md](../plans/time-tracking.md), steps 1–5
 - Extends: [ADR 5](0005-interop-loose-ids-read-time-resolution.md), [ADR 14](0014-docker-compose-deployment.md), [ADR 17](0017-stack-auth.md), [ADR 37](0037-groups-capabilities-guests.md)
 - Amended by: [ADR 69](0069-exact-credits-and-no-guessed-customers.md),
-  [ADR 82](0082-suite-dates-and-links.md)
+  [ADR 94](0094-suite-dates-and-links.md)
 
 ## Context
 

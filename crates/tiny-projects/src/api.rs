@@ -91,7 +91,7 @@ async fn commands(c: CallerExt, Query(params): Query<tiny_core::commands::Comman
     ))
 }
 
-/// The suite's dates (ADR 82): open tasks on the day they are due.
+/// The suite's dates (ADR 94): open tasks on the day they are due.
 async fn dates(
     State(state): State<AppState>,
     c: CallerExt,

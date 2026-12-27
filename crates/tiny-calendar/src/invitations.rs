@@ -706,7 +706,7 @@ impl Round<'_> {
             body.push(format!("{}/invitations/{}", crate::public_url(), guest.id));
             body.push(tr.t(if guest.answer == ANSWER_OPEN { "mail-answer-there" } else { "mail-see-there" }));
         }
-        let notice = UserNotice { user_id: person.id, subject: subject(tr, reason, title), body: format!("{}\n", body.join("\n\n")) };
+        let notice = UserNotice::text(person.id, tr.lang(), subject(tr, reason, title), format!("{}\n", body.join("\n\n")));
         let result = self.state.auth.notify_user(&notice).await.map(|_| ());
         self.sent(&guest, Some(kind), result).await
     }
@@ -776,11 +776,9 @@ impl Round<'_> {
         let subject = tr.t_code(&format!("mail-told-{}", g.answer), &args);
         let link = format!("{}/events/{}", crate::public_url(), event.id);
         let intro = tr.t_code(&format!("mail-told-{}-text", g.answer), &args);
-        let notice = UserNotice {
-            user_id: person.id,
-            subject: subject.chars().take(MAX_NOTICE_SUBJECT).collect(),
-            body: format!("{}\n", [greeting(tr, &person.name), intro, what, link].join("\n\n")),
-        };
+        let subject = subject.chars().take(MAX_NOTICE_SUBJECT).collect();
+        let body = format!("{}\n", [greeting(tr, &person.name), intro, what, link].join("\n\n"));
+        let notice = UserNotice::text(person.id, tr.lang(), subject, body);
         let result = self.state.auth.notify_user(&notice).await.map(|_| ());
         self.sent(g, None, result).await
     }

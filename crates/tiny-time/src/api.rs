@@ -454,7 +454,7 @@ async fn team(State(state): State<AppState>, c: CallerExt, headers: HeaderMap) -
     Ok(Json(pay::team(&state.pool, &me, &ctx).await?))
 }
 
-/// The suite's dates (ADR 82): public holidays and who is away.
+/// The suite's dates (ADR 94): public holidays and who is away.
 async fn dates(
     State(state): State<AppState>,
     c: CallerExt,

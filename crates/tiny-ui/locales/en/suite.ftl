@@ -83,6 +83,7 @@ cap-time-entries-approve = See everyone's hours and approve weeks
 cap-time-pay-read = See everyone's pay, absences and monthly statements
 cap-time-settings-manage = Change week approval and rounding
 cap-mail-domains-manage = Set up mail domains and check their DNS records
+cap-mail-addresses-manage = Create email addresses, give them to people or the team, reset their passwords and delete them
 cap-books-receipts-manage = See and check everyone's receipts and change the categories
 
 # Validation error codes (i18n plan step 5) — the key IS the stable

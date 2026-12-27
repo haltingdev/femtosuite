@@ -1,4 +1,4 @@
-//! The suite's dates (plan `docs/plans/calendar.md`, ADR 82): the shapes
+//! The suite's dates (plan `docs/plans/calendar.md`, ADR 94): the shapes
 //! every app with dates of its own answers `GET /api/v1/dates` with.
 //! tiny-calendar asks as the signed-in person and shows the answers next
 //! to the events; nothing is copied.

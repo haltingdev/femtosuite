@@ -198,7 +198,7 @@ async fn source(State(state): State<AppState>, c: CallerExt, Path(id): Path<i64>
     Ok((headers, ics))
 }
 
-// ---- The rest of the suite (ADR 82) ----
+// ---- The rest of the suite (ADR 94) ----
 
 async fn add_link(
     State(state): State<AppState>,

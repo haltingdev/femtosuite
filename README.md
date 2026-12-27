@@ -25,8 +25,8 @@ Larger changes start as a plan in [docs/plans/](docs/plans/README.md)
 | **tiny-wiki** | book-open | 3005 | Team wiki in Markdown with revisions, templates and public share links; `[[crm:contact:12]]` links into the suite, and records show the pages that mention them (ADR 34) |
 | **tiny-files** | folder | 3006 | Documents in folders; contents on S3 (any S3-compatible storage, RustFS locally) or a local folder, stored once per content, with a size limit and a quota (ADR 36); versions, trash, thumbnails, and attachments on any suite record (ADR 45) |
 | **tiny-time** | clock | 3004 | Time tracking: a week grid per person, a timer, entries on tiny-projects projects and tasks, weekly submission with optional approval, reports (ADR 38) |
-| **tiny-mail** | mail | 3007 | Mail domains: which DNS records a domain needs for its mail provider, what is missing, and a daily check that tells the admins when one disappears (ADR 77). The mail program follows |
-| **tiny-calendar** | calendar | 3008 | Appointments of people and teams: week and month, repeating events, sharing by calendar and group, import of `.ics` files, due dates and absences from the other apps, addresses to subscribe to, phones in sync, invitations and free times (ADR 79, 82, 89 to 93) |
+| **tiny-mail** | mail | 3007 | Mail domains: which DNS records a domain needs for its mail provider, what is missing, and a daily check that tells the admins when one disappears (ADR 77). Where the operator offers it, email addresses for people and the team (ADR 82). The mail program follows |
+| **tiny-calendar** | calendar | 3008 | Appointments of people and teams: week and month, repeating events, sharing by calendar and group, import of `.ics` files, due dates and absences from the other apps, addresses to subscribe to, phones in sync, invitations and free times (ADR 79, 89 to 94) |
 | **tiny-books** | archive | 3009 | Bookkeeping, so far receipts and suppliers' invoices: handed in as a photo, PDF or e-invoice, read or typed in beside the original, checked by a person, handed over to the tax adviser by the month; members see their own (ADR 85) |
 | **tiny-auth** | lock | 3003 | Stack auth (ADR 17): magic links + 6-digit codes, sessions, invite-only accounts; every other app validates against it |
 
@@ -52,7 +52,9 @@ crates/
 ├── tiny-wiki            # App 5: team wiki with links into the suite
 ├── tiny-mail-api        # tiny-mail's REST contract types
 ├── tiny-mail-client     # Typed HTTP client for tiny-mail
-├── tiny-mail            # Mail: the domain assistant (web UI, REST API, MCP)
+├── tiny-mail            # Mail: the domain assistant and email addresses (web UI, REST API, MCP)
+├── tiny-mail-provisioner-api    # Contract with a service that creates email addresses (types)
+├── tiny-mail-provisioner-client # Its client, and a fake service for development
 ├── tiny-calendar-api    # tiny-calendar's REST contract types
 ├── tiny-calendar-client # Typed HTTP client for tiny-calendar
 ├── tiny-calendar        # Calendar: appointments of people and teams
@@ -360,7 +362,7 @@ See [Auth](#auth-tiny-auth) below.
 |-----------------|--------|--------------------------|-----------------------------|
 | `TINY_DB`       | all    | `sqlite:<app>.db`        | SQLite database URL         |
 | `TINY_ADDR`     | all    | `127.0.0.1:<port>`       | Bind address                |
-| `TINY_CRM_URL`  | tiny-projects, tiny-orders, clients | `http://127.0.0.1:3000` | tiny-crm REST API base URL |
+| `TINY_CRM_URL`  | tiny-projects, tiny-orders, tiny-mail, clients | `http://127.0.0.1:3000` | tiny-crm REST API base URL |
 | `TINY_PROJECTS_URL` | tiny-crm, clients | `http://127.0.0.1:3001` | tiny-projects REST API base URL |
 | `TINY_ORDERS_URL` | tiny-crm, tiny-time, clients | `http://127.0.0.1:3002` | tiny-orders REST API base URL |
 | `TINY_WIKI_URL` | all apps (search, "In the wiki"), clients | `http://127.0.0.1:3005` | tiny-wiki REST API base URL |
@@ -382,6 +384,7 @@ See [Auth](#auth-tiny-auth) below.
 | `TINY_TZ` | all | *(= `TINY_INVOICE_TZ`, else UTC)* | Display time zone for users without their own setting (ADR 30) |
 | `TINY_DEFAULT_CURRENCY` | all | `EUR` | Currency for new deals and invoices created without one (ADR 30) |
 | `TINY_CRM_SECRET_KEY` | tiny-crm | *(unset — mailbox secrets can't be saved)* | At least 32 characters (`openssl rand -hex 32`). Encrypts mailbox passwords and OAuth tokens at rest; required, and checked at startup, once any mailbox has a stored secret. Back it up separately (ADR 24, 32) |
+| `TINY_MAIL_PROVISIONER_URL`, `TINY_MAIL_PROVISIONER_TOKEN` | tiny-mail | *(unset — no email addresses in the suite)* | The service that creates email addresses, and the org's token for it (ADR 82). Both or neither; `https://`, or `http://` to a local host |
 | `TINY_MAIL_DIR` | tiny-crm | `mail` | Where raw mails (`.eml`) were stored before they moved into the database; only read, to import them (ADR 65); `/data/mail` in compose |
 | `TINY_MAIL_POLL_SECS` | tiny-crm | `60` | How often enabled mailboxes are fetched over IMAP (minimum 5) |
 | `TINY_MAIL_DAILY_MAX_MAILS` | tiny-crm | `5000` | Most mails a mailbox stores in a day (UTC); at the limit the fetch pauses until the next day and the rest stays on the server. `0`: no limit (ADR 75) |
@@ -515,7 +518,7 @@ from Tiny Time.
 |--------|------|-------------|
 | GET    | `/api/v1/health` | Health check |
 | GET    | `/api/v1/stats` | Project/task counts incl. overdue |
-| GET    | `/api/v1/dates?from=&to=` | For the calendar (ADR 82): open tasks by due date |
+| GET    | `/api/v1/dates?from=&to=` | For the calendar (ADR 94): open tasks by due date |
 | GET/POST | `/api/v1/projects` | List / create projects |
 | GET    | `/api/v1/projects/{id}` | One project |
 | PUT/DELETE | `/api/v1/projects/{id}` | Update / delete project |
@@ -754,7 +757,7 @@ look. Web UI at `/`, REST API at `/api/v1`, MCP at `/mcp`
 | POST   | `/api/v1/statements/{user}/{month}/close`, `…/reopen` | Close (`{"force"}`) / open the latest closed month again (admins) |
 | GET    | `/api/v1/team` | Everyone's pay model and balance (`time.pay.read`) |
 | GET    | `/api/v1/holidays?year=&state=` | Public holidays of a German state |
-| GET    | `/api/v1/dates?from=&to=&lang=` | For the calendar (ADR 82): public holidays in one's own state, and who is away on which day, without the reason |
+| GET    | `/api/v1/dates?from=&to=&lang=` | For the calendar (ADR 94): public holidays in one's own state, and who is away on which day, without the reason |
 | GET    | `/api/v1/worktime/{user}/{2026-11}` | Working-time sheet with ArbZG warnings; `…/csv` as CSV |
 
 ## tiny-mail
@@ -773,9 +776,24 @@ their language, sent by tiny-auth. Presets are data in
 `crates/tiny-mail/src/presets.rs`; add a provider only with the values
 from its own help pages.
 
+**Email addresses** (ADR 82) appear where the instance has a service that
+creates them, set with `TINY_MAIL_PROVISIONER_URL` and
+`TINY_MAIL_PROVISIONER_TOKEN`. People holding `mail.addresses.manage`
+(admins have it) create an address and give it to a person or the team.
+The person gets a mail, creates the password in tiny-mail and sees it
+once; nobody else learns it, and tiny-mail doesn't store it. A team
+address becomes a shared mailbox in tiny-crm. Any service that speaks the
+[contract](docs/spec/mail-provisioner.md) will do. To try the pages, run
+the fake one and point tiny-mail at it with the token `dev`:
+
+```bash
+cargo run -p tiny-mail-provisioner-client --features fake --example fake_provisioner
+```
+
 ### REST API
 
-Everything but `health` and `commands` needs `mail.domains.manage`.
+Domains need `mail.domains.manage`, addresses `mail.addresses.manage`;
+the password of one's own address needs neither.
 
 | Method | Path | Description |
 |--------|------|-------------|
@@ -784,13 +802,21 @@ Everything but `health` and `commands` needs `mail.domains.manage`.
 | GET/POST | `/api/v1/domains` | All domains with the last check / add one: `{"name", "provider", "mx"?, "spf"?, "dkim"?}` |
 | GET/PUT/DELETE | `/api/v1/domains/{id}` | One domain / change its provider or records / forget it (DNS and mail stay as they are) |
 | POST   | `/api/v1/domains/{id}/check` | Look at the DNS records now |
+| GET/POST | `/api/v1/addresses` | All addresses, how many are included and used / create one and give it to a person or the team |
+| GET    | `/api/v1/addresses/{address}` | One address |
+| PUT    | `/api/v1/addresses/{address}/holder` | Give it to someone else; the old password stops working |
+| POST   | `/api/v1/addresses/{address}/reset` | Make a person's password stop working; they are told and create a new one |
+| POST   | `/api/v1/addresses/{address}/password` | A new password for one's own address, in this answer only |
+| POST   | `/api/v1/addresses/{address}/connect` | Connect a team address to tiny-crm as a shared mailbox |
+| POST   | `/api/v1/addresses/{address}/delete` | Delete it with its mail, for good; the address goes in the body |
 
-MCP tools at `/mcp`: `list_mail_domains`, `check_mail_domain`.
+MCP tools at `/mcp`: `list_mail_domains`, `check_mail_domain`,
+`list_mail_addresses`.
 
 ## tiny-calendar
 
-Appointments of people and teams, next to the suite's own dates (ADR 79, 82,
-89 to 93). Other calendars and a booking page follow ([plan](docs/plans/calendar.md)).
+Appointments of people and teams, next to the suite's own dates (ADR 79,
+89 to 94). Other calendars and a booking page follow ([plan](docs/plans/calendar.md)).
 
 Everyone has a calendar of their own, of which colleagues and admins see
 only when it is taken until its owner shares more. Team calendars are
@@ -1081,7 +1107,7 @@ Admins have all of them and grant them to groups in tiny-auth. tiny-orders is cl
 | GET    | `/api/v1/invoices/{id}/xrechnung.xml` | The e-invoice (ADR 41): CII to EN 16931 / XRechnung 3.0; 404 for drafts |
 | GET    | `/api/v1/invoices/{id}/invoice.pdf` | The invoice PDF (ADR 42): ZUGFeRD, PDF/A-3b with the XRechnung attached; 404 for drafts |
 | POST   | `/api/v1/invoices/{id}/send` | Send an issued invoice by email through the seller's tiny-crm mailbox (ADR 43): `{to?, include_xml?}`; logged on the invoice (`sends` in its detail) |
-| GET    | `/api/v1/dates?from=&to=` | For the calendar (ADR 82): issued invoices with an open amount by due date |
+| GET    | `/api/v1/dates?from=&to=` | For the calendar (ADR 94): issued invoices with an open amount by due date |
 | GET    | `/api/v1/contacts/{id}/orders` | Reverse link: orders for a CRM contact |
 | GET    | `/api/v1/contacts/{id}/invoices` | Reverse link: invoices for a CRM contact |
 
@@ -1155,11 +1181,12 @@ stacks.
 - **Notices to the admins** (ADR 77): `POST /api/v1/admin-notice`, only
   with the stack secret, mails a plain text to every admin in their
   language. tiny-mail uses it when a DNS record disappears.
-- **Notices to one person** (ADR 90): `POST /api/v1/user-notice`
-  (`{"user_id", "subject", "body"}`) mails a person by id, and
-  `GET /api/v1/users/{id}` returns their role, groups, language and time
-  zone. Both only with the stack secret. tiny-calendar uses them for
-  reminders.
+- **Notices to one person** (ADR 82, 90): `POST /api/v1/user-notice`
+  (`{"user_id", "texts": [{"locale", "subject", "body"}], "members_only"?}`)
+  mails a person by id in their language. `GET /api/v1/users/{id}` returns
+  their role, groups, language and time zone. Both only with the stack
+  secret. tiny-calendar uses them for reminders and invitations, tiny-mail
+  when someone was given an email address.
 - **Fail closed**: if tiny-auth is unreachable, apps reject requests
   (401 API / redirect to login) — unlike data interop, which degrades
   gracefully. Health endpoints stay open for the app picker.

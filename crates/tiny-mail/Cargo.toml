@@ -1,6 +1,6 @@
 [package]
 name = "tiny-mail"
-description = "Tiny suite: mail — the domain assistant (DNS records for a mail domain)"
+description = "Tiny suite: mail — the domain assistant (DNS records for a mail domain) and the org's email addresses"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -10,6 +10,7 @@ anyhow.workspace = true
 askama.workspace = true
 axum.workspace = true
 jiff.workspace = true
+rand.workspace = true
 rmcp.workspace = true
 schemars.workspace = true
 serde.workspace = true
@@ -25,11 +26,14 @@ tiny-ui.workspace = true
 tiny-auth-client.workspace = true # stack auth middleware (ADR 17), notices to admins
 tiny-auth-api.workspace = true
 tiny-mail-api.workspace = true
+tiny-crm-client.workspace = true # shared mailboxes for team addresses
+tiny-mail-provisioner-client.workspace = true # creating addresses (ADR 82)
 tiny-mail-core.workspace = true # DNS lookups and checks
 
 [dev-dependencies]
 reqwest = { version = "0.13.5", features = ["json", "rustls", "form"] }
 tiny-mail-client.workspace = true
+tiny-mail-provisioner-client = { workspace = true, features = ["fake"] }
 
 [lints]
 workspace = true

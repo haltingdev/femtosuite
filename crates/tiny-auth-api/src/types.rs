@@ -61,6 +61,9 @@ pub struct UserSummary {
     pub id: i64,
     pub email: String,
     pub name: String,
+    /// Guests can't open every app, tiny-mail for one.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub guest: bool,
 }
 
 /// Most languages, longest subject and longest text of an [`AdminNotice`].
@@ -85,20 +88,24 @@ pub struct NoticeText {
     pub body: String,
 }
 
-/// `POST /api/v1/user-notice`: another app mails one person something
-/// they asked for, such as a reminder (ADR 90). Plain text, in the
-/// person's language, which the app knows from `GET /api/v1/users/{id}`.
-/// tiny-auth looks up the address. Only for the stack's apps.
+/// `POST /api/v1/user-notice`: another app mails one person something that
+/// is theirs (ADR 82), or that they asked for, such as a reminder
+/// (ADR 90). tiny-auth looks up the address. Only for the stack's apps.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema, PartialEq, Eq)]
 pub struct UserNotice {
     pub user_id: i64,
-    pub subject: String,
-    pub body: String,
+    #[serde(flatten)]
+    pub notice: AdminNotice,
+    /// Refuse it for guests, who can't open every app.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub members_only: bool,
 }
 
 impl UserNotice {
-    pub fn is_valid(&self) -> bool {
-        is_mailable(&self.subject, &self.body)
+    /// One text, for an app that knows the person's language.
+    pub fn text(user_id: i64, locale: &str, subject: String, body: String) -> Self {
+        let text = NoticeText { locale: locale.to_string(), subject, body };
+        UserNotice { user_id, notice: AdminNotice { texts: vec![text] }, members_only: false }
     }
 }
 

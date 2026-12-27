@@ -1,4 +1,4 @@
-# 82. The suite's dates in the calendar, events linked with records, events in the search
+# 94. The suite's dates in the calendar, events linked with records, events in the search
 
 - Status: accepted
 - Date: 2026-12-27
@@ -7,6 +7,9 @@
   [ADR 79](0079-tiny-calendar-access-and-storage.md),
   [ADR 89](0089-calendar-pages.md)
 - Amends: [ADR 38](0038-tiny-time.md) (who learns of absences)
+
+(Numbered 82 until 2026-12-27, when that number was taken twice; the
+migration `0004_suite.sql` still says so.)
 
 ## Context
 

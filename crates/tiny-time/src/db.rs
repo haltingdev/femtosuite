@@ -259,7 +259,7 @@ pub async fn absences(pool: &SqlitePool, user: i64, from: &str, to: &str) -> Res
 }
 
 /// Who is away on which days: person, date, half day. Kind and note stay
-/// where they are (ADR 82).
+/// where they are (ADR 94).
 pub async fn away(pool: &SqlitePool, from: &str, to: &str) -> Result<Vec<(i64, String, bool)>, sqlx::Error> {
     sqlx::query_as("SELECT user_id, date, half_day FROM absences WHERE date BETWEEN ? AND ? ORDER BY date, user_id")
         .bind(from)

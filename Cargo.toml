@@ -28,6 +28,8 @@ members = [
     "crates/tiny-time",
     "crates/tiny-mail-api",
     "crates/tiny-mail-client",
+    "crates/tiny-mail-provisioner-api",
+    "crates/tiny-mail-provisioner-client",
     "crates/tiny-mail",
     "crates/tiny-calendar-api",
     "crates/tiny-calendar-client",
@@ -93,6 +95,8 @@ tiny-mail-client = { path = "crates/tiny-mail-client" }
 tiny-calendar-api = { path = "crates/tiny-calendar-api" }
 tiny-calendar-client = { path = "crates/tiny-calendar-client" }
 tiny-ical = { path = "crates/tiny-ical" }
+tiny-mail-provisioner-api = { path = "crates/tiny-mail-provisioner-api" }
+tiny-mail-provisioner-client = { path = "crates/tiny-mail-provisioner-client" }
 tiny-books-api = { path = "crates/tiny-books-api" }
 tiny-books-client = { path = "crates/tiny-books-client" }
 

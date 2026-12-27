@@ -110,6 +110,9 @@ services:
     <<: *prod-app
     environment:
       <<: *prod-env
+      # Optional: a service that creates email addresses (ADR 82).
+      TINY_MAIL_PROVISIONER_URL: ${TINY_MAIL_PROVISIONER_URL:-}
+      TINY_MAIL_PROVISIONER_TOKEN: ${TINY_MAIL_PROVISIONER_TOKEN:-}
 
   calendar:
     <<: *prod-app

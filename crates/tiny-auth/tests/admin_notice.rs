@@ -73,7 +73,7 @@ async fn a_notice_that_reached_nobody_is_an_error() {
 /// One person (ADR 90): by id, never by address.
 #[tokio::test]
 async fn a_person_is_mailed_by_id_and_only_by_the_stack() {
-    let (base, pool) = boot("user", Mailer::dev()).await;
+    let (base, pool) = boot("person", Mailer::dev()).await;
     sqlx::query("UPDATE users SET meeting_url = 'https://meet.example.com/a', time_zone = 'Europe/Berlin' WHERE id = 1")
         .execute(&pool)
         .await
@@ -84,8 +84,8 @@ async fn a_person_is_mailed_by_id_and_only_by_the_stack() {
     let user = auth.user(1).await.unwrap().unwrap();
     assert_eq!((user.role.as_str(), user.groups.as_slice(), user.time_zone.as_deref()), ("admin", &[7][..], Some("Europe/Berlin")));
     assert_eq!((user.locale.as_deref(), user.meeting_url), (Some("de"), None), "the meeting link is theirs alone");
-    let notice = |user_id, subject: &str| tiny_auth_api::UserNotice { user_id, subject: subject.into(), body: "x".into() };
-    assert!(auth.notify_user(&notice(3, "Hello")).await.unwrap());
+    let notice = |user_id, subject: &str| tiny_auth_api::UserNotice::text(user_id, "de", subject.into(), "x".into());
+    assert_eq!(auth.notify_user(&notice(3, "Hello")).await.unwrap(), Some(1));
     for (user_id, subject, status) in [(99, "Hello", 404), (3, "a\r\nBcc: x@example.com", 400), (3, " ", 400)] {
         match auth.notify_user(&notice(user_id, subject)).await {
             Err(tiny_core::http::ApiError::Status { status: s, .. }) => assert_eq!(s, status, "{subject}"),
@@ -101,7 +101,24 @@ async fn a_person_is_mailed_by_id_and_only_by_the_stack() {
         assert_eq!(post.send().await.unwrap().status(), 401);
     }
 
-    let (base, _pool) = boot("user-failed", Mailer::disabled()).await;
+    let (base, _pool) = boot("person-failed", Mailer::disabled()).await;
     let auth = tiny_auth_client::AuthClient::new(&base, &base).with_stack_secret(STACK);
     assert!(auth.notify_user(&notice(3, "Hello")).await.is_err());
+}
+
+#[tokio::test]
+async fn a_notice_can_be_for_members_only() {
+    let (base, pool) = boot("user", Mailer::dev()).await;
+    let auth = tiny_auth_client::AuthClient::new(&base, &base).with_stack_secret(STACK);
+    let to = |user_id: i64| tiny_auth_api::UserNotice { user_id, notice: notice(), members_only: true };
+    assert_eq!(auth.notify_user(&to(3)).await.unwrap(), Some(1));
+    assert_eq!(auth.notify_user(&to(99)).await.unwrap_err().status(), Some(404));
+    sqlx::query("UPDATE users SET role = 'guest' WHERE id = 3").execute(&pool).await.unwrap();
+    assert_eq!(auth.notify_user(&to(3)).await.unwrap_err().status(), Some(404));
+    let anyone = tiny_auth_api::UserNotice { members_only: false, ..to(3) };
+    assert_eq!(auth.notify_user(&anyone).await.unwrap(), Some(1));
+    assert!(auth.list_users().await.unwrap().unwrap().iter().any(|u| u.id == 3 && u.guest));
+
+    let url = format!("{base}/api/v1/user-notice");
+    assert_eq!(reqwest::Client::new().post(&url).json(&to(1)).send().await.unwrap().status(), 401);
 }

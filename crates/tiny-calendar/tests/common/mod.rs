@@ -142,7 +142,7 @@ async fn fake_auth(post: Arc<Mutex<Post>>) -> String {
             return StatusCode::UNAUTHORIZED.into_response();
         }
         let mut post = post.lock().unwrap();
-        let text = |key: &str| n[key].as_str().unwrap().to_string();
+        let text = |key: &str| n["texts"][0][key].as_str().unwrap().to_string();
         post.mails.push((n["user_id"].as_i64().unwrap(), text("subject"), text("body")));
         match post.refuse {
             Some(status) => StatusCode::from_u16(status).unwrap().into_response(),

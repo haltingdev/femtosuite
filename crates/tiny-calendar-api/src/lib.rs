@@ -236,7 +236,7 @@ pub struct NewEvent {
     pub event: EventFields,
 }
 
-// ---- Links with records of other apps (ADR 82) ----
+// ---- Links with records of other apps (ADR 94) ----
 
 /// Most records one event is linked with.
 pub const MAX_LINKS: usize = 20;

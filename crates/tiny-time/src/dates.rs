@@ -1,4 +1,4 @@
-//! tiny-time's part of the suite's dates (ADR 82): public holidays in the
+//! tiny-time's part of the suite's dates (ADR 94): public holidays in the
 //! asking person's state, and who is away.
 //!
 //! Every member learns **that** a colleague is away, on which day and

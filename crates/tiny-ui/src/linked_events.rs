@@ -1,5 +1,5 @@
 //! "Events": what is in tiny-calendar about a record (plan calendar.md,
-//! step 2, ADR 82). The pages of contacts, deals and projects load it
+//! step 2, ADR 94). The pages of contacts, deals and projects load it
 //! lazily, like "In the wiki":
 //!
 //! ```html

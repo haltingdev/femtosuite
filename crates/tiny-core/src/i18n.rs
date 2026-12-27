@@ -506,16 +506,15 @@ pub fn tr_key_references(source: &str) -> Vec<String> {
             }
             if j < bytes.len() {
                 let candidate = &source[start..j];
-                // look back for the call pattern within 24 chars
-                let lookback_start = i.saturating_sub(24);
-                let lookback = &source[lookback_start..i];
+                // Bytes, not text: what stands before may be cut anywhere.
+                let lookback = &bytes[..i];
                 for call in ["tr.t(", "tr.t_var(", "tr.t_args(", "tr.t_code("] {
-                    if lookback.ends_with(call) {
+                    if lookback.ends_with(call.as_bytes()) {
                         keys.push(candidate.to_string());
                         break;
                     }
                 }
-                if lookback.ends_with("tr.t_enum(") {
+                if lookback.ends_with(b"tr.t_enum(") {
                     keys.push(format!("{candidate}:"));
                 }
                 i = j + 1;

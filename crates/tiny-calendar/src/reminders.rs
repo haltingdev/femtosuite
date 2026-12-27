@@ -87,11 +87,8 @@ impl Person {
         }
         let body = [tr.t_var("reminder-greeting", "name", name), tr.t("reminder-intro"), what, link, tr.t("reminder-why")];
         let subject = tr.t_var("reminder-subject", "title", title);
-        Ok(UserNotice {
-            user_id: self.id,
-            subject: subject.chars().take(MAX_NOTICE_SUBJECT).collect(),
-            body: format!("{}\n", body.join("\n\n")),
-        })
+        let subject = subject.chars().take(MAX_NOTICE_SUBJECT).collect();
+        Ok(UserNotice::text(self.id, tr.lang(), subject, format!("{}\n", body.join("\n\n"))))
     }
 }
 

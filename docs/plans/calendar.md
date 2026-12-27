@@ -4,7 +4,7 @@ status: in-progress
 created: 2026-12-26
 started: 2026-12-26
 done:
-adrs: [78, 79, 82, 89, 90, 91, 92, 93]
+adrs: [78, 79, 89, 90, 91, 92, 93, 94]
 notes: >-
   K2 (we keep the appointments) decided with the user on 2026-12-26; the
   other decisions are proposals. Developed next to mail.md; the points
@@ -126,7 +126,7 @@ Each step is useful alone.
    tiny-projects, tiny-orders and tiny-time; layers to switch on and
    off; public holidays; an event linked to a contact, deal or project
    and shown there; events in the suite search. **Built on 2026-12-27**
-   ([ADR 82](../adr/0082-suite-dates-and-links.md)).
+   ([ADR 94](../adr/0094-suite-dates-and-links.md)).
 3. **Feed.** A secret address to subscribe to, read-only, per calendar,
    stored as a hash and replaceable. Small, and enough for many. Google
    refreshes such feeds slowly, sometimes only once a day; we say so.

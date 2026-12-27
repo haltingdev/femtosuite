@@ -275,25 +275,27 @@ impl AuthClient {
     /// the stack secret. Returns how many got it; `Ok(None)` when auth
     /// is off or no secret is set.
     pub async fn notify_admins(&self, notice: &tiny_auth_api::AdminNotice) -> Result<Option<usize>, ApiError> {
+        self.send_notice("admin-notice", notice).await
+    }
+
+    /// Mail a notice to one person (ADR 82, 90); otherwise like
+    /// [`AuthClient::notify_admins`]. A `Status` error means that it
+    /// wasn't mailed; after a `Transport` error nobody knows.
+    pub async fn notify_user(&self, notice: &tiny_auth_api::UserNotice) -> Result<Option<usize>, ApiError> {
+        self.send_notice("user-notice", notice).await
+    }
+
+    async fn send_notice(&self, path: &str, notice: &impl serde::Serialize) -> Result<Option<usize>, ApiError> {
         let Some(secret) = self.stack_secret.as_deref().filter(|s| !s.is_empty()) else {
             return Ok(None);
         };
         if !self.enabled {
             return Ok(None);
         }
-        let resp = self
-            .http
-            .post(format!("{}/api/v1/admin-notice", self.base_url))
-            .bearer_auth(secret)
-            .json(notice)
-            .send()
-            .await
-            .map_err(|e| ApiError::Transport(e.to_string()))?;
-        let status = resp.status();
-        if !status.is_success() {
-            let body = resp.text().await.unwrap_or_default();
-            return Err(ApiError::Status { status: status.as_u16(), body });
-        }
+        let req = self.http.post(format!("{}/api/v1/{path}", self.base_url)).bearer_auth(secret).json(notice);
+        // tiny-auth answers when the mail server has, which can take a
+        // while.
+        let resp = Self::answer(req.timeout(NOTICE_TIMEOUT)).await?;
         resp.json::<tiny_auth_api::NoticeSent>().await.map(|n| Some(n.sent)).map_err(|e| ApiError::Decode(e.to_string()))
     }
 
@@ -319,19 +321,6 @@ impl AuthClient {
             }
             cache.insert(key, CacheEntry { user, at: Instant::now() });
         }
-    }
-
-    /// Mail one person a notice, through tiny-auth (ADR 90). A `Status`
-    /// error means that it wasn't mailed; after a `Transport` error
-    /// nobody knows. `Ok(false)` when auth is off or no secret is set.
-    pub async fn notify_user(&self, notice: &tiny_auth_api::UserNotice) -> Result<bool, ApiError> {
-        let Some(secret) = self.stack_secret.as_deref().filter(|s| !s.is_empty() && self.enabled) else {
-            return Ok(false);
-        };
-        let req = self.http.post(format!("{}/api/v1/user-notice", self.base_url)).bearer_auth(secret).json(notice);
-        // tiny-auth answers when the mail server has, which can take a
-        // while.
-        Self::answer(req.timeout(NOTICE_TIMEOUT)).await.map(|_| true)
     }
 
     pub(crate) async fn answer(req: reqwest::RequestBuilder) -> Result<reqwest::Response, ApiError> {

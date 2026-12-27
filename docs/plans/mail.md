@@ -4,7 +4,7 @@ status: in-progress
 created: 2026-12-26
 started: 2026-12-26
 done:
-adrs: [77]
+adrs: [77, 82]
 notes: >-
   Agreed with the user on 2026-12-26: addresses (track B) before the
   mail program (track A). What a hosting platform does behind the
@@ -86,8 +86,8 @@ address, but everyone reads and sends as usual.
 | M1 | **An app of its own, `tiny-mail`** (port 3007), with the usual contract and client crates. The library of that name becomes **`tiny-mail-core`**. | Personal mail has other access rules than the CRM's records. The library has three users in the workspace, so the rename is small, and it must come first. |
 | M2 | **IMAP and SMTP are the interface to the provider**, behind the traits of the library. No provider gets special code beyond presets (hosts, ports, expected DNS records), which are data. | That is what makes the provider exchangeable. JMAP can become a second implementation of the same traits later. |
 | M3 | **The provider keeps the mail; our database is a cache**: headers of the synced folders, bodies and attachments once opened, up to a limit. Drafts go to the server's drafts folder. Only accounts, links to suite records and the outbox exist solely with us. | Phones and other mail programs keep working on the same mailbox. Changing the hosting or losing the cache loses no mail. The database stays small. |
-| M4 | **Addresses are created through a contract we define**, not through provider adapters in this repository. `TINY_MAIL_PROVISIONER_URL` and `TINY_MAIL_PROVISIONER_TOKEN` turn it on; without them the pages are not there. | See above: the key. A self-hoster can answer the contract with a small service in front of their own mail server. |
-| M5 | **Everything in the contract may take time.** Each request ends in `pending`, `ready` or `failed` with a reason. | Providers differ, and some steps have no API. An operator can then start by doing a step by hand without the app noticing the difference. |
+| M4 | (settled in ADR 82) **Addresses are created through a contract we define**, not through provider adapters in this repository. `TINY_MAIL_PROVISIONER_URL` and `TINY_MAIL_PROVISIONER_TOKEN` turn it on; without them the pages are not there. | See above: the key. A self-hoster can answer the contract with a small service in front of their own mail server. |
+| M5 | **Everything in the contract may take time.** Each request ends in `pending`, `ready` or `failed` with a reason. | Providers differ, and some steps have no API. A domain can then be connected by hand without the app noticing the difference. Passwords are the exception: nobody may see one, so they need an API (ADR 82). |
 | M6 | **A person's mail is theirs.** Only the owner reads it, admins included. An admin sees that an account exists, its address and its state, and can disconnect it. This differs on purpose from ADR 37, where admins see restricted records. The stack secret can't read mail either. | Reading a colleague's mail must not be a side effect of being admin. We say plainly what this doesn't cover: whoever can reset the password of an org's address, or runs the server, can get at its mail. Resets are audited, and the owner is told. |
 | M7 | **Shared addresses stay in tiny-crm.** An address created in the suite is given either to a person (tiny-mail) or to the team (a tiny-crm mailbox, with triage and tickets). | The CRM already has the shared workflow. ADR 43 argued against a second place for logins; that holds for the org's logins, which stay in the CRM. A personal login belongs to a person, not to the admins who manage those. |
 | M8 | **HTML mail is hostile.** Clean it with an allowlist, show it in a sandboxed frame without scripts and with a strict content policy, and load remote images only on request. | A mail is content from strangers, shown on a page with a session. |
@@ -98,25 +98,18 @@ address, but everyone reads and sends as usual.
 
 ## The provisioning contract
 
-HTTP and JSON, one token per org. The types live in a crate of their own
-(`tiny-mail-provisioner-api`) with a specification and test cases, so a
-service can be written in any language. A sketch:
+HTTP and JSON, one token per org, written down in
+[spec/mail-provisioner.md](../spec/mail-provisioner.md) with the types in
+`tiny-mail-provisioner-api`, so a service can be written in any language.
+What the sketch here became
+([ADR 82](../adr/0082-addresses-through-a-contract.md)):
 
-| Call | Does |
-|---|---|
-| `GET /v1/status` | contract version, how many addresses are included and used, whether more can be added, a link to change that |
-| `POST /v1/domains`, `GET /v1/domains/{domain}` | connect a domain; its state, and the records to set (type, name, value, purpose) |
-| `POST /v1/domains/{domain}/addresses` | create an address |
-| `GET …/addresses`, `DELETE …/addresses/{name}` | list, delete |
-| `POST …/addresses/{name}/password` | set a new password |
-| `PUT …/addresses/{name}/aliases` | other names for the same mailbox, if the service offers it |
-
-- Creating takes an id chosen by us, so a repeated request makes no
-  second address.
-- A ready address comes with its IMAP and SMTP settings and login. The
-  app seals the login and connects the account. The person can set a
-  password of their own for their phone, which replaces it.
-- A password is in an answer once and never in a log on either side.
+- Domains and addresses are named by what they are (`PUT`), so a repeated
+  request makes no second one.
+- The app makes the passwords and stores none. A person creates theirs in
+  tiny-mail and sees it once. Step 2 decides how the mail program gets
+  its login.
+- Aliases are left out for now.
 - Prices are not in the contract. When the included number is used up,
   the app says so and shows the operator's link.
 - Domain ownership is proven to the service before any address on it
@@ -202,6 +195,12 @@ webmail, on phones and as a tiny-crm mailbox.
    types and a fake server; the pages to connect a domain, create an
    address for a person or the team, reset and delete. The contract is
    agreed with whoever runs a service before it is fixed.
+   - **Done on 2026-12-27:** all of it, against the fake service, with
+     team addresses handed to tiny-crm as a shared mailbox
+     ([ADR 82](../adr/0082-addresses-through-a-contract.md)).
+   - **Open:** a real service. The contract stays a draft until one has
+     run against it. Its first question is whether the mail provider's
+     API can set the passwords of the org's mailboxes.
 
 After each step: UI review, translations, an ADR for what was settled.
 

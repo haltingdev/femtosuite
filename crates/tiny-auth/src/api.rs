@@ -189,7 +189,7 @@ async fn list_users(State(state): State<AppState>, headers: HeaderMap) -> Result
     let users = db::list_users(&state.pool)
         .await?
         .into_iter()
-        .map(|u| tiny_auth_api::UserSummary { id: u.id, email: u.email, name: u.name })
+        .map(|u| tiny_auth_api::UserSummary { guest: u.is_guest(), id: u.id, email: u.email, name: u.name })
         .collect();
     Ok(Json(users))
 }
@@ -282,20 +282,20 @@ async fn user_for_apps(State(state): State<AppState>, headers: HeaderMap, Path(i
     Ok(Json(user))
 }
 
-/// Mail one person a notice from another app (ADR 90). The app names the
+/// Mail one person a notice from another app (ADR 82, 90). The app names the
 /// person, not an address, so it can't write to strangers.
 async fn user_notice(
     State(state): State<AppState>,
     headers: HeaderMap,
-    Json(notice): Json<tiny_auth_api::UserNotice>,
+    Json(input): Json<tiny_auth_api::UserNotice>,
 ) -> Result<Json<tiny_auth_api::NoticeSent>, AppError> {
     if !state.config.stack_caller(&headers) {
         return Err(AppError::Unauthorized("only for the stack's apps".to_string()));
     }
-    if !notice.is_valid() {
-        return Err(AppError::bad_request("a notice needs a subject of one line and a text"));
+    if !input.notice.is_valid() {
+        return Err(AppError::bad_request("a notice needs a subject of one line and a text, for each language"));
     }
-    service::notify_user(&state, &notice).await?;
+    service::notify_user(&state, &input).await?;
     Ok(Json(tiny_auth_api::NoticeSent { sent: 1 }))
 }
 
