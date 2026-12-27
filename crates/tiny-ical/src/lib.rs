@@ -7,7 +7,8 @@
 //! - the changes to one occurrence, to one and all after it, or to all
 //!   ([`Series::update_one`], [`Series::update_following`],
 //!   [`Series::update_all`]) and the matching deletions;
-//! - [`read_file`]: an `.ics` file with any number of events.
+//! - [`read_file`]: an `.ics` file with any number of events;
+//! - [`write_feed`]: many series as one calendar to subscribe to.
 //!
 //! No database, no network, and no clock: callers pass the time in.
 //!
@@ -18,6 +19,7 @@
 //! UTC. It also puts backslashes into addresses, see `source`. Its types and `chrono` don't appear in this crate's interface.
 
 mod change;
+mod feed;
 mod file;
 mod occurrences;
 mod rule;
@@ -26,6 +28,7 @@ mod source;
 mod when;
 mod zone;
 
+pub use feed::write_feed;
 pub use file::{read_file, ReadFile, Skipped};
 pub use occurrences::{Occurrence, OccurrenceId};
 pub use rule::{Day, Ends, Frequency, Repeat, RepeatRule};

@@ -9,6 +9,7 @@
     <section class="modal-card-body">
       {% include "_deal_edit_form.html" %}
       {% if !form.quotes_url.is_empty() %}<div hx-get="{{ form.quotes_url }}" hx-trigger="load" hx-swap="outerHTML"></div>{% endif %}
+      {% if !form.attachments_target.is_empty() %}<div hx-get="/web/linked-events?target={{ form.attachments_target }}" hx-trigger="load" hx-swap="outerHTML"></div>{% endif %}
     </section>
   </div>
 </div>

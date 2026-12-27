@@ -36,3 +36,303 @@ ical-end-before-start = The event can't end before it starts.
 ical-not-repeating = The event doesn't repeat, so there is no single occurrence to change.
 ical-no-series = Only single occurrences of this event are known, so it can't be changed as a whole.
 ical-range-unsupported = Another program changed all occurrences from one day on in a way that can only be shown here, not changed.
+
+# ---- Pages ----
+nav-calendar = Calendar
+nav-calendars = Calendars
+nav-import = Import
+nav-trash = Trash
+view-label = View
+view-week = Week
+view-month = Month
+step-label = Move in time
+step-back = Earlier
+step-forward = Later
+step-today = Today
+week-number = Week { $n }
+open-week = Open this week
+nothing-here = There is nothing in the calendars you have switched on.
+more-entries = { $count ->
+    [one] 1 more
+   *[other] { $count } more
+}
+busy = Busy
+busy-of = { $name } is busy
+colleagues = Colleagues
+toggles-apply = Show these
+
+weekday-mo = Monday
+weekday-tu = Tuesday
+weekday-we = Wednesday
+weekday-th = Thursday
+weekday-fr = Friday
+weekday-sa = Saturday
+weekday-su = Sunday
+weekday-short-mo = Mon
+weekday-short-tu = Tue
+weekday-short-we = Wed
+weekday-short-th = Thu
+weekday-short-fr = Fri
+weekday-short-sa = Sat
+weekday-short-su = Sun
+month-1 = January
+month-2 = February
+month-3 = March
+month-4 = April
+month-5 = May
+month-6 = June
+month-7 = July
+month-8 = August
+month-9 = September
+month-10 = October
+month-11 = November
+month-12 = December
+date-long = { $weekday }, { $day } { $month } { $year }
+date-full = { $day } { $month } { $year }
+date-day-month = { $day } { $month }
+date-day = { $day }
+
+# ---- Event ----
+event-add = New event
+event-edit = Change event
+event-untitled = Without a title
+event-changed-meanwhile = The event has been changed by someone else in the meantime. Please open it again and repeat your change, so that theirs isn't lost.
+event-time-required = The event needs a start and an end, each with a date and, unless it lasts all day, a time.
+event-repeat-end-required = Say on which day or after how many times the event stops repeating.
+event-move-needs-all = A single occurrence can't go to another calendar. Choose to change the whole series, or leave the calendar as it is.
+event-move-exists = This event is in the other calendar already.
+event-download = Download as an iCalendar file
+field-event = Event
+field-when = When
+field-start = Start
+field-start-time = Start time
+field-end = End
+field-end-time = End time
+field-all-day = All day
+field-zone = Time zone
+zone-help = The event keeps this clock when the clocks change or you travel.
+zone-end-help = It ends on the clock of { $zone }.
+field-location = Place
+field-notes = Notes
+field-calendar = Calendar
+field-calendars = Calendars
+field-shown-as = Visibility
+event-private = Private
+event-private-help = Other people only see that the time is taken. If one event of a series is private, that goes for the whole series.
+event-private-note = Private: other people only see that the time is taken.
+event-free = Doesn't take up my time
+event-free-help = The event shows in the calendar, but nobody sees you as busy because of it.
+event-free-note = Doesn't count as busy time.
+
+# ---- Repeating ----
+field-repeat = Repeats
+repeat-never = Doesn't repeat
+repeat-keep = As now, by a rule from another program
+repeat-daily = Every day
+repeat-weekly = Every week
+repeat-monthly = Every month on the same date
+repeat-monthly-nth = Every month on the same weekday, such as the second Tuesday
+repeat-monthly-last = Every month on the last such weekday
+repeat-yearly = Every year
+field-every = Interval
+every-help = With 2, a weekly event takes place every other week.
+field-days = On these days
+days-help = With none ticked, the event repeats on the weekday it starts on.
+field-ends = Ends
+ends-never = Never
+ends-until = On a date
+ends-count = After a number of times
+field-last-day = Last day
+field-count = Number of times
+repeats-daily = Every day
+repeats-weekly = Every week
+repeats-monthly = Every month
+repeats-yearly = Every year
+repeats-daily-every = Every { $n } days
+repeats-weekly-every = Every { $n } weeks
+repeats-monthly-every = Every { $n } months
+repeats-yearly-every = Every { $n } years
+repeats-custom = By a rule from another program
+repeats-on = { $repeat } on { $days }
+repeats-until = { $repeat }, until { $date }
+repeats-times = { $repeat }, { $n } times
+nth-1 = the first { $day }
+nth-2 = the second { $day }
+nth-3 = the third { $day }
+nth-4 = the fourth { $day }
+nth-5 = the fifth { $day }
+nth-last = the last { $day }
+change-which = What do you want to change?
+change-which-help = For several events only what you change here is carried over. Events of the series that were changed by themselves keep their own changes.
+delete-which = What do you want to delete?
+scope-one = Only this event
+scope-following = This and all following events
+scope-all = The whole series
+delete-note = The event goes to the trash, where it can be restored for 30 days.
+delete-series-note = The whole series goes to the trash for 30 days. Single events of a series can't be restored.
+
+# ---- Calendar settings ----
+calendar-own = My calendar
+calendar-colleague = A colleague
+calendar-add = New team calendar
+calendar-delete-confirm = Delete this calendar with all its events? It can be restored from the trash for 30 days.
+calendars-intro = Everyone has a calendar of their own and decides how much of it colleagues see. Team calendars belong to everyone who may see them.
+calendars-all = All calendars
+calendars-empty = No calendar has been shared with you yet.
+field-color = Colour
+field-who-sees = Who sees it
+share-legend = What colleagues see
+share-help = This goes for admins too. Private events are never shown to anyone else, and guests see nothing of your calendar.
+share-busy = Only when I am busy
+share-read = My events, except private ones
+share-edit = My events, except private ones, and they may change them
+share-own-busy = Colleagues see when you are busy
+share-own-read = Colleagues see your events
+share-own-edit = Colleagues see and change your events
+share-theirs-busy = You see when they are busy
+share-theirs-read = You see their events
+share-theirs-edit = You see and change their events
+team-legend = Who sees and changes the events
+team-help = With no group ticked, the calendar is open to every member. Guests only see calendars of their groups.
+team-no-groups = Every member sees this calendar. Admins can create groups to restrict it to some people.
+team-no-directory = The groups can't be shown right now, so who sees the calendar stays as it is.
+team-open = Every member
+team-groups = Only { $groups }
+team-restricted = Only for some groups
+
+# ---- Trash ----
+trash-intro = Deleted events and team calendars stay here for { $days } days and can be restored until then.
+trash-empty = The trash is empty.
+trash-calendar = Team calendar
+trash-restore = Restore
+trash-restore-named = Restore { $name }
+trash-back-already = This event is back in the calendar already, so it can't be restored a second time.
+field-deleted = Deleted
+
+# ---- Import ----
+import-heading = Import events from a file
+import-intro = Google, Apple, Outlook and Thunderbird can export a calendar as an .ics file. You see what is in it before anything is added.
+import-nowhere = There is no calendar yet that you may add events to.
+import-file = File
+import-file-help = An .ics file of at most { $max } MB. Unpack a .zip file first.
+import-look = Show what is in it
+import-no-file = Please choose a file first.
+import-new = { $count ->
+    [0] Nothing new in this file
+    [one] 1 new event
+   *[other] { $count } new events
+}
+import-added = { $count ->
+    [0] Nothing was added
+    [one] 1 event was added
+   *[other] { $count } events were added
+}
+import-known = { $count ->
+    [one] 1 event from the file is in this calendar already and stays as it is.
+   *[other] { $count } events from the file are in this calendar already and stay as they are.
+}
+import-more = { $count ->
+    [one] 1 more event isn't listed here.
+   *[other] { $count } more events aren't listed here.
+}
+import-skipped = { $count ->
+    [one] 1 event can't be taken over
+   *[other] { $count } events can't be taken over
+}
+import-repeats = repeats
+import-run = Add these events
+import-to-calendar = To the calendar
+import-other-file = Choose another file
+field-reason = Reason
+
+command-event-new = New event
+command-event-new-keywords = event, appointment, meeting
+
+# ---- Reminders ----
+field-reminder = Reminder
+reminder-help = You get the mail, nobody else does. For an event that repeats it comes before each date.
+reminder-help-new = You get a mail before the event, nobody else does. For an all-day event the time counts from 9:00 in the morning.
+reminder-invalid = A reminder can be sent at most { $max } minutes (four weeks) before the event.
+remind-none = None
+remind-0 = When it starts
+remind-minutes = { $count ->
+    [one] 1 minute before
+   *[other] { $count } minutes before
+}
+remind-hours = { $count ->
+    [one] 1 hour before
+   *[other] { $count } hours before
+}
+remind-1440 = 1 day before
+remind-2880 = 2 days before
+remind-10080 = 1 week before
+remind-day-0 = On the day at 9:00
+remind-day-1440 = The day before at 9:00
+remind-day-2880 = 2 days before at 9:00
+remind-day-10080 = 1 week before at 9:00
+reminder-subject = Reminder: { $title }
+reminder-greeting = Hi{ $name },
+reminder-intro = you asked to be reminded of this event.
+reminder-why = You can change this reminder or switch it off on the event's page.
+
+# ---- The rest of the suite ----
+layers = Also in the suite
+layer-holiday = Public holidays
+layer-absence = Who is away
+layer-task = Tasks due
+layer-invoice = Invoices due
+layer-holiday-one = Public holiday
+layer-absence-one = Absence
+layer-task-one = Task due
+layer-invoice-one = Invoice due
+away = { $name } is away
+away-half = { $name } is away for half the day
+dates-missing = Some dates are missing because there is no answer at the moment from { $apps }.
+field-links = Linked with
+record-contact = Contact
+record-deal = Deal
+record-project = Project
+records-contact = Contacts
+records-deal = Deals
+records-project = Projects
+link-choose = Choose a contact, a deal or a project
+link-none = Nothing
+link-add = Link
+link-remove = No longer link with { $name }
+link-help = The event then also shows on the page of the contact, deal or project, but only to people who may read it here.
+link-target-invalid = “{ $value }” isn't a contact, a deal or a project that an event can be linked with.
+links-too-many = An event can be linked with at most { $max } contacts, deals and projects.
+
+# ---- Subscribing ----
+feed-subscribe = Subscribe
+feed-subscribe-named = Subscribe to “{ $name }”
+feed-heading = Subscribe to “{ $name }”
+feed-address = Secret address
+feed-intro = With a secret address, another program can show you this calendar too, for example the calendar on your phone. Anyone who knows the address can read along without signing in, so please treat it like a password.
+feed-contents-own = It gives access to all of your events, including the private ones.
+feed-contents-busy = It only shows when the person is busy, just as you see it here, for one year back and one year ahead.
+feed-contents-read = It gives access to the events that you can see here as well. Private events of others only appear as busy time.
+feed-new = Your new address
+feed-once = The address is only shown now, because we don't store it in a readable form. So please enter it right away wherever you want to see the calendar. The same address works in several programs.
+feed-copy = Copy
+feed-copied = Copied
+feed-open = Open in calendar program
+feed-made = You created an address for this calendar on { $date }.
+feed-used = A program last fetched it on { $date }.
+feed-unused = No program has fetched it so far.
+feed-lost = It can't be shown again, but you can replace it with a new one.
+feed-create = Create address
+feed-replace = Replace with a new one
+feed-replace-confirm = Create a new address? The present one stops working at once, and you have to enter the new one in every program that subscribes to this calendar.
+feed-remove = Switch address off
+feed-remove-confirm = Switch the address off? Programs that subscribe to the calendar with it will no longer receive any events.
+feed-how = How to subscribe to the calendar
+feed-apple = iPhone and Mac
+feed-apple-how = Choose “Open in calendar program” right after creating the address and confirm the subscription. If you keep it in iCloud on a Mac, the calendar also appears on your iPhone.
+feed-google = Google Calendar
+feed-google-how = In the browser, click the plus sign next to “Other calendars”, choose “From URL” and paste the address. Google fetches it only rarely, so it can take a day until a change arrives there.
+feed-outlook = Outlook
+feed-outlook-how = In the calendar, choose “Add calendar” and then “Subscribe from web”, and paste the address there. Changes can take a few hours to arrive here as well.
+feed-thunderbird = Thunderbird
+feed-thunderbird-how = Create a new calendar, choose “On the Network” and paste the address. You don't need a user name.
+feed-readonly = You can only look at events in a calendar you subscribe to. Adding and changing them is still done here.

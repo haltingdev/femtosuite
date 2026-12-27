@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% block title %}{{ title }} · Tiny Calendar{% endblock %}
+{% block content %}
+<p class="mb-4"><a href="/{{ view }}?date={{ date }}" class="has-text-grey">&larr; {{ tr.t("nav-calendar") }}</a></p>
+{% if !error.is_empty() %}<p class="notification is-danger is-light py-2 px-3" role="alert">{{ error }}</p>{% endif %}
+<section class="suite-panel suite-record">
+  <div class="suite-panel-body">
+    <div class="ticket-header cal-event-head">
+      <h1 class="title is-4">{{ title }}</h1>
+      {% if can_edit %}
+      <a class="button is-small is-light" href="/events/{{ id }}/edit?view={{ view }}{% if !occurrence.is_empty() %}&amp;occurrence={{ occurrence }}{% endif %}"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-edit"/></svg>{{ tr.t("button-edit") }}</a>
+      <details class="access-menu">
+        <summary class="button is-small is-danger is-light"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-trash"/></svg>{{ tr.t("button-delete") }}</summary>
+        <form method="post" action="/events/{{ id }}/delete" class="access-panel">
+          <input type="hidden" name="occurrence" value="{{ occurrence }}">
+          <input type="hidden" name="etag" value="{{ etag }}">
+          <input type="hidden" name="view" value="{{ view }}">
+          <input type="hidden" name="date" value="{{ date }}">
+          {% if !occurrence.is_empty() %}
+          <fieldset>
+            <legend class="access-title">{{ tr.t("delete-which") }}</legend>
+            <label class="access-check"><input type="radio" name="scope" value="one" checked> {{ tr.t("scope-one") }}</label>
+            <label class="access-check"><input type="radio" name="scope" value="following"> {{ tr.t("scope-following") }}</label>
+            <label class="access-check"><input type="radio" name="scope" value="all"> {{ tr.t("scope-all") }}</label>
+          </fieldset>
+          <p class="access-note">{{ tr.t("delete-series-note") }}</p>
+          {% else %}
+          <p class="access-note">{{ tr.t("delete-note") }}</p>
+          {% endif %}
+          <button type="submit" class="button is-small is-danger is-light">{{ tr.t("button-delete") }}</button>
+        </form>
+      </details>
+      {% endif %}
+    </div>
+    <dl class="cal-facts">
+      <div><dt>{{ tr.t("field-when") }}</dt><dd>{{ when }}{% if !elsewhere.is_empty() %}<br><span class="has-text-grey">{{ elsewhere }}</span>{% endif %}</dd></div>
+      {% if !repeat.is_empty() %}<div><dt>{{ tr.t("field-repeat") }}</dt><dd>{{ repeat }}</dd></div>{% endif %}
+      {% if !location.is_empty() %}<div><dt>{{ tr.t("field-location") }}</dt><dd>{% if location_is_link %}<a href="{{ location }}" target="_blank" rel="noopener noreferrer">{{ location }}</a>{% else %}{{ location }}{% endif %}</dd></div>{% endif %}
+      <div><dt>{{ tr.t("field-calendar") }}</dt><dd><span class="cal-dot" style="--cal:{{ color }}"></span>{{ calendar }}</dd></div>
+      {% if private || free %}<div><dt>{{ tr.t("field-shown-as") }}</dt><dd>{% if private %}{{ tr.t("event-private-note") }}{% endif %}{% if private && free %}<br>{% endif %}{% if free %}{{ tr.t("event-free-note") }}{% endif %}</dd></div>{% endif %}
+      <div><dt><label for="e-reminder">{{ tr.t("field-reminder") }}</label></dt><dd>
+        <form method="post" action="/events/{{ id }}/reminder" class="cal-reminder">
+          <input type="hidden" name="view" value="{{ view }}">
+          <input type="hidden" name="occurrence" value="{{ occurrence }}">
+          <div class="select is-small"><select id="e-reminder" name="reminder" aria-describedby="e-reminder-help">{% for o in reminders %}<option value="{{ o.value }}"{% if o.selected %} selected{% endif %}>{{ o.label }}</option>{% endfor %}</select></div>
+          <button type="submit" class="button is-small is-light">{{ tr.t("button-save") }}</button>
+        </form>
+        <p class="help" id="e-reminder-help">{{ tr.t("reminder-help") }}</p>
+      </dd></div>
+      {% if !links.is_empty() || !link_groups.is_empty() %}
+      <div><dt>{% if link_groups.is_empty() %}{{ tr.t("field-links") }}{% else %}<label for="e-link">{{ tr.t("field-links") }}</label>{% endif %}</dt><dd>
+        {% if !links.is_empty() %}
+        <ul class="cal-links">
+          {% for l in links %}
+          <li><a href="{{ l.href }}">{{ l.name }}</a> <span class="has-text-grey">{{ l.kind }}</span>
+            {% if can_edit %}
+            <form method="post" action="/events/{{ id }}/link" class="inline-form">
+              <input type="hidden" name="view" value="{{ view }}">
+              <input type="hidden" name="occurrence" value="{{ occurrence }}">
+              <input type="hidden" name="target" value="{{ l.record }}">
+              <button type="submit" name="remove" value="1" class="button is-small is-white" title="{{ tr.t_var("link-remove", "name", l.name.clone()) }}" aria-label="{{ tr.t_var("link-remove", "name", l.name.clone()) }}"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-x"/></svg></button>
+            </form>
+            {% endif %}
+          </li>
+          {% endfor %}
+        </ul>
+        {% endif %}
+        {% if !link_groups.is_empty() %}
+        <form method="post" action="/events/{{ id }}/link" class="cal-reminder">
+          <input type="hidden" name="view" value="{{ view }}">
+          <input type="hidden" name="occurrence" value="{{ occurrence }}">
+          <div class="select is-small"><select id="e-link" name="target" required aria-describedby="e-link-help"><option value="">{{ tr.t("link-choose") }}</option>{% for g in link_groups %}<optgroup label="{{ g.label }}">{% for o in g.options %}<option value="{{ o.record }}">{{ o.name }}</option>{% endfor %}</optgroup>{% endfor %}</select></div>
+          <button type="submit" class="button is-small is-light">{{ tr.t("link-add") }}</button>
+        </form>
+        <p class="help" id="e-link-help">{{ tr.t("link-help") }}</p>
+        {% endif %}
+      </dd></div>
+      {% endif %}
+      {% if !notes.is_empty() %}<div><dt>{{ tr.t("field-notes") }}</dt><dd class="cal-notes">{{ notes }}</dd></div>{% endif %}
+    </dl>
+  </div>
+  <footer class="suite-panel-foot"><a href="/api/v1/events/{{ id }}/ics" download>{{ tr.t("event-download") }}</a></footer>
+</section>
+{% endblock %}

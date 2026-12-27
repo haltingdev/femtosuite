@@ -109,6 +109,7 @@ pub use lang::{lang_picker, lang_picker_close, set_locale, SetLocaleQuery};
 pub mod commands;
 pub use commands::{command_list, command_pick, CommandSpec};
 
+pub mod linked_events;
 pub mod search;
 pub use search::{search_bar, search_dropdown, wiki_mentions};
 
@@ -187,6 +188,7 @@ pub fn suite_signed_in_routes<S: Clone + Send + Sync + 'static>() -> axum::Route
         .route("/web/wiki-mentions", get(wiki_mentions))
         .route("/web/time-hours", get(time_hours))
         .route("/web/attachments", get(attachments_panel))
+        .route("/web/linked-events", get(linked_events::linked_events))
 }
 
 /// HTTP handler serving the complete suite stylesheet (Bulma + theme

@@ -138,6 +138,11 @@ search-kind-quote = Quote
 search-kind-page = Wiki page
 search-kind-file = File
 search-kind-folder = Folder
+search-kind-event = Event
+linked-events-heading = Events
+linked-events-add = New event
+linked-events-empty = There is no event about this in your calendars yet.
+linked-events-repeats = Repeats
 wiki-mentions-heading = In the wiki
 
 # "Hours" panel from Tiny Time (projects, CRM)

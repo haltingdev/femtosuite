@@ -67,6 +67,11 @@ fn known(cal: &ICalendar, id: &str) -> Option<TimeZone> {
     }
 }
 
+/// Whether a name means a zone without a description, as Windows names do.
+pub(crate) fn is_common(id: &str) -> bool {
+    known(&ICalendar::default(), id).is_some()
+}
+
 /// Builds the zone from its `VTIMEZONE`, as Outlook writes one for its
 /// "Customized Time Zone". Takes the latest standard and daylight rule;
 /// older ones, for dates long past, are ignored.

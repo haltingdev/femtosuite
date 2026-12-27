@@ -2,6 +2,7 @@
 //! for `access::Reader` only, which knows what the caller may see.
 
 use sqlx::{FromRow, SqliteConnection, SqlitePool};
+use tiny_calendar_api::Record;
 
 #[derive(Debug, Clone, FromRow)]
 pub struct CalendarRow {
@@ -31,6 +32,7 @@ pub struct EventRow {
 }
 
 /// What is stored of a series, apart from where and by whom.
+#[derive(Clone)]
 pub struct EventData {
     pub uid: String,
     pub source: String,
@@ -38,6 +40,8 @@ pub struct EventData {
     pub starts_at: String,
     pub ends_at: Option<String>,
     pub private: bool,
+    /// For the search, next to the title.
+    pub search_text: String,
 }
 
 // ---- Calendars ----
@@ -121,6 +125,108 @@ pub async fn get_event(tx: &mut SqliteConnection, id: i64) -> Result<Option<Even
     sqlx::query_as(sqlx::AssertSqlSafe(format!("{EVENT} WHERE id = ?1"))).bind(id).fetch_optional(tx).await
 }
 
+/// The uids in a calendar, to tell what an import would add.
+pub async fn uids(tx: &mut SqliteConnection, calendar: i64) -> Result<Vec<String>, sqlx::Error> {
+    sqlx::query_scalar("SELECT uid FROM events WHERE calendar_id = ?1 AND deleted_at IS NULL").bind(calendar).fetch_all(tx).await
+}
+
+pub async fn set_event_calendar(tx: &mut SqliteConnection, id: i64, calendar: i64) -> Result<(), sqlx::Error> {
+    sqlx::query("UPDATE events SET calendar_id = ?2 WHERE id = ?1").bind(id).bind(calendar).execute(tx).await?;
+    Ok(())
+}
+
+// ---- What a person shows ----
+
+pub async fn list_shown(pool: &SqlitePool, person: i64) -> Result<Vec<(i64, bool)>, sqlx::Error> {
+    sqlx::query_as("SELECT calendar_id, shown FROM shown_calendars WHERE person_id = ?1").bind(person).fetch_all(pool).await
+}
+
+pub async fn set_shown(tx: &mut SqliteConnection, person: i64, calendar: i64, shown: bool) -> Result<(), sqlx::Error> {
+    sqlx::query(
+        "INSERT INTO shown_calendars (person_id, calendar_id, shown) VALUES (?1, ?2, ?3)
+         ON CONFLICT (person_id, calendar_id) DO UPDATE SET shown = excluded.shown",
+    )
+    .bind(person)
+    .bind(calendar)
+    .bind(shown)
+    .execute(tx)
+    .await?;
+    Ok(())
+}
+
+/// The suite's dates a person has switched on or off.
+pub async fn list_layers(pool: &SqlitePool, person: i64) -> Result<Vec<(String, bool)>, sqlx::Error> {
+    sqlx::query_as("SELECT layer, shown FROM shown_layers WHERE person_id = ?1").bind(person).fetch_all(pool).await
+}
+
+pub async fn set_layer(tx: &mut SqliteConnection, person: i64, layer: &str, shown: bool) -> Result<(), sqlx::Error> {
+    sqlx::query(
+        "INSERT INTO shown_layers (person_id, layer, shown) VALUES (?1, ?2, ?3)
+         ON CONFLICT (person_id, layer) DO UPDATE SET shown = excluded.shown",
+    )
+    .bind(person)
+    .bind(layer)
+    .bind(shown)
+    .execute(tx)
+    .await?;
+    Ok(())
+}
+
+// ---- Links with records of other apps ----
+
+pub async fn list_links(pool: &SqlitePool, event: i64) -> Result<Vec<(String, String, i64)>, sqlx::Error> {
+    sqlx::query_as("SELECT app, kind, record_id FROM event_links WHERE event_id = ?1 ORDER BY app, kind, record_id")
+        .bind(event)
+        .fetch_all(pool)
+        .await
+}
+
+/// How many there are afterwards.
+pub async fn add_link(tx: &mut SqliteConnection, event: i64, r: &Record) -> Result<i64, sqlx::Error> {
+    sqlx::query("INSERT INTO event_links (event_id, app, kind, record_id) VALUES (?1, ?2, ?3, ?4) ON CONFLICT DO NOTHING")
+        .bind(event)
+        .bind(&r.app)
+        .bind(&r.kind)
+        .bind(r.id)
+        .execute(&mut *tx)
+        .await?;
+    sqlx::query_scalar("SELECT COUNT(*) FROM event_links WHERE event_id = ?1").bind(event).fetch_one(tx).await
+}
+
+pub async fn remove_link(tx: &mut SqliteConnection, event: i64, r: &Record) -> Result<(), sqlx::Error> {
+    sqlx::query("DELETE FROM event_links WHERE event_id = ?1 AND app = ?2 AND kind = ?3 AND record_id = ?4")
+        .bind(event)
+        .bind(&r.app)
+        .bind(&r.kind)
+        .bind(r.id)
+        .execute(tx)
+        .await?;
+    Ok(())
+}
+
+/// A series was cut in two: both parts are about the same records.
+pub async fn copy_links(tx: &mut SqliteConnection, from: i64, to: i64) -> Result<(), sqlx::Error> {
+    sqlx::query(
+        "INSERT INTO event_links (event_id, app, kind, record_id) SELECT ?2, app, kind, record_id FROM event_links WHERE event_id = ?1",
+    )
+    .bind(from)
+    .bind(to)
+    .execute(tx)
+    .await?;
+    Ok(())
+}
+
+pub async fn events_linked(pool: &SqlitePool, r: &Record) -> Result<Vec<EventRow>, sqlx::Error> {
+    sqlx::query_as(sqlx::AssertSqlSafe(format!(
+        "{EVENT} WHERE deleted_at IS NULL AND id IN (SELECT event_id FROM event_links WHERE app = ?1 AND kind = ?2 AND record_id = ?3)"
+    )))
+    .bind(&r.app)
+    .bind(&r.kind)
+    .bind(r.id)
+    .fetch_all(pool)
+    .await
+}
+
 pub async fn trashed_events(pool: &SqlitePool, calendar: i64) -> Result<Vec<EventRow>, sqlx::Error> {
     sqlx::query_as(sqlx::AssertSqlSafe(format!("{EVENT} WHERE calendar_id = ?1 AND deleted_at IS NOT NULL")))
         .bind(calendar)
@@ -137,8 +243,9 @@ pub async fn insert_event(
     now: &str,
 ) -> Result<i64, sqlx::Error> {
     sqlx::query_scalar(
-        "INSERT INTO events (calendar_id, uid, source, etag, title, starts_at, ends_at, private, created_by, created_at, updated_at)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?10) RETURNING id",
+        "INSERT INTO events (calendar_id, uid, source, etag, title, starts_at, ends_at, private, created_by, created_at, updated_at,
+                             search_text)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?10, ?11) RETURNING id",
     )
     .bind(calendar)
     .bind(&e.uid)
@@ -150,13 +257,15 @@ pub async fn insert_event(
     .bind(e.private)
     .bind(by)
     .bind(now)
+    .bind(&e.search_text)
     .fetch_one(tx)
     .await
 }
 
 pub async fn update_event(tx: &mut SqliteConnection, id: i64, e: &EventData, etag: &str, now: &str) -> Result<(), sqlx::Error> {
     sqlx::query(
-        "UPDATE events SET source = ?2, etag = ?3, title = ?4, starts_at = ?5, ends_at = ?6, private = ?7, updated_at = ?8 WHERE id = ?1",
+        "UPDATE events SET source = ?2, etag = ?3, title = ?4, starts_at = ?5, ends_at = ?6, private = ?7, updated_at = ?8,
+         search_text = ?9 WHERE id = ?1",
     )
     .bind(id)
     .bind(&e.source)
@@ -166,6 +275,7 @@ pub async fn update_event(tx: &mut SqliteConnection, id: i64, e: &EventData, eta
     .bind(&e.ends_at)
     .bind(e.private)
     .bind(now)
+    .bind(&e.search_text)
     .execute(tx)
     .await?;
     Ok(())
@@ -209,4 +319,185 @@ pub async fn purge(pool: &SqlitePool, cutoff: &str) -> Result<(u64, u64), sqlx::
     let events = sqlx::query("DELETE FROM events WHERE deleted_at < ?1").bind(cutoff).execute(pool).await?.rows_affected();
     let calendars = sqlx::query("DELETE FROM calendars WHERE deleted_at < ?1").bind(cutoff).execute(pool).await?.rows_affected();
     Ok((calendars, events))
+}
+
+// ---- Reminders ----
+
+#[derive(Debug, Clone, FromRow)]
+pub struct ReminderRow {
+    pub event_id: i64,
+    pub person_id: i64,
+    pub minutes: i64,
+    pub done_until: String,
+    pub tries: i64,
+}
+
+pub async fn get_reminder(pool: &SqlitePool, event: i64, person: i64) -> Result<Option<i64>, sqlx::Error> {
+    sqlx::query_scalar("SELECT minutes FROM reminders WHERE event_id = ?1 AND person_id = ?2")
+        .bind(event)
+        .bind(person)
+        .fetch_optional(pool)
+        .await
+}
+
+/// What would have been due before `now` isn't sent any more.
+pub async fn set_reminder(tx: &mut SqliteConnection, event: i64, person: i64, minutes: Option<i64>, now: &str) -> Result<(), sqlx::Error> {
+    let Some(minutes) = minutes else {
+        sqlx::query("DELETE FROM reminders WHERE event_id = ?1 AND person_id = ?2").bind(event).bind(person).execute(tx).await?;
+        return Ok(());
+    };
+    sqlx::query(
+        "INSERT INTO reminders (event_id, person_id, minutes, done_until) VALUES (?1, ?2, ?3, ?4)
+         ON CONFLICT (event_id, person_id) DO UPDATE
+         SET minutes = excluded.minutes, done_until = excluded.done_until, next_at = NULL, tries = 0
+         WHERE minutes <> excluded.minutes",
+    )
+    .bind(event)
+    .bind(person)
+    .bind(minutes)
+    .bind(now)
+    .execute(tx)
+    .await?;
+    Ok(())
+}
+
+/// The event changed: its reminders have to be worked out anew.
+pub async fn recheck_reminders(tx: &mut SqliteConnection, event: i64) -> Result<(), sqlx::Error> {
+    sqlx::query("UPDATE reminders SET next_at = NULL WHERE event_id = ?1").bind(event).execute(tx).await?;
+    Ok(())
+}
+
+/// A series was cut in two: everyone keeps their reminder in both parts.
+pub async fn copy_reminders(tx: &mut SqliteConnection, from: i64, to: i64) -> Result<(), sqlx::Error> {
+    sqlx::query(
+        "INSERT INTO reminders (event_id, person_id, minutes, done_until)
+         SELECT ?2, person_id, minutes, done_until FROM reminders WHERE event_id = ?1",
+    )
+    .bind(from)
+    .bind(to)
+    .execute(tx)
+    .await?;
+    Ok(())
+}
+
+/// Reminders to look at now, person by person.
+pub async fn reminders_to_check(pool: &SqlitePool, now: &str) -> Result<Vec<ReminderRow>, sqlx::Error> {
+    sqlx::query_as(
+        "SELECT r.event_id, r.person_id, r.minutes, r.done_until, r.tries FROM reminders r
+         JOIN events e ON e.id = r.event_id JOIN calendars c ON c.id = e.calendar_id
+         WHERE (r.next_at IS NULL OR r.next_at <= ?1) AND e.deleted_at IS NULL AND c.deleted_at IS NULL
+         ORDER BY r.person_id, r.next_at",
+    )
+    .bind(now)
+    .fetch_all(pool)
+    .await
+}
+
+/// Moves a reminder on, unless it was changed or moved on meanwhile.
+pub async fn claim_reminder(pool: &SqlitePool, r: &ReminderRow, until: &str) -> Result<bool, sqlx::Error> {
+    let done =
+        sqlx::query("UPDATE reminders SET done_until = ?5 WHERE event_id = ?1 AND person_id = ?2 AND minutes = ?3 AND done_until = ?4")
+            .bind(r.event_id)
+            .bind(r.person_id)
+            .bind(r.minutes)
+            .bind(&r.done_until)
+            .bind(until)
+            .execute(pool)
+            .await?;
+    Ok(done.rows_affected() == 1)
+}
+
+/// Back to before a claim: the mail wasn't sent.
+pub async fn retry_reminder(pool: &SqlitePool, r: &ReminderRow, claimed: &str, next: &str) -> Result<(), sqlx::Error> {
+    sqlx::query(
+        "UPDATE reminders SET done_until = ?4, tries = tries + 1, next_at = ?6
+         WHERE event_id = ?1 AND person_id = ?2 AND minutes = ?3 AND done_until = ?5",
+    )
+    .bind(r.event_id)
+    .bind(r.person_id)
+    .bind(r.minutes)
+    .bind(&r.done_until)
+    .bind(claimed)
+    .bind(next)
+    .execute(pool)
+    .await?;
+    Ok(())
+}
+
+/// When to look again. Nothing happens if the reminder changed since, or
+/// the event is no longer the one with this `etag`.
+pub async fn schedule_reminder(pool: &SqlitePool, r: &ReminderRow, etag: Option<&str>, next: &str) -> Result<(), sqlx::Error> {
+    sqlx::query(
+        "UPDATE reminders SET next_at = ?6, tries = 0
+         WHERE event_id = ?1 AND person_id = ?2 AND minutes = ?3 AND done_until = ?4
+         AND (?5 IS NULL OR EXISTS (SELECT 1 FROM events WHERE id = ?1 AND etag = ?5))",
+    )
+    .bind(r.event_id)
+    .bind(r.person_id)
+    .bind(r.minutes)
+    .bind(&r.done_until)
+    .bind(etag)
+    .bind(next)
+    .execute(pool)
+    .await?;
+    Ok(())
+}
+
+/// Someone's account is gone.
+pub async fn delete_reminders_of(pool: &SqlitePool, person: i64) -> Result<(), sqlx::Error> {
+    sqlx::query("DELETE FROM reminders WHERE person_id = ?1").bind(person).execute(pool).await?;
+    Ok(())
+}
+
+// ---- Subscriptions ----
+
+/// When the person's address was made, and when it was last fetched.
+pub async fn get_feed(pool: &SqlitePool, calendar: i64, person: i64) -> Result<Option<(String, Option<String>)>, sqlx::Error> {
+    sqlx::query_as("SELECT created_at, used_at FROM feeds WHERE calendar_id = ?1 AND person_id = ?2")
+        .bind(calendar)
+        .bind(person)
+        .fetch_optional(pool)
+        .await
+}
+
+pub async fn set_feed(tx: &mut SqliteConnection, calendar: i64, person: i64, hash: &str, now: &str) -> Result<(), sqlx::Error> {
+    sqlx::query(
+        "INSERT INTO feeds (calendar_id, person_id, token_hash, created_at) VALUES (?1, ?2, ?3, ?4)
+         ON CONFLICT (calendar_id, person_id) DO UPDATE
+         SET token_hash = excluded.token_hash, created_at = excluded.created_at, used_at = NULL",
+    )
+    .bind(calendar)
+    .bind(person)
+    .bind(hash)
+    .bind(now)
+    .execute(tx)
+    .await?;
+    Ok(())
+}
+
+/// Whether there was one.
+pub async fn delete_feed(pool: &SqlitePool, calendar: i64, person: i64) -> Result<bool, sqlx::Error> {
+    let done = sqlx::query("DELETE FROM feeds WHERE calendar_id = ?1 AND person_id = ?2").bind(calendar).bind(person).execute(pool).await?;
+    Ok(done.rows_affected() > 0)
+}
+
+/// Calendar and person of an address.
+pub async fn feed_owner(pool: &SqlitePool, hash: &str) -> Result<Option<(i64, i64)>, sqlx::Error> {
+    sqlx::query_as("SELECT calendar_id, person_id FROM feeds WHERE token_hash = ?1").bind(hash).fetch_optional(pool).await
+}
+
+pub async fn note_feed_used(pool: &SqlitePool, hash: &str, now: &str, before: &str) -> Result<(), sqlx::Error> {
+    sqlx::query("UPDATE feeds SET used_at = ?2 WHERE token_hash = ?1 AND (used_at IS NULL OR used_at < ?3)")
+        .bind(hash)
+        .bind(now)
+        .bind(before)
+        .execute(pool)
+        .await?;
+    Ok(())
+}
+
+/// Someone's account is gone.
+pub async fn delete_feeds_of(pool: &SqlitePool, person: i64) -> Result<(), sqlx::Error> {
+    sqlx::query("DELETE FROM feeds WHERE person_id = ?1").bind(person).execute(pool).await?;
+    Ok(())
 }

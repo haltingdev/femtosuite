@@ -85,7 +85,33 @@ pub struct NoticeText {
     pub body: String,
 }
 
-/// How many admins a notice went to.
+/// `POST /api/v1/user-notice`: another app mails one person something
+/// they asked for, such as a reminder (ADR 81). Plain text, in the
+/// person's language, which the app knows from `GET /api/v1/users/{id}`.
+/// tiny-auth looks up the address. Only for the stack's apps.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema, PartialEq, Eq)]
+pub struct UserNotice {
+    pub user_id: i64,
+    pub subject: String,
+    pub body: String,
+}
+
+impl UserNotice {
+    pub fn is_valid(&self) -> bool {
+        is_mailable(&self.subject, &self.body)
+    }
+}
+
+/// A subject of one line and a text, neither too long.
+fn is_mailable(subject: &str, body: &str) -> bool {
+    !subject.trim().is_empty()
+        && subject.chars().count() <= MAX_NOTICE_SUBJECT
+        && !subject.chars().any(char::is_control)
+        && !body.trim().is_empty()
+        && body.chars().count() <= MAX_NOTICE_BODY
+}
+
+/// How many people a notice went to.
 #[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, JsonSchema, PartialEq, Eq)]
 pub struct NoticeSent {
     pub sent: usize,
@@ -93,14 +119,7 @@ pub struct NoticeSent {
 
 impl AdminNotice {
     pub fn is_valid(&self) -> bool {
-        (1..=MAX_NOTICE_LOCALES).contains(&self.texts.len())
-            && self.texts.iter().all(|t| {
-                !t.subject.trim().is_empty()
-                    && t.subject.chars().count() <= MAX_NOTICE_SUBJECT
-                    && !t.subject.chars().any(char::is_control)
-                    && !t.body.trim().is_empty()
-                    && t.body.chars().count() <= MAX_NOTICE_BODY
-            })
+        (1..=MAX_NOTICE_LOCALES).contains(&self.texts.len()) && self.texts.iter().all(|t| is_mailable(&t.subject, &t.body))
     }
 
     /// The text for a reader's language.

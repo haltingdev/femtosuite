@@ -192,6 +192,20 @@ async fn restricted_projects_on_every_read_path() {
     );
     assert_eq!(w.send(OTHER, reqwest::Method::DELETE, &format!("/api/v1/projects/{abschluss}"), json!({})).await.0, 404);
 
+    // The suite's dates (ADR 82), by the same rule and without what is done.
+    let due = |v: Value| names(&v["dates"], "title");
+    let day = "/api/v1/dates?from=2020-01-01&to=2020-01-01";
+    assert_eq!(due(w.json(GUEST, day).await), ["Bilanz geheim"]);
+    assert_eq!(due(w.json(OTHER, day).await), ["Lose geheim", "Relaunch geheim"]);
+    let all = w.json(ADMIN, day).await;
+    let one = all["dates"].as_array().unwrap().iter().find(|d| d["title"] == "Bilanz geheim").unwrap().clone();
+    assert_eq!(one, json!({"kind": "task", "date": "2020-01-01", "title": "Bilanz geheim", "path": format!("/tasks/{bilanz}/edit")}));
+    assert_eq!(due(w.json(ADMIN, "/api/v1/dates?from=2020-01-02&to=2020-02-01").await), [""; 0]);
+    assert_eq!(w.get(ADMIN, "/api/v1/dates?from=2020-01-01&to=2022-01-01").await.0, 400, "a window has an end");
+    w.post(ADMIN, &format!("/api/v1/tasks/{plakat}/status"), json!({"status": "done"})).await;
+    assert!(!due(w.json(ADMIN, day).await).contains(&"Plakat geheim".to_string()));
+    w.post(ADMIN, &format!("/api/v1/tasks/{plakat}/status"), json!({"status": "todo"})).await;
+
     // Search, the web pages, MCP.
     let hits = |v: Value| v["hits"].as_array().unwrap().iter().map(|h| h["title"].as_str().unwrap().to_string()).collect::<Vec<_>>();
     assert_eq!(hits(w.json(GUEST, "/api/v1/search?q=geheim").await), ["Bilanz geheim"]);

@@ -26,12 +26,15 @@ async fn main() -> anyhow::Result<()> {
     }
 
     let pool = tiny_core::db::init_pool(&db_url, tiny_calendar::migrator()).await?;
-    let state = tiny_calendar::AppState::new(pool);
+    let auth = tiny_auth_client::AuthClient::from_env();
+    let state = tiny_calendar::AppState { auth, ..tiny_calendar::AppState::new(pool) };
     tiny_calendar::service::spawn_purge(state.clone());
+    tiny_calendar::reminders::spawn(state.clone());
     let app = tiny_calendar::app(state);
 
     let listener = tokio::net::TcpListener::bind(&addr).await?;
     tracing::info!("tiny-calendar listening on http://{addr}");
+    tracing::info!("  web UI   http://{addr}/");
     tracing::info!("  REST API http://{addr}/api/v1/health");
     tracing::info!("  MCP      http://{addr}/mcp");
     tiny_core::serve::serve(listener, app).await?;

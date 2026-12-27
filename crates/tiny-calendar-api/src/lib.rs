@@ -12,9 +12,13 @@ pub const MAX_NOTES: usize = 20_000;
 pub const MAX_WINDOW_DAYS: i64 = 400;
 /// Most entries in one answer.
 pub const MAX_ENTRIES: usize = 20_000;
+/// Four weeks.
+pub const MAX_REMINDER_MINUTES: i64 = 4 * 7 * 24 * 60;
 /// How long deleted events and calendars can be restored.
 pub const TRASH_DAYS: i64 = 30;
 pub const DEFAULT_COLOR: &str = "#3b6ea5";
+/// Colours new calendars take in turn, so that they can be told apart.
+pub const COLORS: &[&str] = &[DEFAULT_COLOR, "#2e8b6f", "#b5651d", "#8a4fbf", "#c0435a", "#5d7a16", "#0b7d8f", "#9a6b00"];
 
 // ---- Values ----
 
@@ -89,6 +93,17 @@ pub struct CalendarInput {
 pub struct CalendarAccess {
     pub share: Option<String>,
     pub group_ids: Option<Vec<i64>>,
+}
+
+/// `/api/v1/calendars/{id}/feed`: the person's own subscription to a
+/// calendar, at a secret address (ADR 83).
+#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema, PartialEq, Eq)]
+pub struct Feed {
+    pub created_at: String,
+    /// When a program last fetched it, to about an hour.
+    pub used_at: Option<String>,
+    /// The address, only in the answer that makes it.
+    pub url: Option<String>,
 }
 
 pub fn validate_name(name: &str) -> Result<(), ValidationError> {
@@ -186,13 +201,111 @@ impl EventFields {
     }
 }
 
+/// `PUT /api/v1/events/{id}/reminder`: a mail to the asking person before
+/// each occurrence of the event. Everyone sets their own.
+#[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, JsonSchema, PartialEq, Eq)]
+pub struct Reminder {
+    /// How long before the start; whole days count from 9:00 in the
+    /// morning. `null`: none.
+    pub minutes: Option<i64>,
+}
+
+impl Reminder {
+    pub fn validate(&self) -> Result<(), ValidationError> {
+        match self.minutes {
+            Some(m) if !(0..=MAX_REMINDER_MINUTES).contains(&m) => {
+                Err(ValidationError::new("reminder-invalid").arg("max", MAX_REMINDER_MINUTES.to_string()))
+            }
+            _ => Ok(()),
+        }
+    }
+}
+
 /// `POST /api/v1/events`.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema, PartialEq, Eq)]
 pub struct NewEvent {
     /// Left out: the person's own calendar.
     pub calendar_id: Option<i64>,
+    /// As [`Reminder::minutes`], for the asking person.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reminder_minutes: Option<i64>,
+    /// Records the event is about, each as in [`LinkTarget::target`].
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub links: Vec<String>,
     #[serde(flatten)]
     pub event: EventFields,
+}
+
+// ---- Links with records of other apps (ADR 82) ----
+
+/// Most records one event is linked with.
+pub const MAX_LINKS: usize = 20;
+
+/// A record in another app, written `crm:contact:12`.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct Record {
+    pub app: String,
+    pub kind: String,
+    pub id: i64,
+}
+
+impl Record {
+    /// What an event can be linked with: app and kind.
+    pub const KINDS: [(&'static str, &'static str); 3] = [("crm", "contact"), ("crm", "deal"), ("projects", "project")];
+
+    pub fn parse(text: &str) -> Result<Self, ValidationError> {
+        let parts: Vec<&str> = text.trim().split(':').collect();
+        if let [app, kind, id] = parts[..] {
+            if let Some(id) = id.parse().ok().filter(|id| *id > 0 && Self::KINDS.contains(&(app, kind))) {
+                return Ok(Self { app: app.into(), kind: kind.into(), id });
+            }
+        }
+        Err(ValidationError::new("link-target-invalid").arg("value", text.chars().take(60).collect::<String>()))
+    }
+
+    pub fn is(&self, (app, kind): (&str, &str)) -> bool {
+        self.app == app && self.kind == kind
+    }
+}
+
+impl std::fmt::Display for Record {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}:{}:{}", self.app, self.kind, self.id)
+    }
+}
+
+/// `POST` and `DELETE /api/v1/events/{id}/links`, `GET /api/v1/linked`.
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema, PartialEq, Eq)]
+pub struct LinkTarget {
+    /// A contact, a deal or a project: `crm:contact:12`, `crm:deal:4`,
+    /// `projects:project:7`.
+    pub target: String,
+}
+
+/// `GET /api/v1/linked`: the events about a record that the person may
+/// read, the next ones first and then those that are over.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema, PartialEq, Eq)]
+pub struct LinkedEvents {
+    pub events: Vec<LinkedEvent>,
+    /// Whether the person has a calendar to add events to.
+    pub can_add: bool,
+}
+
+/// An event about a record, a repeating one with its next occurrence, or
+/// its last if it is over.
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema, PartialEq, Eq)]
+pub struct LinkedEvent {
+    pub event_id: i64,
+    pub title: String,
+    pub location: String,
+    pub repeating: bool,
+    pub over: bool,
+    #[serde(flatten)]
+    pub time: EventTime,
+    /// The start as an instant.
+    pub starts_at: String,
+    /// Path of its page, relative to the app's base URL.
+    pub path: String,
 }
 
 /// Which part of a repeating event a change is for.
@@ -214,6 +327,9 @@ pub struct Target {
 pub struct EventChange {
     #[serde(flatten)]
     pub target: Target,
+    /// Moves the event to this calendar, only as a whole (scope `all`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub calendar_id: Option<i64>,
     #[serde(flatten)]
     pub event: EventFields,
 }
@@ -232,6 +348,12 @@ pub struct Event {
     pub can_edit: bool,
     pub created_by: Option<i64>,
     pub updated_at: String,
+    /// The asking person's own [`Reminder`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reminder_minutes: Option<i64>,
+    /// The records it is about, as in [`LinkTarget::target`].
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub links: Vec<String>,
 }
 
 // ---- What a view shows ----

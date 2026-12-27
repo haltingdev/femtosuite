@@ -4,7 +4,7 @@ status: in-progress
 created: 2026-12-26
 started: 2026-12-26
 done:
-adrs: [78, 79]
+adrs: [78, 79, 80, 81, 82, 83]
 notes: >-
   K2 (we keep the appointments) decided with the user on 2026-12-26; the
   other decisions are proposals. Developed next to mail.md; the points
@@ -125,10 +125,13 @@ Each step is useful alone.
 2. **The suite's dates.** The shared "dates from–to" answer in
    tiny-projects, tiny-orders and tiny-time; layers to switch on and
    off; public holidays; an event linked to a contact, deal or project
-   and shown there; events in the suite search.
+   and shown there; events in the suite search. **Built on 2026-12-27**
+   ([ADR 82](../adr/0082-suite-dates-and-links.md)).
 3. **Feed.** A secret address to subscribe to, read-only, per calendar,
    stored as a hash and replaceable. Small, and enough for many. Google
    refreshes such feeds slowly, sometimes only once a day; we say so.
+   **Built on 2026-12-27** ([ADR 83](../adr/0083-calendar-feeds.md)): an
+   address per person and calendar, which shows what that person may see.
 4. **Phones, both ways.** App passwords in tiny-auth, then CalDAV with
    sync tokens and discovery. Tested with iOS, macOS, Thunderbird and
    DAVx⁵ on Android. A setup page per device.
@@ -185,7 +188,8 @@ app with migrations, REST and access. **Built on 2026-12-26**
 - Deleted events go to a trash for 30 days.
 - MCP: list and create (K12).
 
-**1c. Pages**
+**1c. Pages.** **Built on 2026-12-26**
+([ADR 80](../adr/0080-calendar-pages.md)).
 
 - Week and month, a list on phones, the form with the choice between
   the three kinds of change, calendars to switch on and off, sharing.
@@ -200,11 +204,14 @@ app with migrations, REST and access. **Built on 2026-12-26**
 - Entering the app everywhere (below), left out of 1b: a picker entry
   without a page helps nobody.
 
-**1d. Reminders**: a table `reminders` (event, person, minutes before,
-last occurrence sent), the call in tiny-auth (K13), and the job in
+**1d. Reminders.** **Built on 2026-12-27**
+([ADR 81](../adr/0081-calendar-reminders.md)): a table `reminders` (event,
+person, minutes before, done until), the call in tiny-auth (K13), and the job in
 tiny-calendar with a lease. A reminder is noted as sent before it is
 mailed, so a crash loses one rather than sending it twice. One that is
-over an hour late is dropped.
+over an hour late is dropped. A second call gives the job a person's role,
+groups, language and time zone, so that access is decided anew for each
+mail.
 
 **Where a new app has to be entered** (from how tiny-time is):
 workspace `Cargo.toml`, `docker-compose.yml`, `deploy/compose.prod.yml`

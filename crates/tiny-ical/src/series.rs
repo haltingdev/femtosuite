@@ -92,6 +92,11 @@ impl Series {
         self.main().map(|i| details(&self.cal.components[i])).unwrap_or_default()
     }
 
+    /// The details of the series and of every occurrence that differs.
+    pub fn all_details(&self) -> Vec<Details> {
+        self.events().into_iter().map(|i| details(&self.cal.components[i])).collect()
+    }
+
     /// Whether anything in it is private: the series, or a single changed
     /// occurrence.
     pub fn is_private(&self) -> bool {

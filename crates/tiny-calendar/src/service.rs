@@ -1,15 +1,16 @@
 //! Changes to calendars and events. Each change of an event reads, checks
 //! and writes in one transaction, and counts in its calendar.
 
+use jiff::civil::{Date, DateTime};
 use jiff::tz::TimeZone;
-use jiff::{SignedDuration, Timestamp};
+use jiff::{SignedDuration, Timestamp, ToSpan};
 use sqlx::SqliteConnection;
 use tiny_auth_client::Caller;
 use tiny_calendar_api::*;
 use tiny_core::db::begin_write;
 use tiny_core::error::{AppError, AppResult};
 use tiny_core::web::random_token;
-use tiny_ical::{OccurrenceId, Series};
+use tiny_ical::{OccurrenceId, Series, When};
 
 use crate::access::{self, calendar_not_found, event_not_found, series_of, Level, Reader};
 use crate::convert::{details_of, fields_of, ical_err, repeat_in, stamp, when_of};
@@ -145,7 +146,22 @@ fn data_of(series: &Series) -> AppResult<EventData> {
         starts_at: stamp(start),
         ends_at: end.map(stamp),
         private: series.is_private(),
+        search_text: search_text(series),
     })
+}
+
+/// Place and notes, and the titles of single occurrences that differ.
+fn search_text(series: &Series) -> String {
+    let title = series.details().title;
+    let mut texts: Vec<String> = Vec::new();
+    for d in series.all_details() {
+        for text in [d.title, d.location, d.notes] {
+            if !text.is_empty() && text != title && !texts.contains(&text) {
+                texts.push(text);
+            }
+        }
+    }
+    texts.join("\n")
 }
 
 fn event_of(row: &EventRow, series: &Series, can_edit: bool) -> AppResult<Event> {
@@ -160,12 +176,15 @@ fn event_of(row: &EventRow, series: &Series, can_edit: bool) -> AppResult<Event>
         can_edit,
         created_by: row.created_by,
         updated_at: row.updated_at.clone(),
+        reminder_minutes: None,
+        links: Vec::new(),
     })
 }
 
 pub async fn event(r: &Reader, id: i64) -> AppResult<Event> {
     let (row, can_edit) = r.event(id).await?;
-    event_of(&row, &series_of(&row)?, can_edit)
+    let links = r.links(id).await?.iter().map(Record::to_string).collect();
+    Ok(Event { reminder_minutes: r.reminder(id).await?, links, ..event_of(&row, &series_of(&row)?, can_edit)? })
 }
 
 /// One occurrence with its own details and time, as a form needs it.
@@ -174,6 +193,8 @@ pub async fn occurrence(r: &Reader, id: i64, occurrence: &str) -> AppResult<Even
     let series = series_of(&row)?;
     let one = series.occurrence(occurrence_id(Some(occurrence))?).map_err(ical_err)?;
     let mut event = event_of(&row, &series, can_edit)?;
+    event.reminder_minutes = r.reminder(id).await?;
+    event.links = r.links(id).await?.iter().map(Record::to_string).collect();
     event.event = EventFields { repeat: event.event.repeat, ..fields_of(&one.details, &one.when, None) };
     Ok(event)
 }
@@ -190,7 +211,10 @@ fn occurrence_id(text: Option<&str>) -> AppResult<OccurrenceId> {
 
 /// Stores a new series in a calendar.
 async fn insert(tx: &mut SqliteConnection, calendar: i64, series: &Series, by: Option<i64>, now: Timestamp) -> AppResult<i64> {
-    let data = data_of(series)?;
+    insert_data(tx, calendar, data_of(series)?, by, now).await
+}
+
+async fn insert_data(tx: &mut SqliteConnection, calendar: i64, data: EventData, by: Option<i64>, now: Timestamp) -> AppResult<i64> {
     if !db::note_change(tx, calendar, &data.uid, false).await? {
         return Err(calendar_not_found());
     }
@@ -201,15 +225,23 @@ pub async fn create_event(state: &AppState, r: &Reader, input: &NewEvent, zone: 
     let calendar = input.calendar_id.or_else(|| r.own_calendar()).ok_or_else(calendar_not_found)?;
     r.require(calendar, Level::Edit)?;
     input.event.validate().map_err(validation_err)?;
+    Reminder { minutes: input.reminder_minutes }.validate().map_err(validation_err)?;
     if input.event.private {
         r.check_private(calendar, r.person())?;
     }
+    let links = input.links.iter().map(|l| Record::parse(l)).collect::<Result<Vec<_>, _>>().map_err(validation_err)?;
     let when = when_of(&input.event.time, None, zone)?;
     let repeat = input.event.repeat.as_ref().map(repeat_in).transpose()?;
     let now = Timestamp::now();
     let series = Series::new(&random_token(), &details_of(&input.event), &when, repeat.as_ref(), now).map_err(ical_err)?;
     let mut tx = begin_write(&state.pool).await?;
     let id = insert(&mut tx, calendar, &series, r.person(), now).await?;
+    if let (Some(person), Some(minutes)) = (r.person(), input.reminder_minutes) {
+        db::set_reminder(&mut tx, id, person, Some(minutes), &stamp(now)).await?;
+    }
+    for link in &links {
+        link_in(&mut tx, id, link).await?;
+    }
     tx.commit().await?;
     event(r, id).await
 }
@@ -234,6 +266,7 @@ async fn save(tx: &mut SqliteConnection, r: &Reader, row: &EventRow, series: &Se
     if !db::note_change(tx, row.calendar_id, &row.uid, false).await? {
         return Err(event_not_found());
     }
+    db::recheck_reminders(tx, row.id).await?;
     Ok(db::update_event(tx, row.id, &data, &random_token(), &stamp(now)).await?)
 }
 
@@ -268,13 +301,142 @@ pub async fn update_event(state: &AppState, r: &Reader, id: i64, change: &EventC
                     r.check_private(row.calendar_id, row.created_by)?;
                 }
                 changed = insert(&mut tx, row.calendar_id, &after, row.created_by, now).await?;
+                db::copy_reminders(&mut tx, id, changed).await?;
+                db::copy_links(&mut tx, id, changed).await?;
             }
         }
         other => return Err(scope_invalid(other)),
     }
     save(&mut tx, r, &row, &series, now).await?;
+    if let Some(to) = change.calendar_id.filter(|to| *to != row.calendar_id) {
+        if change.target.scope.as_deref().unwrap_or(SCOPE_ALL) != SCOPE_ALL {
+            return Err(validation_err(ValidationError::new("event-move-needs-all")));
+        }
+        move_event(&mut tx, r, &row, series.is_private(), to).await?;
+    }
     tx.commit().await?;
     event(r, changed).await
+}
+
+/// The person's own reminder. Reading the event is enough, and it doesn't
+/// count as a change of the event.
+pub async fn set_reminder(state: &AppState, r: &Reader, id: i64, input: &Reminder) -> AppResult<Reminder> {
+    input.validate().map_err(validation_err)?;
+    let person = r.person().ok_or_else(|| AppError::Forbidden("only for people".into()))?;
+    let mut tx = begin_write(&state.pool).await?;
+    r.event_in(&mut tx, id, false).await?;
+    db::set_reminder(&mut tx, id, person, input.minutes, &stamp(Timestamp::now())).await?;
+    tx.commit().await?;
+    Ok(*input)
+}
+
+async fn link_in(tx: &mut SqliteConnection, id: i64, record: &Record) -> AppResult<()> {
+    if db::add_link(tx, id, record).await? > MAX_LINKS as i64 {
+        return Err(validation_err(ValidationError::new("links-too-many").arg("max", MAX_LINKS.to_string())));
+    }
+    Ok(())
+}
+
+/// Links the whole event with a record of another app, or no longer.
+/// Whether the record exists is that app's business (ADR 5). The event
+/// itself stays as it is, for calendar programs too.
+pub async fn set_link(state: &AppState, r: &Reader, id: i64, target: &str, linked: bool) -> AppResult<()> {
+    let record = Record::parse(target).map_err(validation_err)?;
+    let mut tx = begin_write(&state.pool).await?;
+    r.event_to_change(&mut tx, id, false).await?;
+    if linked {
+        link_in(&mut tx, id, &record).await?;
+    } else {
+        db::remove_link(&mut tx, id, &record).await?;
+    }
+    Ok(tx.commit().await?)
+}
+
+/// To another calendar. For the first one that is a deletion.
+async fn move_event(tx: &mut SqliteConnection, r: &Reader, row: &EventRow, private: bool, to: i64) -> AppResult<()> {
+    r.require(to, Level::Edit)?;
+    if private {
+        r.check_private(to, row.created_by)?;
+    }
+    if db::uid_in_use(tx, to, &row.uid).await? {
+        return Err(validation_err(ValidationError::new("event-move-exists")));
+    }
+    if !db::note_change(tx, row.calendar_id, &row.uid, true).await? {
+        return Err(event_not_found());
+    }
+    if !db::note_change(tx, to, &row.uid, false).await? {
+        return Err(calendar_not_found());
+    }
+    Ok(db::set_event_calendar(tx, row.id, to).await?)
+}
+
+/// What a form that shows one occurrence means for the whole series, or
+/// for this occurrence and all after it. What wasn't touched stays as the
+/// series has it, also where this occurrence differs; a new time moves the
+/// first occurrence by as many days. `repeat` is left to the caller.
+pub fn for_series(series: &Series, occurrence: &str, scope: &str, sent: &EventFields, own: &TimeZone) -> AppResult<EventFields> {
+    let at = occurrence_id(Some(occurrence))?;
+    let one = series.occurrence(at).map_err(ical_err)?;
+    let main = fields_of(&series.details(), &series.when().map_err(ical_err)?, None);
+    let (new, was) = (details_of(sent), &one.details);
+    let mut fields = EventFields {
+        title: if new.title == was.title { main.title } else { new.title },
+        location: if new.location == was.location { main.location } else { new.location },
+        notes: if new.notes == was.notes { main.notes } else { new.notes },
+        free: if new.busy == was.busy { main.free } else { sent.free },
+        private: if new.private == was.private { main.private } else { sent.private },
+        ..Default::default()
+    };
+    let invalid = |text: &str| validation_err(ValidationError::new("event-date-invalid").arg("value", text));
+    let day = |text: &str| -> AppResult<Date> { text.trim().get(..10).and_then(|d| d.parse().ok()).ok_or_else(|| invalid(text)) };
+    let moved = when_of(&sent.time, Some(&one.when), own)? != one.when;
+    let original: DateTime = at.to_string().parse().map_err(|_| invalid(occurrence))?;
+    fields.time = match (moved, scope) {
+        (false, SCOPE_ALL) => main.time,
+        (false, _) if !one.changed => fields_of(was, &one.when, None).time,
+        (true, SCOPE_ALL) => {
+            // The clock times as sent, on the days counted from the first.
+            let first = day(&main.time.start)?;
+            let on = |text: &str| -> AppResult<String> {
+                let days = original.date().until(day(text)?).map_err(|_| invalid(text))?.get_days();
+                let date = first.checked_add(days.days()).map_err(|_| invalid(text))?;
+                Ok(format!("{date}{}", text.trim().get(10..).unwrap_or_default()))
+            };
+            EventTime { start: on(&sent.time.start)?, end: on(&sent.time.end)?, ..sent.time.clone() }
+        }
+        (true, _) => sent.time.clone(),
+        // This one was moved by itself; the ones after it go by the rule.
+        (false, _) => regular(&main.time, original).ok_or_else(|| invalid(occurrence))?,
+    };
+    Ok(fields)
+}
+
+/// The time an occurrence has by the rule.
+fn regular(first: &EventTime, at: DateTime) -> Option<EventTime> {
+    let (start, end) = if first.all_day {
+        let days = first.start.parse::<Date>().ok()?.until(first.end.parse::<Date>().ok()?).ok()?.get_days();
+        (at.date().to_string(), at.date().checked_add(days.days()).ok()?.to_string())
+    } else {
+        let length = first.start.parse::<DateTime>().ok()?.duration_until(first.end.parse().ok()?);
+        (at.to_string(), at.checked_add(length).ok()?.to_string())
+    };
+    Some(EventTime { start, end, ..first.clone() })
+}
+
+/// The stored series behind an event, for a form.
+pub async fn series(r: &Reader, id: i64) -> AppResult<(EventRow, Series)> {
+    let (row, _) = r.event(id).await?;
+    let series = series_of(&row)?;
+    Ok((row, series))
+}
+
+/// When an event, or one occurrence of it, starts and ends for a reader.
+pub fn times(series: &Series, occurrence: Option<&str>, zone: &TimeZone) -> AppResult<(Timestamp, Timestamp)> {
+    let when: When = match occurrence {
+        Some(at) => series.occurrence(occurrence_id(Some(at))?).map_err(ical_err)?.when,
+        None => series.when().map_err(ical_err)?,
+    };
+    when.instants(zone).map_err(ical_err)
 }
 
 fn scope_invalid(scope: &str) -> AppError {
@@ -320,6 +482,93 @@ pub async fn restore_event(state: &AppState, r: &Reader, id: i64) -> AppResult<E
     event(r, id).await
 }
 
+// ---- Import of a file ----
+
+/// What a file would add to a calendar.
+pub struct Import {
+    pub new: Vec<ImportedEvent>,
+    /// Already in the calendar, by their uid.
+    pub known: usize,
+    /// Titles of events that can't be taken over, and why.
+    pub skipped: Vec<(String, AppError)>,
+}
+
+pub struct ImportedEvent {
+    pub when: When,
+    pub repeating: bool,
+    data: EventData,
+}
+
+impl ImportedEvent {
+    pub fn title(&self) -> &str {
+        &self.data.title
+    }
+}
+
+/// Reads a file for a calendar, without changing anything.
+pub async fn read_import(state: &AppState, r: &Reader, calendar: i64, text: String) -> AppResult<Import> {
+    r.require(calendar, Level::Edit)?;
+    // A large file keeps a processor busy for a moment.
+    let read = tokio::task::spawn_blocking(move || -> AppResult<Import> {
+        let file = tiny_ical::read_file(&text).map_err(ical_err)?;
+        let mut skipped: Vec<_> = file.skipped.into_iter().map(|s| (s.title, ical_err(s.error))).collect();
+        let mut new = Vec::new();
+        for s in &file.series {
+            match data_of(s).and_then(|data| Ok(ImportedEvent { when: s.when().map_err(ical_err)?, repeating: s.is_repeating(), data })) {
+                Ok(event) => new.push(event),
+                Err(e) => skipped.push((s.details().title, e)),
+            }
+        }
+        Ok(Import { new, known: 0, skipped })
+    });
+    let mut import = read.await.map_err(|e| AppError::Internal(e.into()))??;
+    let mut conn = state.pool.acquire().await?;
+    let there: std::collections::HashSet<String> = db::uids(&mut conn, calendar).await?.into_iter().collect();
+    let all = import.new.len();
+    import.new.retain(|e| !there.contains(&e.data.uid));
+    import.known = all - import.new.len();
+    Ok(import)
+}
+
+/// Adds what is new in the file, all of it or nothing. The same file
+/// twice adds nothing.
+pub async fn run_import(state: &AppState, r: &Reader, calendar: i64, text: String) -> AppResult<Import> {
+    let mut import = read_import(state, r, calendar, text).await?;
+    let now = Timestamp::now();
+    let mut tx = begin_write(&state.pool).await?;
+    // Someone else may have been faster.
+    let there: std::collections::HashSet<String> = db::uids(&mut tx, calendar).await?.into_iter().collect();
+    let read = import.new.len();
+    import.new.retain(|e| !there.contains(&e.data.uid));
+    import.known += read - import.new.len();
+    for e in &import.new {
+        insert_data(&mut tx, calendar, e.data.clone(), r.person(), now).await?;
+    }
+    tx.commit().await?;
+    tracing::info!(target: "audit", log = "audit", event = "calendar.imported", calendar_id = calendar, added = import.new.len(), by = ?r.person());
+    Ok(import)
+}
+
+/// Remembers which of the calendars someone sees are switched on.
+pub async fn set_shown(state: &AppState, r: &Reader, shown: &[i64]) -> AppResult<()> {
+    let Some(person) = r.person() else { return Ok(()) };
+    let mut tx = begin_write(&state.pool).await?;
+    for c in r.calendars() {
+        db::set_shown(&mut tx, person, c.id, shown.contains(&c.id)).await?;
+    }
+    Ok(tx.commit().await?)
+}
+
+/// The same for the suite's dates.
+pub async fn set_layers(state: &AppState, r: &Reader, shown: &[&str]) -> AppResult<()> {
+    let Some(person) = r.person() else { return Ok(()) };
+    let mut tx = begin_write(&state.pool).await?;
+    for (layer, _) in r.open_layers() {
+        db::set_layer(&mut tx, person, layer, shown.contains(&layer)).await?;
+    }
+    Ok(tx.commit().await?)
+}
+
 // ---- Entries ----
 
 pub async fn entries(r: &Reader, params: &EntriesParams, own: TimeZone) -> AppResult<Vec<Entry>> {
@@ -330,7 +579,7 @@ pub async fn entries(r: &Reader, params: &EntriesParams, own: TimeZone) -> AppRe
     if to <= from || to.duration_since(from) > longest {
         return Err(validation_err(ValidationError::new("entries-window-invalid").arg("max", MAX_WINDOW_DAYS.to_string())));
     }
-    r.entries(from, to, params.calendar_id, &zone).await
+    r.entries(from, to, params.calendar_id.as_ref().map(std::slice::from_ref), &zone).await
 }
 
 // ---- Trash ----

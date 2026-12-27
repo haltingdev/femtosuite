@@ -156,6 +156,11 @@ impl Reader {
         Ok(all.into_iter().filter(|t| self.sees_task_in(t.project_id)).take(limit.max(0) as usize).collect())
     }
 
+    /// Open tasks due from one day to another (`YYYY-MM-DD`).
+    pub async fn list_due(&self, from: &str, to: &str) -> Result<Vec<Task>, sqlx::Error> {
+        Ok(db::list_due(&self.pool, from, to).await?.into_iter().filter(|t| self.sees_task_in(t.project_id)).collect())
+    }
+
     pub async fn get_task(&self, id: i64) -> AppResult<Task> {
         let task = db::get_task(&self.pool, id).await.map_err(or_404("task"))?;
         if self.sees_task_in(task.project_id) {
@@ -202,6 +207,7 @@ mod tests {
             "db::get_project(",
             "db::list_tasks(",
             "db::list_overdue(",
+            "db::list_due(",
             "db::get_task(",
             "db::stats(",
         ];

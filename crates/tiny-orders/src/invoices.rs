@@ -391,6 +391,21 @@ pub async fn send(state: &AppState, id: i64, input: &SendInvoice, by: &str) -> O
 }
 
 /// Overdue invoices with their reminder state (R1).
+/// The suite's dates (ADR 82): open invoices on the day they are due.
+pub async fn dates(state: &AppState, params: &tiny_core::dates::DatesParams) -> AppResult<tiny_core::dates::DatesResponse> {
+    use tiny_core::dates::{DatesResponse, SuiteDate, INVOICE};
+    let (from, to) = params.window()?;
+    let invoices = db::invoices_due(&state.pool, &from.to_string(), &to.to_string()).await?;
+    let dates = enrich_invoices(&state.pool, &state.crm, invoices).await.into_iter().map(|i| SuiteDate {
+        kind: INVOICE.into(),
+        date: i.due_date,
+        title: [i.number, i.company_name.or(i.customer_name)].into_iter().flatten().collect::<Vec<_>>().join(" · "),
+        half_day: false,
+        path: Some(format!("/invoices/{}", i.id)),
+    });
+    Ok(DatesResponse { app: "orders".into(), dates: dates.collect() })
+}
+
 pub async fn overdue(state: &AppState) -> AppResult<Vec<OverdueInvoice>> {
     let today = crate::clock::today();
     let invoices = db::overdue_invoices(&state.pool, &today.to_string()).await?;

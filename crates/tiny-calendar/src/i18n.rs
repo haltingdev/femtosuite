@@ -1,11 +1,17 @@
 //! tiny-calendar's embedded Fluent messages and validation-error rendering
 //! (ADR 30).
 
+use axum::http::HeaderMap;
 use tiny_core::error::AppError;
-use tiny_core::i18n::{Locale, Tr};
+use tiny_core::i18n::{resolve_locale, Locale, Tr};
 
 pub const CALENDAR_FTL_EN: &str = include_str!("../locales/en/calendar.ftl");
 pub const CALENDAR_FTL_DE: &str = include_str!("../locales/de/calendar.ftl");
+
+/// Per-request translator for templates.
+pub fn tr(headers: &HeaderMap) -> Tr {
+    tr_for(resolve_locale(headers))
+}
 
 pub fn tr_for(locale: Locale) -> Tr {
     tiny_ui::translator(locale, "calendar", &[("en", CALENDAR_FTL_EN), ("de", CALENDAR_FTL_DE)])
@@ -32,7 +38,7 @@ mod step8_guards {
 
     use super::*;
     use std::path::{Path, PathBuf};
-    use tiny_core::i18n::{ftl_keys, tr_key_references, Locale};
+    use tiny_core::i18n::{ftl_keys, html_text_nodes, tr_key_references, Locale};
 
     /// The codes tiny-ical answers with; `ical-occurrence-unknown` is a 404.
     const ICAL_CODES: &[&str] = &[
@@ -52,6 +58,12 @@ mod step8_guards {
     ];
 
     const CONTRACT_SRC: &str = "../tiny-calendar-api/src";
+
+    /// Words that are deliberately NOT translated (brands, neutral
+    /// tokens, technical identifiers) — the no-bare-English whitelist.
+    /// Everything else visible in a template must come from the
+    /// message catalog.
+    const WHITELIST: &[&str] = &["tiny", "Tiny", "calendar", "Calendar", "EN", "DE", "·"];
 
     fn collect_files(dir: &Path, ext: &str, out: &mut Vec<PathBuf>) {
         if let Ok(entries) = std::fs::read_dir(dir) {
@@ -158,5 +170,24 @@ mod step8_guards {
             }
         }
         assert!(missing.is_empty(), "codes without messages: {missing:?}");
+    }
+
+    /// Guard 3: templates contain no bare user-visible text outside
+    /// the message catalog (whitelist = deliberate exceptions).
+    #[test]
+    fn no_bare_english_in_templates() {
+        let mut files = Vec::new();
+        collect_files(&crate_file("templates"), "html", &mut files);
+        assert!(!files.is_empty(), "no templates scanned");
+        let mut offenders = Vec::new();
+        for f in files {
+            let src = std::fs::read_to_string(&f).unwrap();
+            for word in html_text_nodes(&src) {
+                if !WHITELIST.contains(&word.as_str()) {
+                    offenders.push(format!("{word:?} in {}", f.display()));
+                }
+            }
+        }
+        assert!(offenders.is_empty(), "bare text in templates (add to WHITELIST only if deliberate): {offenders:?}");
     }
 }

@@ -33,6 +33,7 @@ pub fn router() -> Router<AppState> {
         .route("/invoices/{id}/xrechnung.xml", get(invoice_xrechnung))
         .route("/invoices/{id}/invoice.pdf", get(invoice_pdf))
         .route("/invoices/overdue", get(list_overdue))
+        .route("/dates", get(dates))
         .route("/invoices/{id}/send", axum::routing::post(send_invoice))
         .route("/invoices/{id}/remind", axum::routing::post(remind_invoice))
         .route("/invoices/{id}/status", axum::routing::put(set_invoice_status))
@@ -488,6 +489,13 @@ async fn quote_pdf(State(state): State<AppState>, Path(id): Path<i64>) -> AppRes
 /// Overdue invoices with their reminder state (plan R1).
 async fn list_overdue(State(state): State<AppState>) -> AppResult<Json<Vec<OverdueInvoice>>> {
     Ok(Json(crate::invoices::overdue(&state).await?))
+}
+
+async fn dates(
+    State(state): State<AppState>,
+    Query(params): Query<tiny_core::dates::DatesParams>,
+) -> AppResult<Json<tiny_core::dates::DatesResponse>> {
+    Ok(Json(crate::invoices::dates(&state, &params).await?))
 }
 
 async fn remind_invoice(

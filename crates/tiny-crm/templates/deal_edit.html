@@ -7,5 +7,6 @@
   {% include "_deal_edit_form.html" %}
 </div>
 {% if !form.quotes_url.is_empty() %}<div hx-get="{{ form.quotes_url }}" hx-trigger="load" hx-swap="outerHTML"></div>{% endif %}
-{% if !form.attachments_target.is_empty() %}<div hx-get="/web/attachments?target={{ form.attachments_target }}" hx-trigger="load" hx-swap="outerHTML"></div>{% endif %}
+{% if !form.attachments_target.is_empty() %}<div hx-get="/web/linked-events?target={{ form.attachments_target }}" hx-trigger="load" hx-swap="outerHTML"></div>
+<div hx-get="/web/attachments?target={{ form.attachments_target }}" hx-trigger="load" hx-swap="outerHTML"></div>{% endif %}
 {% endblock %}

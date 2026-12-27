@@ -1,0 +1,56 @@
+//! tiny-time's part of the suite's dates (ADR 82): public holidays in the
+//! asking person's state, and who is away.
+//!
+//! Every member learns **that** a colleague is away, on which day and
+//! whether for half of it, and never why: a sick day is health data. So
+//! kind and note aren't even read here. Everything else about absences
+//! stays with `time.pay.read` (ADR 38).
+
+use std::collections::HashMap;
+
+use tiny_core::dates::{DatesParams, DatesResponse, SuiteDate, ABSENCE, HOLIDAY};
+use tiny_core::error::{AppError, AppResult};
+
+use crate::access::Me;
+use crate::{db, holidays, pay, AppState};
+
+pub async fn dates(state: &AppState, me: &Me, params: &DatesParams) -> AppResult<DatesResponse> {
+    let (from, to) = params.window()?;
+    let tr = crate::i18n::tr_for(params.locale());
+    let mut dates = Vec::new();
+
+    // Without a pay model only the nationwide holidays are certain.
+    let models = match me.user_id {
+        Some(id) => db::pay_models(&state.pool, id).await?,
+        None => Vec::new(),
+    };
+    for day in from.series(jiff::Span::new().days(1)).take_while(|d| *d <= to) {
+        let date = day.to_string();
+        let own_state = pay::model_on(&models, &date).map(|m| m.state.as_str()).unwrap_or("");
+        if let Some(id) = holidays::on(day, own_state) {
+            let title = tr.t(&format!("holiday-{id}"));
+            dates.push(SuiteDate { kind: HOLIDAY.into(), date, title, half_day: false, path: None });
+        }
+    }
+
+    // Absences are for people, not for other apps.
+    if me.user_id.is_some() {
+        let away = db::away(&state.pool, &from.to_string(), &to.to_string()).await?;
+        let known: Option<HashMap<i64, String>> = if away.is_empty() {
+            None
+        } else {
+            let people = state.auth.list_users().await.map_err(|e| AppError::Internal(anyhow::anyhow!("the names of people: {e}")))?;
+            people.map(|all| all.into_iter().map(|u| (u.id, if u.name.trim().is_empty() { u.email } else { u.name })).collect())
+        };
+        dates.extend(away.into_iter().filter_map(|(user, date, half_day)| {
+            let title = match &known {
+                // Someone whose account is gone is not away.
+                Some(names) => names.get(&user)?.clone(),
+                None => format!("#{user}"),
+            };
+            Some(SuiteDate { kind: ABSENCE.into(), date, title, half_day, path: None })
+        }));
+    }
+    dates.sort_by(|a, b| a.date.cmp(&b.date));
+    Ok(DatesResponse { app: "time".into(), dates })
+}

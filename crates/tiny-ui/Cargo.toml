@@ -11,6 +11,7 @@ axum.workspace = true
 serde.workspace = true
 tiny-core.workspace = true
 tiny-wiki-api.workspace = true # backlinks shape for the "In the wiki" panel
+tiny-calendar-api.workspace = true # events shape for the "Events" panel (calendar plan step 2)
 tiny-time-api.workspace = true # hours shape for the "Hours" panel (tiny-time plan step 4)
 tiny-files-client.workspace = true # the "Attachments" panel (files plan step 2)
 tokio.workspace = true

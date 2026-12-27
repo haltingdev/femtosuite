@@ -56,7 +56,7 @@ env_value() {
   printf '%s' "$value"
 }
 
-for pair in crm:tiny-crm projects:tiny-projects orders:tiny-orders auth:tiny-auth wiki:tiny-wiki files:tiny-files time:tiny-time mail:tiny-mail; do
+for pair in crm:tiny-crm projects:tiny-projects orders:tiny-orders auth:tiny-auth wiki:tiny-wiki files:tiny-files time:tiny-time mail:tiny-mail calendar:tiny-calendar; do
   service=${pair%%:*}
   db=${pair#*:}
   snapshot="/data/${db}.backup.db"

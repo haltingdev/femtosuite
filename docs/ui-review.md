@@ -410,3 +410,33 @@ tiny-crm's inbox with the bulk bar, the decided mail and the blocked senders (AD
 - **Decided mail (phone):** the decision, who made it and "Undo" were three narrow columns. They stand under each other.
 - **Ticket list (phone):** the tags squeezed the subject into half a line. They are under it.
 - An empty list said "No tickets yet" although a filter was set. It says that nothing matches.
+
+## Eighth unslop and impeccable review: tiny-calendar (2026-12-26)
+
+Week, month, event, event form, calendars and their sharing, import and trash (ADR 80), in German, on a fresh database with made-up events, several of them at the same time. `impeccable detect` (4.13.16) ran on ten pages at 1280x800 and 390x844; the import preview and the open delete panel were looked at in the browser. unslop's sign list was applied by hand.
+
+| Finding | Where | Fix |
+| --- | --- | --- |
+| *text-overflow* (impeccable) | the time of events that share their hour | two next to each other show only the start, three and more only the title; the tooltip has the rest |
+| Hardly any title left | month, behind "09:00–10:00" | the start is enough there |
+| Titles of one syllable a line | week, in the suite's usual page width | the calendar may be wider than other pages, and long words are hyphenated |
+| The panel with the choice what to delete ran off the screen | event on a phone | it opens under the title, across the page |
+| "All calendars" above the list of switches (German) | beside the calendar | "Calendars" |
+| An empty strip above the buttons | import preview | removed |
+
+Kept: *repeated-container-text*, a daily event stands on every day, and *hard-offset-shadow*. An event is a tint of its calendar's colour with a thin border, without the coloured stripe on the left that generated calendars have; taken time is dashed, so it doesn't depend on colour.
+
+**Added on 2026-12-27 (ADR 81):** the choice of a reminder on the event and in the form of a new one, looked at in German at desktop and phone size. It is a select with its own button, since it is saved apart from the event.
+
+**Added on 2026-12-27 (ADR 82):** due tasks and invoices, absences and holidays in week and month, the links on an event and in its form, "Events" on the pages of a contact, a deal and a project, and events in the search. In German, on a fresh database with made-up records in five apps. `impeccable detect` (4.13.16) ran on eight pages at 1280x800 and 390x844 and found nothing but the kept *hard-offset-shadow*. By hand:
+
+| Finding | Where | Fix |
+| --- | --- | --- |
+| The icon stood in a line of its own above the text | dates in the week | icon and text run together and may take two lines |
+| Dates as far apart as events, though they have no box | week and month on a phone | they stand close, in line with the day |
+| The place under the date looked like a part of it | "Events" on a phone | the date has a line of its own |
+| "Time" named as unreachable in every search | search in all apps | tiny-time has no search and is no longer asked |
+
+The suite's dates have no box and no colour, only an icon, so that they stay behind the appointments.
+
+**Added on 2026-12-27 (ADR 83):** the page to subscribe to a calendar and the button for it in the list of calendars, in German at desktop and phone size. `impeccable detect` (4.13.16) found lines of 85 characters in the text about the address, which is narrower now. By hand: the calendar's name stands in quotation marks, since "Mein Kalender abonnieren" is no German; the two buttons in the list stand on one line; and the steps for iPhone and Mac no longer send people to a second device, where the address can't be shown again.

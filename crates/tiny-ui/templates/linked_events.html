@@ -1,0 +1,16 @@
+<section class="suite-panel" aria-labelledby="sec-linked-events">
+  <header class="suite-panel-head">
+    <h2 class="suite-panel-title" id="sec-linked-events"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-calendar"/></svg>{{ tr.t("linked-events-heading") }}</h2>
+    <span class="suite-panel-meta">{{ rows.len() }}</span>
+    {% if !add_url.is_empty() %}<div class="suite-panel-actions"><a class="button is-small is-light" href="{{ add_url }}"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-plus"/></svg>{{ tr.t("linked-events-add") }}</a></div>{% endif %}
+  </header>
+  {% if rows.is_empty() %}
+  <p class="suite-empty suite-attachments-empty">{{ tr.t("linked-events-empty") }}</p>
+  {% else %}
+  <ul class="suite-linked-events">
+    {% for r in rows %}
+    <li{% if r.over %} class="is-over"{% endif %}><span class="suite-linked-when">{{ r.when }}{% if r.repeating %} <svg class="suite-icon" role="img" aria-label="{{ tr.t("linked-events-repeats") }}"><use href="/static/icons.svg#i-repeat"/></svg>{% endif %}</span> <a href="{{ r.url }}">{{ r.title }}</a>{% if !r.place.is_empty() %} <span class="suite-linked-place">{{ r.place }}</span>{% endif %}</li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+</section>

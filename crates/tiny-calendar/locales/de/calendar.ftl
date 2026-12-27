@@ -36,3 +36,300 @@ ical-end-before-start = Der Termin kann nicht enden, bevor er beginnt.
 ical-not-repeating = Der Termin wiederholt sich nicht, es gibt also keinen einzelnen Termin einer Serie zu ändern.
 ical-no-series = Von dieser Serie sind nur einzelne Termine bekannt, deshalb lässt sie sich nicht als Ganzes ändern.
 ical-range-unsupported = Ein anderes Programm hat alle Termine ab einem Tag auf eine Weise geändert, die sich hier nur anzeigen und nicht ändern lässt.
+
+# ---- Seiten ----
+nav-calendar = Kalender
+nav-calendars = Alle Kalender
+nav-import = Import
+nav-trash = Papierkorb
+view-label = Ansicht
+view-week = Woche
+view-month = Monat
+step-label = Zeitraum wechseln
+step-back = Früher
+step-forward = Später
+step-today = Heute
+week-number = KW { $n }
+open-week = Diese Woche öffnen
+nothing-here = In den eingeschalteten Kalendern steht hier nichts.
+more-entries = { $count } weitere
+busy = Belegt
+busy-of = { $name } ist belegt
+colleagues = Kollegen
+toggles-apply = Diese anzeigen
+
+weekday-mo = Montag
+weekday-tu = Dienstag
+weekday-we = Mittwoch
+weekday-th = Donnerstag
+weekday-fr = Freitag
+weekday-sa = Samstag
+weekday-su = Sonntag
+weekday-short-mo = Mo
+weekday-short-tu = Di
+weekday-short-we = Mi
+weekday-short-th = Do
+weekday-short-fr = Fr
+weekday-short-sa = Sa
+weekday-short-su = So
+month-1 = Januar
+month-2 = Februar
+month-3 = März
+month-4 = April
+month-5 = Mai
+month-6 = Juni
+month-7 = Juli
+month-8 = August
+month-9 = September
+month-10 = Oktober
+month-11 = November
+month-12 = Dezember
+date-long = { $weekday }, { $day }. { $month } { $year }
+date-full = { $day }. { $month } { $year }
+date-day-month = { $day }. { $month }
+date-day = { $day }.
+
+# ---- Termin ----
+event-add = Neuer Termin
+event-edit = Termin ändern
+event-untitled = Ohne Titel
+event-changed-meanwhile = Der Termin wurde inzwischen von jemand anderem geändert. Bitte öffne ihn neu und wiederhole deine Änderung, damit die andere nicht verloren geht.
+event-time-required = Der Termin braucht Beginn und Ende, jeweils mit Datum und, wenn er nicht ganztägig ist, mit Uhrzeit.
+event-repeat-end-required = Es fehlt die Angabe, an welchem Tag oder nach wie vielen Malen die Serie endet.
+event-move-needs-all = Ein einzelner Termin einer Serie kann nicht in einen anderen Kalender. Ändere die ganze Serie, oder lass den Kalender, wie er ist.
+event-move-exists = Dieser Termin steht schon im anderen Kalender.
+event-download = Als iCalendar-Datei herunterladen
+field-event = Termin
+field-when = Wann
+field-start = Beginn
+field-start-time = Uhrzeit Beginn
+field-end = Ende
+field-end-time = Uhrzeit Ende
+field-all-day = Ganztägig
+field-zone = Zeitzone
+zone-help = Der Termin richtet sich nach dieser Uhr, auch wenn die Zeit umgestellt wird oder du auf Reisen bist.
+zone-end-help = Er endet nach der Uhr von { $zone }.
+field-location = Ort
+field-notes = Notizen
+field-calendar = Kalender
+field-calendars = Kalender
+field-shown-as = Sichtbarkeit
+event-private = Privat
+event-private-help = Andere sehen nur, dass die Zeit belegt ist. Ist ein Termin einer Serie privat, gilt das für die ganze Serie.
+event-private-note = Privat, andere sehen nur, dass die Zeit belegt ist.
+event-free = Belegt meine Zeit nicht
+event-free-help = Der Termin steht im Kalender, aber niemand sieht dich deswegen als belegt.
+event-free-note = Zählt nicht als belegte Zeit.
+
+# ---- Wiederholung ----
+field-repeat = Wiederholung
+repeat-never = Einmalig
+repeat-keep = Wie bisher, nach einer Regel aus einem anderen Programm
+repeat-daily = Jeden Tag
+repeat-weekly = Jede Woche
+repeat-monthly = Jeden Monat am selben Datum
+repeat-monthly-nth = Jeden Monat am selben Wochentag, etwa am zweiten Dienstag
+repeat-monthly-last = Jeden Monat am letzten solchen Wochentag
+repeat-yearly = Jedes Jahr
+field-every = Abstand
+every-help = Mit 2 findet ein wöchentlicher Termin jede zweite Woche statt.
+field-days = An diesen Tagen
+days-help = Ist keiner angehakt, wiederholt sich der Termin an dem Wochentag, an dem er beginnt.
+field-ends = Endet
+ends-never = Nie
+ends-until = An einem Tag
+ends-count = Nach einer Anzahl
+field-last-day = Letzter Tag
+field-count = Wie oft
+repeats-daily = Jeden Tag
+repeats-weekly = Jede Woche
+repeats-monthly = Jeden Monat
+repeats-yearly = Jedes Jahr
+repeats-daily-every = Alle { $n } Tage
+repeats-weekly-every = Alle { $n } Wochen
+repeats-monthly-every = Alle { $n } Monate
+repeats-yearly-every = Alle { $n } Jahre
+repeats-custom = Nach einer Regel aus einem anderen Programm
+repeats-on = { $repeat }: { $days }
+repeats-until = { $repeat }, bis { $date }
+repeats-times = { $repeat }, { $n }-mal
+nth-1 = erster { $day }
+nth-2 = zweiter { $day }
+nth-3 = dritter { $day }
+nth-4 = vierter { $day }
+nth-5 = fünfter { $day }
+nth-last = letzter { $day }
+change-which = Was möchtest du ändern?
+change-which-help = Bei mehreren Terminen wird nur übernommen, was du hier änderst. Einzeln geänderte Termine der Serie behalten ihre eigenen Änderungen.
+delete-which = Was möchtest du löschen?
+scope-one = Nur diesen Termin
+scope-following = Diesen und alle folgenden Termine
+scope-all = Die ganze Serie
+delete-note = Der Termin kommt in den Papierkorb und lässt sich dort 30 Tage lang wiederherstellen.
+delete-series-note = Die ganze Serie kommt für 30 Tage in den Papierkorb. Einzelne Termine einer Serie lassen sich nicht wiederherstellen.
+
+# ---- Einstellungen eines Kalenders ----
+calendar-own = Mein Kalender
+calendar-colleague = Jemand aus dem Team
+calendar-add = Neuer Teamkalender
+calendar-delete-confirm = Diesen Kalender mit allen Terminen löschen? Er lässt sich 30 Tage lang aus dem Papierkorb wiederherstellen.
+calendars-intro = Jeder hat einen eigenen Kalender und entscheidet, wie viel Kollegen davon sehen. Teamkalender gehören allen, die sie sehen dürfen.
+calendars-all = Kalender
+calendars-empty = Für dich ist noch kein Kalender freigegeben.
+field-color = Farbe
+field-who-sees = Wer ihn sieht
+share-legend = Was Kollegen sehen
+share-help = Das gilt auch für Admins. Private Termine sieht nie jemand anderes, und Gäste sehen von deinem Kalender nichts.
+share-busy = Nur, wann ich belegt bin
+share-read = Meine Termine, außer privaten
+share-edit = Meine Termine, außer privaten, und sie dürfen sie ändern
+share-own-busy = Kollegen sehen, wann du belegt bist
+share-own-read = Kollegen sehen deine Termine
+share-own-edit = Kollegen sehen und ändern deine Termine
+share-theirs-busy = Du siehst, wann die Person belegt ist
+share-theirs-read = Du siehst die Termine
+share-theirs-edit = Du siehst und änderst die Termine
+team-legend = Wer die Termine sieht und ändert
+team-help = Ist keine Gruppe angehakt, ist der Kalender für alle Mitglieder offen. Gäste sehen nur Kalender ihrer Gruppen.
+team-no-groups = Alle Mitglieder sehen diesen Kalender. Admins können Gruppen anlegen, um ihn auf einige Personen zu beschränken.
+team-no-directory = Die Gruppen lassen sich gerade nicht anzeigen, deshalb bleibt es dabei, wer den Kalender sieht.
+team-open = Alle Mitglieder
+team-groups = Nur { $groups }
+team-restricted = Nur für einige Gruppen
+
+# ---- Papierkorb ----
+trash-intro = Gelöschte Termine und Teamkalender bleiben { $days } Tage hier und lassen sich bis dahin wiederherstellen.
+trash-empty = Der Papierkorb ist leer.
+trash-calendar = Teamkalender
+trash-restore = Wiederherstellen
+trash-restore-named = { $name } wiederherstellen
+trash-back-already = Dieser Termin steht schon wieder im Kalender und lässt sich deshalb nicht noch einmal wiederherstellen.
+field-deleted = Gelöscht
+
+# ---- Import ----
+import-heading = Termine aus einer Datei übernehmen
+import-intro = Google, Apple, Outlook und Thunderbird können einen Kalender als .ics-Datei exportieren. Du siehst zuerst, was darin steht, bevor etwas übernommen wird.
+import-nowhere = Es gibt noch keinen Kalender, in den du Termine eintragen darfst.
+import-file = Datei
+import-file-help = Eine .ics-Datei mit höchstens { $max } MB. Eine .zip-Datei bitte vorher entpacken.
+import-look = Inhalt ansehen
+import-no-file = Bitte zuerst eine Datei auswählen.
+import-new = { $count ->
+    [0] Nichts Neues in dieser Datei
+    [one] 1 neuer Termin
+   *[other] { $count } neue Termine
+}
+import-added = { $count ->
+    [0] Es wurde nichts übernommen
+    [one] 1 Termin wurde übernommen
+   *[other] { $count } Termine wurden übernommen
+}
+import-known = { $count ->
+    [one] 1 Termin aus der Datei steht schon in diesem Kalender und bleibt, wie er ist.
+   *[other] { $count } Termine aus der Datei stehen schon in diesem Kalender und bleiben, wie sie sind.
+}
+import-more = { $count ->
+    [one] 1 weiterer Termin ist hier nicht aufgeführt.
+   *[other] { $count } weitere Termine sind hier nicht aufgeführt.
+}
+import-skipped = { $count ->
+    [one] 1 Termin lässt sich nicht übernehmen
+   *[other] { $count } Termine lassen sich nicht übernehmen
+}
+import-repeats = Serie
+import-run = Diese Termine übernehmen
+import-to-calendar = Zum Kalender
+import-other-file = Andere Datei wählen
+field-reason = Grund
+
+command-event-new = Neuer Termin
+command-event-new-keywords = Termin, Besprechung, Verabredung
+
+# ---- Erinnerungen ----
+field-reminder = Erinnerung
+reminder-help = Die Mail bekommst nur du. Bei einer Serie kommt sie vor jedem Termin.
+reminder-help-new = Du bekommst vor dem Termin eine Mail, sonst niemand. Bei ganztägigen Terminen zählt die Zeit ab 9:00 Uhr morgens.
+reminder-invalid = Eine Erinnerung kann höchstens { $max } Minuten (vier Wochen) vor dem Termin kommen.
+remind-none = Keine
+remind-0 = Zu Beginn
+remind-minutes = { $count ->
+    [one] 1 Minute vorher
+   *[other] { $count } Minuten vorher
+}
+remind-hours = { $count ->
+    [one] 1 Stunde vorher
+   *[other] { $count } Stunden vorher
+}
+remind-1440 = 1 Tag vorher
+remind-2880 = 2 Tage vorher
+remind-10080 = 1 Woche vorher
+remind-day-0 = Am selben Tag um 9:00
+remind-day-1440 = Am Tag vorher um 9:00
+remind-day-2880 = 2 Tage vorher um 9:00
+remind-day-10080 = 1 Woche vorher um 9:00
+reminder-subject = Erinnerung: { $title }
+reminder-greeting = Hallo{ $name },
+reminder-intro = du wolltest an diesen Termin erinnert werden.
+reminder-why = Auf der Seite des Termins kannst du die Erinnerung ändern oder ausschalten.
+
+# ---- The rest of the suite ----
+layers = Aus der Suite
+layer-holiday = Feiertage
+layer-absence = Abwesenheiten
+layer-task = Fällige Aufgaben
+layer-invoice = Fällige Rechnungen
+layer-holiday-one = Feiertag
+layer-absence-one = Abwesenheit
+layer-task-one = Aufgabe fällig
+layer-invoice-one = Rechnung fällig
+away = { $name } ist abwesend
+away-half = { $name } ist einen halben Tag abwesend
+dates-missing = Einige Termine fehlen, weil von { $apps } gerade keine Antwort kommt.
+field-links = Verknüpft mit
+record-contact = Kontakt
+record-deal = Deal
+record-project = Projekt
+records-contact = Kontakte
+records-deal = Deals
+records-project = Projekte
+link-choose = Kontakt, Deal oder Projekt auswählen
+link-none = Nichts
+link-add = Verknüpfen
+link-remove = Verknüpfung mit { $name } entfernen
+link-help = Der Termin steht dann auch auf der Seite des Kontakts, Deals oder Projekts, aber nur für alle, die ihn auch hier lesen dürfen.
+link-target-invalid = „{ $value }“ ist kein Kontakt, Deal oder Projekt, mit dem ein Termin verknüpft werden kann.
+links-too-many = Ein Termin kann mit höchstens { $max } Kontakten, Deals und Projekten verknüpft werden.
+
+# ---- Abonnieren ----
+feed-subscribe = Abonnieren
+feed-subscribe-named = „{ $name }“ abonnieren
+feed-heading = „{ $name }“ abonnieren
+feed-address = Geheime Adresse
+feed-intro = Mit einer geheimen Adresse zeigt dir auch ein anderes Programm diesen Kalender, zum Beispiel der Kalender auf deinem Handy. Wer die Adresse kennt, kann ohne Anmeldung mitlesen, deshalb solltest du sie wie ein Passwort behandeln.
+feed-contents-own = Darüber sind alle deine Termine zu lesen, auch die privaten.
+feed-contents-busy = Darüber ist nur zu sehen, wann die Person belegt ist, so wie hier auch. Das gilt für ein Jahr zurück und ein Jahr voraus.
+feed-contents-read = Darüber sind die Termine zu lesen, die du auch hier siehst. Private Termine anderer erscheinen nur als belegte Zeit.
+feed-new = Deine neue Adresse
+feed-once = Die Adresse wird nur jetzt angezeigt, weil wir sie nicht im Klartext speichern. Trage sie deshalb gleich überall ein, wo du den Kalender sehen möchtest. Dieselbe Adresse funktioniert in mehreren Programmen.
+feed-copy = Kopieren
+feed-copied = Kopiert
+feed-open = Im Kalenderprogramm öffnen
+feed-made = Du hast am { $date } eine Adresse für diesen Kalender erstellt.
+feed-used = Zuletzt hat sie ein Programm am { $date } abgerufen.
+feed-unused = Bisher hat sie noch kein Programm abgerufen.
+feed-lost = Sie lässt sich nicht noch einmal anzeigen, aber du kannst sie durch eine neue ersetzen.
+feed-create = Adresse erstellen
+feed-replace = Durch eine neue ersetzen
+feed-replace-confirm = Eine neue Adresse erstellen? Die bisherige funktioniert dann sofort nicht mehr, und du musst die neue in jedem Programm eintragen, das diesen Kalender abonniert hat.
+feed-remove = Adresse abschalten
+feed-remove-confirm = Die Adresse abschalten? Programme, die den Kalender darüber abonniert haben, bekommen dann keine Termine mehr.
+feed-how = So abonnierst du den Kalender
+feed-apple = iPhone und Mac
+feed-apple-how = Wähle gleich nach dem Erstellen „Im Kalenderprogramm öffnen“ und bestätige das Abonnement. Wenn du es auf dem Mac in iCloud ablegst, erscheint der Kalender auch auf dem iPhone.
+feed-google = Google Kalender
+feed-google-how = Klicke im Browser neben „Weitere Kalender“ auf das Pluszeichen, wähle „Per URL“ und füge die Adresse ein. Google ruft sie nur selten ab, deshalb kann es einen Tag dauern, bis eine Änderung dort ankommt.
+feed-outlook = Outlook
+feed-outlook-how = Wähle im Kalender „Kalender hinzufügen“ und dann „Aus dem Internet abonnieren“, und füge die Adresse dort ein. Auch hier können Änderungen einige Stunden brauchen.
+feed-thunderbird = Thunderbird
+feed-thunderbird-how = Lege einen neuen Kalender an, wähle „Im Netzwerk“ und füge die Adresse ein. Einen Benutzernamen brauchst du nicht.
+feed-readonly = In einem abonnierten Kalender kannst du Termine nur ansehen. Eintragen und ändern lassen sie sich weiterhin nur hier.

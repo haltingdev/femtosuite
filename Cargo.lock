@@ -5258,7 +5258,9 @@ name = "tiny-calendar"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "askama",
  "axum",
+ "fundament-auth",
  "jiff",
  "reqwest",
  "rmcp",
@@ -5270,7 +5272,9 @@ dependencies = [
  "tiny-calendar-api",
  "tiny-calendar-client",
  "tiny-core",
+ "tiny-crm-client",
  "tiny-ical",
+ "tiny-projects-client",
  "tiny-ui",
  "tokio",
  "tower-http",
@@ -5685,6 +5689,7 @@ dependencies = [
  "reqwest",
  "serde",
  "serde_json",
+ "tiny-calendar-api",
  "tiny-core",
  "tiny-files-client",
  "tiny-time-api",

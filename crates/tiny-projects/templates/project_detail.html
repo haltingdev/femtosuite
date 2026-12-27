@@ -71,6 +71,7 @@
 </div>
 </section>
 <div hx-get="/web/time-hours?project={{ project.id }}" hx-trigger="load" hx-swap="outerHTML"></div>
+<div hx-get="/web/linked-events?target=projects:project:{{ project.id }}" hx-trigger="load" hx-swap="outerHTML"></div>
 <div hx-get="/web/attachments?target=projects:project:{{ project.id }}" hx-trigger="load" hx-swap="outerHTML"></div>
 <div hx-get="/web/wiki-mentions?target=projects:project:{{ project.id }}" hx-trigger="load" hx-swap="outerHTML"></div>
 {% endblock %}

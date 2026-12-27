@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}{{ tr.t("nav-import") }} · Tiny Calendar{% endblock %}
+{% block content %}
+<h1 class="title is-4">{{ tr.t("import-heading") }}</h1>
+<section class="suite-panel" aria-label="{{ calendar_label }}">
+  <header class="suite-panel-head">
+    <h2 class="suite-panel-title">{{ summary }}</h2>
+    <span class="suite-panel-meta">{{ calendar_label }}</span>
+  </header>
+  {% if !known.is_empty() %}<p class="suite-empty">{{ known }}</p>{% endif %}
+  {% if !rows.is_empty() %}
+  <div class="table-container mb-0">
+    <table class="table is-fullwidth suite-cards">
+      <thead><tr><th scope="col">{{ tr.t("table-title") }}</th><th scope="col">{{ tr.t("field-when") }}</th></tr></thead>
+      <tbody>{% for r in rows %}<tr><td>{% if r.title.is_empty() %}{{ tr.t("event-untitled") }}{% else %}{{ r.title }}{% endif %}</td><td>{{ r.when }}{% if r.repeating %} <span class="has-text-grey">({{ tr.t("import-repeats") }})</span>{% endif %}</td></tr>{% endfor %}</tbody>
+    </table>
+  </div>
+  {% endif %}
+  {% if !more.is_empty() %}<p class="suite-empty">{{ more }}</p>{% endif %}
+  <footer class="cal-import-foot">
+    {% if !done && new > 0 %}
+    <form method="post" action="/import/run" class="buttons mb-0">
+      <input type="hidden" name="calendar" value="{{ calendar }}">
+      <input type="hidden" name="data" value="{{ data }}">
+      <button type="submit" class="button is-link">{{ tr.t("import-run") }}</button>
+      <a class="button is-light" href="/import">{{ tr.t("button-cancel") }}</a>
+    </form>
+    {% else if done %}
+    <a class="button is-link" href="/week">{{ tr.t("import-to-calendar") }}</a>
+    {% else %}
+    <a class="button is-light" href="/import">{{ tr.t("import-other-file") }}</a>
+    {% endif %}
+  </footer>
+</section>
+{% if !skipped.is_empty() %}
+<section class="suite-panel" aria-labelledby="skipped-title">
+  <header class="suite-panel-head"><h2 class="suite-panel-title" id="skipped-title">{{ skipped_note }}</h2></header>
+  <div class="table-container mb-0">
+    <table class="table is-fullwidth suite-cards">
+      <thead><tr><th scope="col">{{ tr.t("table-title") }}</th><th scope="col">{{ tr.t("field-reason") }}</th></tr></thead>
+      <tbody>{% for s in skipped %}<tr><td>{{ s.title }}</td><td>{{ s.reason }}</td></tr>{% endfor %}</tbody>
+    </table>
+  </div>
+</section>
+{% endif %}
+{% endblock %}

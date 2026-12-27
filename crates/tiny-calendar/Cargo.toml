@@ -7,7 +7,9 @@ license.workspace = true
 
 [dependencies]
 anyhow.workspace = true
-axum.workspace = true
+fundament-auth.workspace = true # hashes of the secret addresses (ADR 83)
+askama.workspace = true
+axum = { workspace = true, features = ["multipart"] } # the import of a file
 jiff.workspace = true
 rmcp.workspace = true
 schemars.workspace = true
@@ -23,9 +25,11 @@ tiny-ui.workspace = true
 tiny-auth-client.workspace = true # stack auth middleware (ADR 17), names and groups
 tiny-calendar-api.workspace = true
 tiny-ical.workspace = true # everything about iCalendar (ADR 78)
+tiny-crm-client.workspace = true # contacts and deals an event is linked with (ADR 82)
+tiny-projects-client.workspace = true # projects, the same
 
 [dev-dependencies]
-reqwest = { version = "0.13.5", features = ["json", "rustls"] }
+reqwest = { version = "0.13.5", features = ["form", "json", "multipart", "rustls"] }
 serde_json.workspace = true
 tiny-calendar-client.workspace = true
 

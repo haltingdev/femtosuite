@@ -9,6 +9,7 @@ pub mod availability;
 pub mod commands;
 pub mod config;
 pub mod csv;
+pub mod dates;
 pub mod db;
 pub mod error;
 pub mod fmt;

@@ -1,18 +1,25 @@
 //! tiny-calendar library, separated from the binary so tests can boot a
-//! real server in-process (ADR 79). Appointments of people and teams; so
-//! far without pages (plan calendar.md, step 1b).
+//! real server in-process (ADR 79). Appointments of people and teams
+//! (plan calendar.md).
 //!
 //! One router serves:
+//!   - the web UI                    at /
 //!   - the REST API (JSON)           at /api/v1
 //!   - the MCP server                at /mcp
+//!   - calendars to subscribe to     at /feed (without signing in)
 
 pub mod access;
 pub mod api;
 pub mod convert;
 pub mod db;
+pub mod feeds;
 pub mod i18n;
 pub mod mcp;
+pub mod person;
+pub mod reminders;
 pub mod service;
+pub mod suite;
+pub mod web;
 
 use std::sync::Arc;
 
@@ -35,11 +42,13 @@ pub struct AppState {
     pub pool: SqlitePool,
     /// tiny-auth: sessions, the names of people, and groups.
     pub auth: tiny_auth_client::AuthClient,
+    /// Where the other apps are (`suite`).
+    pub apps: Arc<[tiny_core::config::SuiteApp]>,
 }
 
 impl AppState {
     pub fn new(pool: SqlitePool) -> Self {
-        Self { pool, auth: tiny_auth_client::AuthClient::disabled() }
+        Self { pool, auth: tiny_auth_client::AuthClient::disabled(), apps: tiny_core::config::suite_apps().into() }
     }
 }
 
@@ -59,10 +68,12 @@ pub fn app_with_auth(state: AppState, auth: tiny_auth_client::AuthClient) -> Rou
         StreamableHttpServerConfig::default().with_allowed_hosts(tiny_core::mcp::allowed_hosts("calendar")),
     );
     Router::new()
+        .merge(web::router())
         .nest("/api/v1", api::router())
         .nest_service("/mcp", mcp_service)
         .merge(tiny_ui::suite_routes())
-        .layer(axum::middleware::from_fn_with_state(auth, tiny_auth_client::auth_mw))
+        // Subscriptions check the token in their address (ADR 83).
+        .layer(axum::middleware::from_fn_with_state(auth.with_open_prefix(feeds::PREFIX), tiny_auth_client::auth_mw))
         .layer(axum::middleware::from_fn_with_state(
             tiny_ui::DevToolbar::from_env("tiny-calendar", vec![tiny_ui::DevToolbarItem::new("health", "/api/v1/health")]),
             tiny_ui::dev_toolbar_mw,

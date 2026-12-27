@@ -11,12 +11,16 @@ pub const TIME_FTL_DE: &str = include_str!("../locales/de/time.ftl");
 
 /// Per-request translator for templates.
 pub fn tr(headers: &HeaderMap) -> Tr {
-    tiny_ui::translator(resolve_locale(headers), "time", &[("en", TIME_FTL_EN), ("de", TIME_FTL_DE)])
+    tr_for(resolve_locale(headers))
+}
+
+pub fn tr_for(locale: Locale) -> Tr {
+    tiny_ui::translator(locale, "time", &[("en", TIME_FTL_EN), ("de", TIME_FTL_DE)])
 }
 
 /// Fixed-English translator for machine-facing surfaces (REST, MCP).
 pub fn tr_en() -> Tr {
-    tiny_ui::translator(Locale::En, "time", &[("en", TIME_FTL_EN), ("de", TIME_FTL_DE)])
+    tr_for(Locale::En)
 }
 
 /// A contract `ValidationError` as a 400 with message and code.

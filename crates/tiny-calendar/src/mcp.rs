@@ -9,6 +9,7 @@ use tiny_auth_client::Caller;
 use tiny_calendar_api::*;
 use tiny_core::error::AppError;
 use tiny_core::fmt::display_tz;
+use tiny_core::search::{SearchParams, SearchResponse};
 
 use crate::access::Reader;
 use crate::{service, AppState};
@@ -63,6 +64,15 @@ impl CalendarMcp {
         service::entries(&r, &params, display_tz(&parts.headers)).await.map(Json).map_err(app_err)
     }
 
+    #[tool(description = "Find events by title, place or notes among those the person can read")]
+    async fn search_events(
+        &self,
+        Parameters(params): Parameters<SearchParams>,
+        Extension(parts): Extension<Parts>,
+    ) -> Result<Json<SearchResponse>, ErrorData> {
+        crate::api::search_events(&self.reader(&parts).await?, &parts.headers, &params).await.map(Json).map_err(app_err)
+    }
+
     #[tool(description = "Read one event with its notes and how it repeats")]
     async fn read_event(
         &self,
@@ -73,7 +83,7 @@ impl CalendarMcp {
     }
 
     #[tool(
-        description = "Add an event, to the person's own calendar unless calendar_id is given. start and end are local times such as 2026-03-30T09:00 in the person's zone unless zone is given; with all_day they are dates and end is the last day. Nobody is invited or notified"
+        description = "Add an event, to the person's own calendar unless calendar_id is given. start and end are local times such as 2026-03-30T09:00 in the person's zone unless zone is given; with all_day they are dates and end is the last day. Nobody is invited; reminder_minutes mails the person, and only them, that long before; links are the records it is about, such as crm:contact:12, crm:deal:4 or projects:project:7"
     )]
     async fn create_event(
         &self,
@@ -87,6 +97,6 @@ impl CalendarMcp {
 
 #[tool_handler(
     name = "tiny-calendar",
-    instructions = "Tiny Calendar: the person's own calendar, team calendars, and when colleagues are busy. list_entries shows a time span, read_event one event, create_event adds one. Events can't be changed or deleted here, and nobody is invited."
+    instructions = "Tiny Calendar: the person's own calendar, team calendars, and when colleagues are busy. list_entries shows a time span, read_event one event, search_events finds events by their text, create_event adds one. Events can't be changed or deleted here, and nobody is invited."
 )]
 impl ServerHandler for CalendarMcp {}

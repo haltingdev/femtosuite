@@ -58,7 +58,7 @@ is then marked done.
 | 35 | [Suite-wide search](0035-suite-search.md) | accepted |
 | 36 | [tiny-files: documents in folders, contents on S3](0036-tiny-files.md) | accepted · amended by 37, 67, 74, 76 |
 | 37 | [Permissions: groups, capabilities, guests](0037-groups-capabilities-guests.md) | accepted |
-| 38 | [tiny-time: time entries, timer, weekly submission](0038-tiny-time.md) | accepted · amended by 69, 75, 76 |
+| 38 | [tiny-time: time entries, timer, weekly submission](0038-tiny-time.md) | accepted · amended by 69, 75, 76, 82 |
 | 39 | [Invoices with line items, recipients and tax cases](0039-invoices-with-lines-and-tax.md) | accepted · amended by 54, 69 |
 | 40 | [Seller settings and billing details](0040-seller-settings-and-billing-details.md) | accepted · amended by 51 |
 | 41 | [XRechnung as CII, written from the snapshot](0041-xrechnung-cii.md) | accepted |
@@ -100,3 +100,7 @@ is then marked done.
 | 77 | [tiny-mail: an app of its own, starting with the domain assistant](0077-tiny-mail-domain-assistant.md) | accepted |
 | 78 | [The suite keeps appointments itself, as iCalendar, through tiny-ical](0078-calendar-events-and-tiny-ical.md) | accepted |
 | 79 | [tiny-calendar: who sees what, and how events are stored](0079-tiny-calendar-access-and-storage.md) | accepted |
+| 80 | [The calendar's pages: one markup for grid and list, changes to a series, import](0080-calendar-pages.md) | accepted |
+| 81 | [Reminders by mail: tiny-calendar decides, tiny-auth sends](0081-calendar-reminders.md) | accepted |
+| 82 | [The suite's dates in the calendar, events linked with records, events in the search](0082-suite-dates-and-links.md) | accepted |
+| 83 | [Subscribing to a calendar at a secret address](0083-calendar-feeds.md) | accepted |

@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}{{ tr.t("nav-import") }} · Tiny Calendar{% endblock %}
+{% block content %}
+<h1 class="title is-4">{{ tr.t("import-heading") }}</h1>
+<p class="has-text-grey mb-4">{{ tr.t("import-intro") }}</p>
+<section class="suite-panel" aria-label="{{ tr.t("import-heading") }}">
+  {% if calendars.is_empty() %}
+  <p class="suite-empty">{{ tr.t("import-nowhere") }}</p>
+  {% else %}
+  <form method="post" action="/import" enctype="multipart/form-data" class="cal-form">
+    {% if !error.is_empty() %}<p class="notification is-danger is-light py-2 px-3 mb-0" role="alert">{{ error }}</p>{% endif %}
+    <div class="field">
+      <label class="label" for="i-calendar">{{ tr.t("field-calendar") }}</label>
+      <div class="select"><select id="i-calendar" name="calendar">{% for c in calendars %}<option value="{{ c.id }}"{% if c.selected %} selected{% endif %}>{{ c.label }}</option>{% endfor %}</select></div>
+    </div>
+    <div class="field">
+      <label class="label" for="i-file">{{ tr.t("import-file") }}</label>
+      <input type="file" id="i-file" name="file" accept=".ics,text/calendar" required aria-describedby="i-file-help">
+      <p class="help" id="i-file-help">{{ tr.t_var("import-file-help", "max", max_mb.as_str()) }}</p>
+    </div>
+    <div class="buttons mb-0"><button type="submit" class="button is-link">{{ tr.t("import-look") }}</button></div>
+  </form>
+  {% endif %}
+</section>
+{% endblock %}

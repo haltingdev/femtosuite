@@ -26,6 +26,7 @@ Larger changes start as a plan in [docs/plans/](docs/plans/README.md)
 | **tiny-files** | folder | 3006 | Documents in folders; contents on S3 (any S3-compatible storage, RustFS locally) or a local folder, stored once per content, with a size limit and a quota (ADR 36); versions, trash, thumbnails, and attachments on any suite record (ADR 45) |
 | **tiny-time** | clock | 3004 | Time tracking: a week grid per person, a timer, entries on tiny-projects projects and tasks, weekly submission with optional approval, reports (ADR 38) |
 | **tiny-mail** | mail | 3007 | Mail domains: which DNS records a domain needs for its mail provider, what is missing, and a daily check that tells the admins when one disappears (ADR 77). The mail program follows |
+| **tiny-calendar** | calendar | 3008 | Appointments of people and teams: week and month, repeating events, sharing by calendar and group, import of `.ics` files, due dates and absences from the other apps, addresses to subscribe to (ADR 79 to 83) |
 | **tiny-auth** | lock | 3003 | Stack auth (ADR 17): magic links + 6-digit codes, sessions, invite-only accounts; every other app validates against it |
 
 ## Workspace layout
@@ -53,7 +54,7 @@ crates/
 ├── tiny-mail            # Mail: the domain assistant (web UI, REST API, MCP)
 ├── tiny-calendar-api    # tiny-calendar's REST contract types
 ├── tiny-calendar-client # Typed HTTP client for tiny-calendar
-├── tiny-calendar        # Calendar: appointments of people and teams (REST API, MCP)
+├── tiny-calendar        # Calendar: appointments of people and teams
 ├── tiny-auth-api        # tiny-auth's REST contract types
 ├── tiny-auth-client     # Session validation client + axum auth middleware
 └── tiny-auth            # App 4: stack auth (web UI, REST API)
@@ -509,6 +510,7 @@ from Tiny Time.
 |--------|------|-------------|
 | GET    | `/api/v1/health` | Health check |
 | GET    | `/api/v1/stats` | Project/task counts incl. overdue |
+| GET    | `/api/v1/dates?from=&to=` | For the calendar (ADR 82): open tasks by due date |
 | GET/POST | `/api/v1/projects` | List / create projects |
 | GET    | `/api/v1/projects/{id}` | One project |
 | PUT/DELETE | `/api/v1/projects/{id}` | Update / delete project |
@@ -722,6 +724,7 @@ look. Web UI at `/`, REST API at `/api/v1`, MCP at `/mcp`
 | POST   | `/api/v1/statements/{user}/{month}/close`, `…/reopen` | Close (`{"force"}`) / open the latest closed month again (admins) |
 | GET    | `/api/v1/team` | Everyone's pay model and balance (`time.pay.read`) |
 | GET    | `/api/v1/holidays?year=&state=` | Public holidays of a German state |
+| GET    | `/api/v1/dates?from=&to=&lang=` | For the calendar (ADR 82): public holidays in one's own state, and who is away on which day, without the reason |
 | GET    | `/api/v1/worktime/{user}/{2026-11}` | Working-time sheet with ArbZG warnings; `…/csv` as CSV |
 
 ## tiny-mail
@@ -756,16 +759,39 @@ MCP tools at `/mcp`: `list_mail_domains`, `check_mail_domain`.
 
 ## tiny-calendar
 
-Appointments of people and teams (ADR 79, [plan](docs/plans/calendar.md)).
-In progress: there is a REST API and MCP, and no pages yet, so it isn't in
-the app picker or the containers. `scripts/dev.sh calendar` starts it on
-port 3008.
+Appointments of people and teams, next to the suite's own dates (ADR 79 to
+83). Phones in sync follow ([plan](docs/plans/calendar.md)).
 
 Everyone has a calendar of their own, of which colleagues and admins see
 only when it is taken until its owner shares more. Team calendars are
 open to members or restricted to groups. Events repeat at most once a day
 and can be changed for one occurrence, for one and all after it, or as a
 whole. Deleted ones can be restored for 30 days.
+
+The pages show a week or a month, on a phone as a list, with the calendars
+to switch on and off next to it. Times are in the person's zone; an event
+in another zone shows both. `/import` takes an `.ics` file of up to 10 MB,
+shows what is in it, and adds only events the calendar doesn't have yet.
+
+Everyone can have a mail before an event, also before one they can only
+read. tiny-auth sends it, so it needs the SMTP settings there and
+`TINY_STACK_SECRET`; the link in it uses `TINY_CALENDAR_PUBLIC_URL`. One
+that couldn't be sent within an hour is dropped.
+
+Tasks and invoices that are due, public holidays and who is away show in
+the week and the month and can be switched off one by one. They are read
+live from the other apps, as the person looking. Colleagues learn that
+someone is away, but not why. The holidays are those of the state in the
+person's pay model in tiny-time, or the nationwide ones.
+
+An event can be linked with contacts, deals and projects. Their pages then
+list it under "Events", for those who may read it.
+
+Everyone can subscribe to a calendar they see from another program, at a
+secret address (`/feed/{token}.ics`) that they make under "All calendars".
+It is read-only, shows what that person may see, and is shown only once.
+Google and Outlook on the web fetch it from the internet, Google sometimes
+only once a day. The address uses `TINY_CALENDAR_PUBLIC_URL`.
 
 ### REST API
 
@@ -775,15 +801,20 @@ whole. Deleted ones can be restored for 30 days.
 | GET/POST | `/api/v1/calendars` | Calendars the person sees, with their `access` / add a team calendar: `{"name", "color"?, "group_ids"?}` |
 | GET/PUT/DELETE | `/api/v1/calendars/{id}` | One calendar / rename or recolour / to the trash |
 | PUT    | `/api/v1/calendars/{id}/access` | `{"share": "busy" \| "read" \| "edit"}` for one's own, `{"group_ids"}` for a team calendar |
+| GET/POST/DELETE | `/api/v1/calendars/{id}/feed` | The person's own subscription, or `null` / make a secret address, shown in this answer only, in place of the one before / switch it off |
 | GET    | `/api/v1/entries?from=&to=&calendar_id=&zone=` | What is in the calendars, one entry per occurrence; taken time without details as `busy` |
-| POST   | `/api/v1/events` | Add an event: `{"title", "start", "end", "all_day"?, "zone"?, "repeat"?, "calendar_id"?, …}` |
+| POST   | `/api/v1/events` | Add an event: `{"title", "start", "end", "all_day"?, "zone"?, "repeat"?, "calendar_id"?, "reminder_minutes"?, "links"?, …}` |
 | GET/PUT/DELETE | `/api/v1/events/{id}` | One event / change / delete, with `scope` `all`, `one` or `following`, `occurrence` and `etag` |
 | GET    | `/api/v1/events/{id}/occurrences/{occurrence}` | One occurrence with its own time and details |
+| PUT    | `/api/v1/events/{id}/reminder` | The person's own reminder by mail: `{"minutes": 30}`, `null` for none, at most four weeks |
+| POST/DELETE | `/api/v1/events/{id}/links` | Link the event with a record or no longer: `{"target": "crm:contact:12"}`, also `crm:deal:…` and `projects:project:…`; `?target=` to remove |
+| GET    | `/api/v1/linked?target=` | Events about a record that the person may read, the next ones first |
 | GET    | `/api/v1/events/{id}/ics` | The event as an iCalendar file |
 | GET    | `/api/v1/trash` | Deleted events and calendars; `POST …/events/{id}/restore`, `…/calendars/{id}/restore` |
+| GET    | `/api/v1/search?q=` | Suite search endpoint (below) |
 
 MCP tools at `/mcp`: `list_calendars`, `list_entries`, `read_event`,
-`create_event`.
+`search_events`, `create_event`.
 
 ## Suite-wide search
 
@@ -942,6 +973,7 @@ Admins have all of them and grant them to groups in tiny-auth. tiny-orders is cl
 | GET    | `/api/v1/invoices/{id}/xrechnung.xml` | The e-invoice (ADR 41): CII to EN 16931 / XRechnung 3.0; 404 for drafts |
 | GET    | `/api/v1/invoices/{id}/invoice.pdf` | The invoice PDF (ADR 42): ZUGFeRD, PDF/A-3b with the XRechnung attached; 404 for drafts |
 | POST   | `/api/v1/invoices/{id}/send` | Send an issued invoice by email through the seller's tiny-crm mailbox (ADR 43): `{to?, include_xml?}`; logged on the invoice (`sends` in its detail) |
+| GET    | `/api/v1/dates?from=&to=` | For the calendar (ADR 82): issued invoices with an open amount by due date |
 | GET    | `/api/v1/contacts/{id}/orders` | Reverse link: orders for a CRM contact |
 | GET    | `/api/v1/contacts/{id}/invoices` | Reverse link: invoices for a CRM contact |
 
@@ -1009,6 +1041,11 @@ stacks.
 - **Notices to the admins** (ADR 77): `POST /api/v1/admin-notice`, only
   with the stack secret, mails a plain text to every admin in their
   language. tiny-mail uses it when a DNS record disappears.
+- **Notices to one person** (ADR 81): `POST /api/v1/user-notice`
+  (`{"user_id", "subject", "body"}`) mails a person by id, and
+  `GET /api/v1/users/{id}` returns their role, groups, language and time
+  zone. Both only with the stack secret. tiny-calendar uses them for
+  reminders.
 - **Fail closed**: if tiny-auth is unreachable, apps reject requests
   (401 API / redirect to login) — unlike data interop, which degrades
   gracefully. Health endpoints stay open for the app picker.

@@ -539,6 +539,27 @@ pub async fn notify_admins(state: &AppState, notice: &tiny_auth_api::AdminNotice
     Ok(sent)
 }
 
+/// A person with their groups and capabilities, as in a session.
+pub async fn person(state: &AppState, id: i64) -> Result<User, AppError> {
+    let mut user = db::get_user(&state.pool, id).await.map_err(|e| match e {
+        sqlx::Error::RowNotFound => AppError::NotFound("user not found".to_string()),
+        e => e.into(),
+    })?;
+    db::load_access(&state.pool, &mut user).await?;
+    Ok(user)
+}
+
+/// Mail one person a notice from another app. What it says is not logged.
+pub async fn notify_user(state: &AppState, notice: &tiny_auth_api::UserNotice) -> Result<(), AppError> {
+    let user = person(state, notice.user_id).await?;
+    if let Err(e) = state.mailer.send(&user.email, &notice.subject, &notice.body).await {
+        tracing::warn!(user_id = user.id, "sending a notice failed: {e}");
+        return Err(AppError::Unavailable("the notice could not be mailed".to_string()));
+    }
+    tracing::info!(target: "audit", log = "audit", event = "user.notice_sent", user_id = user.id);
+    Ok(())
+}
+
 /// Test helper: build a state with a dev-mode (logging) mailer.
 #[cfg(test)]
 pub fn test_state(pool: sqlx::SqlitePool) -> AppState {

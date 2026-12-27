@@ -119,6 +119,16 @@ async fn overdue_invoices_get_three_reminder_levels() {
     assert_eq!(overdue[0]["open_cents"], 83000);
     assert_eq!((overdue[0]["last_level"].as_i64(), overdue[0]["next_level"].as_i64()), (Some(0), Some(1)));
 
+    // The suite's dates (ADR 82) have it on the day it is due.
+    let (s, due) = call(reqwest::Method::GET, "/dates?from=2026-01-15&to=2026-01-15", Value::Null).await;
+    assert_eq!((s, due["app"].as_str()), (200, Some("orders")), "{due}");
+    assert_eq!(due["dates"].as_array().unwrap().len(), 1, "{due}");
+    let date = &due["dates"][0];
+    assert_eq!((date["kind"].as_str(), date["date"].as_str()), (Some("invoice"), Some("2026-01-15")));
+    assert!(date["title"].as_str().unwrap().ends_with(" · Acme GmbH"), "{date}");
+    assert_eq!(date["path"], format!("/invoices/{id}"));
+    assert_eq!(call(reqwest::Method::GET, "/dates?from=2026-01-16&to=2026-12-31", Value::Null).await.1["dates"], json!([]));
+
     // The invoice list links to the reminders with the count; the page
     // offers the first level.
     let list = http.get(format!("{base}/invoices")).send().await.unwrap().text().await.unwrap();
@@ -219,6 +229,7 @@ async fn overdue_invoices_get_three_reminder_levels() {
     assert_eq!(s, 200, "{v}");
     let (_, overdue) = call(reqwest::Method::GET, "/invoices/overdue", Value::Null).await;
     assert_eq!(overdue.as_array().unwrap().len(), 0);
+    assert_eq!(call(reqwest::Method::GET, "/dates?from=2026-01-15&to=2026-01-15", Value::Null).await.1["dates"], json!([]));
     let (s, v) = call(reqwest::Method::POST, &format!("/invoices/{id}/remind"), json!({})).await;
     assert_eq!((s, v["code"].as_str()), (400, Some("reminder-not-overdue")));
 }

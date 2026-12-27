@@ -26,7 +26,7 @@ use axum::response::{Html, IntoResponse, Response};
 use serde::Deserialize;
 use tiny_core::config::SuiteApp;
 use tiny_core::i18n::{resolve_locale, Tr};
-use tiny_core::search::{SearchResponse, SnippetPart};
+use tiny_core::search::{SearchHit, SearchResponse, SnippetPart};
 
 /// How long one app may take to answer.
 pub const TIMEOUT: Duration = Duration::from_millis(1500);
@@ -36,8 +36,9 @@ const DROPDOWN_PER_APP: i64 = 4;
 const PAGE_PER_APP: i64 = 25;
 /// Shortest query that is sent out.
 const MIN_CHARS: usize = 2;
-/// Apps that have no records to search (tiny-mail: until it shows mail).
-const NOT_SEARCHED: &[&str] = &["auth", "mail"];
+/// Apps without a search of their own: tiny-time, whose entries are
+/// private, and tiny-mail until it shows mail.
+const NOT_SEARCHED: &[&str] = &["auth", "time", "mail"];
 
 pub(crate) fn http() -> &'static reqwest::Client {
     static CLIENT: std::sync::OnceLock<reqwest::Client> = std::sync::OnceLock::new();
@@ -57,22 +58,30 @@ pub(crate) async fn get_json<T: serde::de::DeserializeOwned>(url: String, token:
     resp.json().await.ok()
 }
 
-/// An app's search answer. An app that turns the caller away (403: a
+/// The app is down, too slow, or answered with an error.
+#[derive(Debug)]
+pub struct NoAnswer;
+
+/// Asks a suite app's JSON API (`path` with its query) with the user's
+/// token, within [`TIMEOUT`]. An app that turns the caller away (403: a
 /// guest in an app not open to guests, plan permissions.md) has simply
-/// nothing for them; only a failure counts as "did not answer".
-async fn get_search(url: String, token: Option<&str>) -> Option<SearchResponse> {
-    let mut req = http().get(url);
+/// nothing for them, `None`; only a failure counts as no answer.
+pub async fn ask<T: serde::de::DeserializeOwned>(base: &str, path: &str, token: Option<&str>) -> Result<Option<T>, NoAnswer> {
+    if !tiny_core::availability::is_available(base).await {
+        return Err(NoAnswer);
+    }
+    let mut req = http().get(format!("{base}{path}"));
     if let Some(t) = token {
         req = req.bearer_auth(t);
     }
-    let resp = req.send().await.ok()?;
+    let resp = req.send().await.map_err(|_| NoAnswer)?;
     if resp.status() == reqwest::StatusCode::FORBIDDEN {
-        return Some(SearchResponse { app: String::new(), hits: Vec::new() });
+        return Ok(None);
     }
     if !resp.status().is_success() {
-        return None;
+        return Err(NoAnswer);
     }
-    resp.json().await.ok()
+    resp.json().await.map(Some).map_err(|_| NoAnswer)
 }
 
 /// One app's results, ready for the templates.
@@ -100,17 +109,15 @@ pub async fn fan_out(headers: &HeaderMap, q: &str, per_app: i64, tr: &Tr) -> (Ve
     let apps: Vec<SuiteApp> = tiny_core::config::suite_apps().into_iter().filter(|a| !NOT_SEARCHED.contains(&a.id)).collect();
     let mut set = tokio::task::JoinSet::new();
     for (i, app) in apps.iter().enumerate() {
-        let url = format!("{}/api/v1/search?q={}&limit={per_app}", app.url, tiny_core::web::urlencode(q));
+        let path = format!("/api/v1/search?q={}&limit={per_app}", tiny_core::web::urlencode(q));
         let base = app.url.clone();
         let token = token.clone();
         set.spawn(async move {
-            if !tiny_core::availability::is_available(&base).await {
-                return (i, None);
-            }
-            (i, get_search(url, token.as_deref()).await)
+            let answer = ask::<SearchResponse>(&base, &path, token.as_deref()).await;
+            (i, answer.ok().map(|r| r.map(|r| r.hits).unwrap_or_default()))
         });
     }
-    let mut answers: Vec<Option<SearchResponse>> = (0..apps.len()).map(|_| None).collect();
+    let mut answers: Vec<Option<Vec<SearchHit>>> = (0..apps.len()).map(|_| None).collect();
     while let Some(Ok((i, r))) = set.join_next().await {
         answers[i] = r;
     }
@@ -119,13 +126,12 @@ pub async fn fan_out(headers: &HeaderMap, q: &str, per_app: i64, tr: &Tr) -> (Ve
     for (app, answer) in apps.into_iter().zip(answers) {
         match answer {
             None => missing.push(app.name.to_string()),
-            Some(r) if r.hits.is_empty() => {}
-            Some(r) => groups.push(AppHits {
+            Some(hits) if hits.is_empty() => {}
+            Some(hits) => groups.push(AppHits {
                 id: app.id.to_string(),
                 name: app.name.to_string(),
                 icon: app.icon.to_string(),
-                hits: r
-                    .hits
+                hits: hits
                     .into_iter()
                     .map(|h| HitView {
                         target: format!("{}:{}:{}", app.id, h.kind, h.id),
@@ -251,7 +257,7 @@ pub async fn wiki_mentions(headers: HeaderMap, Query(query): Query<MentionsQuery
     render(MentionsTemplate { tr, pages })
 }
 
-fn render<T: Template>(t: T) -> Response {
+pub(crate) fn render<T: Template>(t: T) -> Response {
     match t.render() {
         Ok(html) => Html(html).into_response(),
         Err(e) => (axum::http::StatusCode::INTERNAL_SERVER_ERROR, format!("template error: {e}")).into_response(),

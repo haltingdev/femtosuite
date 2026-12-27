@@ -21,7 +21,8 @@ fn config() -> AuthConfig {
 
 /// Without their parameters, so that a signed-in request ends at the
 /// handler's door (400 or an empty answer) and asks no other app.
-const SIGNED_IN_ONLY: [&str; 5] = ["/web/search?q=", "/web/commands/pick", "/web/wiki-mentions", "/web/time-hours", "/web/attachments"];
+const SIGNED_IN_ONLY: [&str; 6] =
+    ["/web/search?q=", "/web/commands/pick", "/web/wiki-mentions", "/web/time-hours", "/web/attachments", "/web/linked-events"];
 
 #[tokio::test]
 async fn shared_routes_need_a_session_except_what_the_sign_in_page_uses() {

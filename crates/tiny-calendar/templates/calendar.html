@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% block title %}{{ title }} · Tiny Calendar{% endblock %}
+{% macro chip(e) %}
+{% if e.href.is_empty() %}<div class="cal-entry {{ e.class }} {{ e.room }}" style="{{ e.style }}">{% else %}<a class="cal-entry {{ e.class }} {{ e.room }}" style="{{ e.style }}" href="{{ e.href }}" title="{% if !e.time.is_empty() %}{{ e.time }}{{ e.until }} {% endif %}{{ e.title }}{% if !e.place.is_empty() %} · {{ e.place }}{% endif %} · {{ e.calendar }}">{% endif %}
+  {% if !e.time.is_empty() %}<span class="cal-time">{{ e.time }}<span class="cal-until">{{ e.until }}</span></span>{% endif %}
+  {% if !e.icon.is_empty() %}<svg class="suite-icon" role="img" aria-label="{{ e.calendar }}"><use href="/static/icons.svg#{{ e.icon }}"/></svg>{% endif %}
+  <span class="cal-title">{{ e.title }}</span>
+  {% if e.private %}<svg class="suite-icon" role="img" aria-label="{{ tr.t("event-private") }}"><use href="/static/icons.svg#i-lock"/></svg>{% endif %}
+  {% if !e.place.is_empty() %}<span class="cal-place">{{ e.place }}</span>{% endif %}
+{% if e.href.is_empty() %}</div>{% else %}</a>{% endif %}
+{% endmacro %}
+{% block content %}
+<div class="cal-bar">
+  <h1 class="title is-4">{{ title }}</h1>
+  {% if !week_number.is_empty() %}<span class="cal-week-number">{{ week_number }}</span>{% endif %}
+  <div class="cal-bar-actions">
+    <nav class="cal-step" aria-label="{{ tr.t("step-label") }}">
+      <a class="button is-small is-light" href="/{{ view }}?date={{ back }}" title="{{ tr.t("step-back") }}" aria-label="{{ tr.t("step-back") }}"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-chevron-left"/></svg></a>
+      <a class="button is-small is-light" href="/{{ view }}?date={{ today }}">{{ tr.t("step-today") }}</a>
+      <a class="button is-small is-light" href="/{{ view }}?date={{ forward }}" title="{{ tr.t("step-forward") }}" aria-label="{{ tr.t("step-forward") }}"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-chevron-right"/></svg></a>
+    </nav>
+    <nav class="suite-filter" aria-label="{{ tr.t("view-label") }}">
+      <a href="/week?date={{ date }}"{% if view == "week" %} aria-current="page"{% endif %}>{{ tr.t("view-week") }}</a>
+      <a href="/month?date={{ date }}"{% if view == "month" %} aria-current="page"{% endif %}>{{ tr.t("view-month") }}</a>
+    </nav>
+    {% if can_add %}<a class="button is-small is-link" href="/events/new?date={{ date }}&amp;view={{ view }}"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-plus"/></svg>{{ tr.t("event-add") }}</a>{% endif %}
+  </div>
+</div>
+<div class="cal-page">
+  <section class="suite-panel cal-main" aria-label="{{ title }}">
+    {% if !missing.is_empty() %}<p class="cal-nothing" role="status">{{ tr.t_var("dates-missing", "apps", missing.clone()) }}</p>{% endif %}
+    {% if nothing %}<p class="cal-nothing">{{ tr.t("nothing-here") }}</p>{% endif %}
+    {% if view == "week" %}
+    <div class="cal-week" style="--minutes:{{ minutes }}">
+      <div class="cal-hours" aria-hidden="true">{% for h in hours %}<span style="--t:{{ h.minute }}">{{ h.label }}</span>{% endfor %}</div>
+      {% for d in days %}
+      <section class="cal-day{% if d.is_today %} is-today{% endif %}{% if d.is_empty() %} is-empty{% endif %}">
+        <h2 class="cal-day-head"{% if d.is_today %} aria-current="date"{% endif %}><span class="cal-read">{{ d.long }}</span><span aria-hidden="true">{{ d.short }}</span> <span class="cal-number" aria-hidden="true">{{ d.number }}</span></h2>
+        <div class="cal-all-day">{% for e in d.all_day %}{% call chip(e) %}{% endfor %}{% for e in d.due %}{% call chip(e) %}{% endfor %}</div>
+        <div class="cal-clock">
+          {% if can_add %}{% for h in hours %}<a class="cal-slot" style="--t:{{ h.minute }}" href="/events/new?date={{ d.date }}&amp;time={{ h.label }}" tabindex="-1" aria-hidden="true"></a>{% endfor %}{% endif %}
+          {% for e in d.timed %}{% call chip(e) %}{% endfor %}
+        </div>
+      </section>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="cal-weekdays" aria-hidden="true">{% for w in weekdays %}<span>{{ w }}</span>{% endfor %}</div>
+    <div class="cal-month">
+      {% for d in days %}
+      <section class="cal-day{% if d.is_today %} is-today{% endif %}{% if d.outside %} is-outside{% endif %}{% if d.is_empty() %} is-empty{% endif %}">
+        <h2 class="cal-day-head"{% if d.is_today %} aria-current="date"{% endif %}><a href="/week?date={{ d.date }}" title="{{ tr.t("open-week") }}"><span class="cal-read">{{ d.long }}</span><span class="cal-narrow" aria-hidden="true">{{ d.short }}</span> <span class="cal-number" aria-hidden="true">{{ d.number }}</span></a></h2>
+        {% for e in d.all_day %}{% call chip(e) %}{% endfor %}
+        {% for e in d.timed %}{% call chip(e) %}{% endfor %}
+        {% for e in d.due %}{% call chip(e) %}{% endfor %}
+        {% if d.more > 0 %}<a class="cal-more" href="/week?date={{ d.date }}">{{ tr.t_var("more-entries", "count", d.more.clone()) }}</a>{% endif %}
+      </section>
+      {% endfor %}
+    </div>
+    {% endif %}
+  </section>
+  <form method="post" action="/shown" class="suite-panel cal-side" aria-labelledby="cal-side-title">
+    <header class="suite-panel-head">
+      <h2 class="suite-panel-title" id="cal-side-title">{{ tr.t("field-calendars") }}</h2>
+      {% if can_manage %}<div class="suite-panel-actions"><a class="button is-small is-light" href="/calendars/new" title="{{ tr.t("calendar-add") }}" aria-label="{{ tr.t("calendar-add") }}"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-plus"/></svg></a></div>{% endif %}
+    </header>
+    <input type="hidden" name="view" value="{{ view }}">
+    <input type="hidden" name="date" value="{{ date }}">
+    <div class="cal-toggles">
+      {% for t in own %}
+      <label class="cal-toggle"><input type="checkbox" name="cal_{{ t.id }}" value="1" style="accent-color:{{ t.color }}" data-submit-on-change{% if t.shown %} checked{% endif %}> <span>{{ t.label }}</span>{% if t.restricted %}<svg class="suite-icon" role="img" aria-label="{{ tr.t("team-restricted") }}"><use href="/static/icons.svg#i-lock"/></svg>{% endif %}</label>
+      {% endfor %}
+      {% if !colleagues.is_empty() %}
+      <h3 class="cal-toggles-head">{{ tr.t("colleagues") }}</h3>
+      {% for t in colleagues %}
+      <label class="cal-toggle"><input type="checkbox" name="cal_{{ t.id }}" value="1" style="accent-color:{{ t.color }}" data-submit-on-change{% if t.shown %} checked{% endif %}> <span>{{ t.label }}</span></label>
+      {% endfor %}
+      {% endif %}
+      {% if !layers.is_empty() %}
+      <h3 class="cal-toggles-head">{{ tr.t("layers") }}</h3>
+      {% for l in layers %}
+      <label class="cal-toggle"><input type="checkbox" name="layer_{{ l.key }}" value="1" data-submit-on-change{% if l.shown %} checked{% endif %}> <svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#{{ l.icon }}"/></svg><span>{{ l.label }}</span></label>
+      {% endfor %}
+      {% endif %}
+      <noscript><button type="submit" class="button is-small is-light">{{ tr.t("toggles-apply") }}</button></noscript>
+    </div>
+  </form>
+</div>
+{% endblock %}

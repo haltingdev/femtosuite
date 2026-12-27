@@ -9,6 +9,7 @@
 pub mod access;
 pub mod api;
 pub mod clock;
+pub mod dates;
 pub mod db;
 pub mod holidays;
 pub mod i18n;

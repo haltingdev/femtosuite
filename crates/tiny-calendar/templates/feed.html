@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}{{ tr.t_var("feed-heading", "name", label.as_str()) }} · Tiny Calendar{% endblock %}
+{% block content %}
+<p class="mb-4"><a href="/calendars" class="has-text-grey">&larr; {{ tr.t("nav-calendars") }}</a></p>
+<h1 class="title is-4">{{ tr.t_var("feed-heading", "name", label.as_str()) }}</h1>
+<section class="suite-panel" aria-labelledby="feed-title">
+  <header class="suite-panel-head"><h2 class="suite-panel-title" id="feed-title">{{ tr.t("feed-address") }}</h2></header>
+  <div class="suite-panel-body cal-feed">
+    <p>{{ tr.t("feed-intro") }} {{ contents }}</p>
+    {% if !url.is_empty() %}
+    <div class="field" role="status">
+      <label class="label" for="feed-url">{{ tr.t("feed-new") }}</label>
+      <div class="cal-feed-url">
+        <input class="input" id="feed-url" value="{{ url }}" readonly spellcheck="false" aria-describedby="feed-once" data-select>
+        <button type="button" class="button is-link" hidden data-copy="{{ url }}" data-copied="{{ tr.t("feed-copied") }}">{{ tr.t("feed-copy") }}</button>
+        <a class="button is-light" href="{{ app_url }}">{{ tr.t("feed-open") }}</a>
+      </div>
+      <p class="help" id="feed-once">{{ tr.t("feed-once") }}</p>
+    </div>
+    {% else if exists %}
+    <p>{{ tr.t_var("feed-made", "date", created.as_str()) }} {% if used.is_empty() %}{{ tr.t("feed-unused") }}{% else %}{{ tr.t_var("feed-used", "date", used.as_str()) }}{% endif %} {{ tr.t("feed-lost") }}</p>
+    {% endif %}
+    <div class="cal-feed-url">
+      <form method="post" action="/calendars/{{ id }}/feed" class="inline-form"{% if exists %} data-confirm="{{ tr.t("feed-replace-confirm") }}"{% endif %}>
+        <button type="submit" class="button {% if exists %}is-light{% else %}is-link{% endif %}">{% if exists %}{{ tr.t("feed-replace") }}{% else %}{{ tr.t("feed-create") }}{% endif %}</button>
+      </form>
+      {% if exists %}
+      <form method="post" action="/calendars/{{ id }}/feed/delete" class="inline-form" data-confirm="{{ tr.t("feed-remove-confirm") }}">
+        <button type="submit" class="button is-danger is-light">{{ tr.t("feed-remove") }}</button>
+      </form>
+      {% endif %}
+    </div>
+  </div>
+</section>
+<section class="suite-panel" aria-labelledby="feed-how">
+  <header class="suite-panel-head"><h2 class="suite-panel-title" id="feed-how">{{ tr.t("feed-how") }}</h2></header>
+  <div class="suite-panel-body">
+    <dl class="cal-facts mt-0">
+      <div><dt>{{ tr.t("feed-apple") }}</dt><dd>{{ tr.t("feed-apple-how") }}</dd></div>
+      <div><dt>{{ tr.t("feed-google") }}</dt><dd>{{ tr.t("feed-google-how") }}</dd></div>
+      <div><dt>{{ tr.t("feed-outlook") }}</dt><dd>{{ tr.t("feed-outlook-how") }}</dd></div>
+      <div><dt>{{ tr.t("feed-thunderbird") }}</dt><dd>{{ tr.t("feed-thunderbird-how") }}</dd></div>
+    </dl>
+    <p class="help mt-4">{{ tr.t("feed-readonly") }}</p>
+  </div>
+</section>
+{% endblock %}

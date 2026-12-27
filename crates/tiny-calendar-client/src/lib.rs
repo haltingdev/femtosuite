@@ -96,6 +96,20 @@ impl TinyCalendarClient {
         self.send::<Option<()>>(self.http.delete(self.url(&format!("/api/v1/calendars/{id}")))).await.map(|_| ())
     }
 
+    /// The person's own subscription to a calendar, if there is one.
+    pub async fn get_feed(&self, id: i64) -> Result<Option<Feed>, ApiError> {
+        self.send(self.http.get(self.url(&format!("/api/v1/calendars/{id}/feed")))).await
+    }
+
+    /// Make a secret address to subscribe to. The one before stops working.
+    pub async fn create_feed(&self, id: i64) -> Result<Feed, ApiError> {
+        self.send(self.http.post(self.url(&format!("/api/v1/calendars/{id}/feed")))).await
+    }
+
+    pub async fn remove_feed(&self, id: i64) -> Result<(), ApiError> {
+        self.send::<Option<()>>(self.http.delete(self.url(&format!("/api/v1/calendars/{id}/feed")))).await.map(|_| ())
+    }
+
     // ---- Events ----
 
     /// What is in the calendars within a window, by start.
@@ -123,6 +137,31 @@ impl TinyCalendarClient {
 
     pub async fn delete_event(&self, id: i64, target: &Target) -> Result<(), ApiError> {
         self.send::<Option<()>>(self.http.delete(self.url(&format!("/api/v1/events/{id}"))).query(target)).await.map(|_| ())
+    }
+
+    /// The person's own reminder of an event they can read.
+    pub async fn set_reminder(&self, id: i64, reminder: &Reminder) -> Result<Reminder, ApiError> {
+        self.send(self.http.put(self.url(&format!("/api/v1/events/{id}/reminder"))).json(reminder)).await
+    }
+
+    // ---- Links with records of other apps ----
+
+    /// Link an event with a contact, a deal or a project.
+    pub async fn add_link(&self, id: i64, target: &LinkTarget) -> Result<(), ApiError> {
+        self.send::<Option<()>>(self.http.post(self.url(&format!("/api/v1/events/{id}/links"))).json(target)).await.map(|_| ())
+    }
+
+    pub async fn remove_link(&self, id: i64, target: &LinkTarget) -> Result<(), ApiError> {
+        self.send::<Option<()>>(self.http.delete(self.url(&format!("/api/v1/events/{id}/links"))).query(target)).await.map(|_| ())
+    }
+
+    /// The events about a record.
+    pub async fn linked(&self, target: &LinkTarget) -> Result<LinkedEvents, ApiError> {
+        self.send(self.http.get(self.url("/api/v1/linked")).query(target)).await
+    }
+
+    pub async fn search(&self, params: &tiny_core::search::SearchParams) -> Result<tiny_core::search::SearchResponse, ApiError> {
+        self.send(self.http.get(self.url("/api/v1/search")).query(params)).await
     }
 
     // ---- Trash ----

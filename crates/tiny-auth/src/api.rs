@@ -36,7 +36,9 @@ pub fn router() -> Router<AppState> {
         .route("/me/locale", put(set_my_locale))
         .route("/commands", get(commands))
         .route("/users", get(list_users))
+        .route("/users/{id}", get(user_for_apps))
         .route("/admin-notice", post(admin_notice))
+        .route("/user-notice", post(user_notice))
         .route("/admin/users", get(admin_users))
         .route("/admin/users/{id}", put(admin_update_user).delete(admin_remove_user))
         .route("/admin/users/{id}/revoke-sessions", post(admin_revoke_sessions))
@@ -199,6 +201,35 @@ async fn admin_notice(
         return Err(AppError::bad_request("a notice needs a subject of one line and a text, for each language"));
     }
     Ok(Json(tiny_auth_api::NoticeSent { sent: service::notify_admins(&state, &notice).await? }))
+}
+
+/// One person as their own session has them, with role and groups, so
+/// that a job without a session can decide what they may see (ADR 81).
+/// Only with the stack secret; the meeting link stays theirs.
+async fn user_for_apps(State(state): State<AppState>, headers: HeaderMap, Path(id): Path<i64>) -> Result<Json<User>, AppError> {
+    if !state.config.stack_caller(&headers) {
+        return Err(AppError::Unauthorized("only for the stack's apps".to_string()));
+    }
+    let mut user = service::person(&state, id).await?;
+    user.meeting_url = None;
+    Ok(Json(user))
+}
+
+/// Mail one person a notice from another app (ADR 81). The app names the
+/// person, not an address, so it can't write to strangers.
+async fn user_notice(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(notice): Json<tiny_auth_api::UserNotice>,
+) -> Result<Json<tiny_auth_api::NoticeSent>, AppError> {
+    if !state.config.stack_caller(&headers) {
+        return Err(AppError::Unauthorized("only for the stack's apps".to_string()));
+    }
+    if !notice.is_valid() {
+        return Err(AppError::bad_request("a notice needs a subject of one line and a text"));
+    }
+    service::notify_user(&state, &notice).await?;
+    Ok(Json(tiny_auth_api::NoticeSent { sent: 1 }))
 }
 
 async fn request_link(

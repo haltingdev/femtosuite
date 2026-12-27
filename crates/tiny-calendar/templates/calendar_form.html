@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}{{ heading }} · Tiny Calendar{% endblock %}
+{% block content %}
+<div class="ticket-header mb-4">
+  <h1 class="title is-4 mb-0">{{ heading }}</h1>
+  {% if let Some(id) = id %}{% if !personal %}
+  <form method="post" action="/calendars/{{ id }}/delete" class="inline-form" data-confirm="{{ tr.t("calendar-delete-confirm") }}">
+    <button type="submit" class="button is-small is-danger is-light"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-trash"/></svg>{{ tr.t("button-delete") }}</button>
+  </form>
+  {% endif %}{% endif %}
+</div>
+<section class="suite-panel" aria-label="{{ heading }}">
+  <form method="post" action="{% if let Some(id) = id %}/calendars/{{ id }}{% else %}/calendars{% endif %}" class="cal-form">
+    {% if !error.is_empty() %}<p class="notification is-danger is-light py-2 px-3 mb-0" role="alert">{{ error }}</p>{% endif %}
+    {% if !personal %}
+    <div class="field">
+      <label class="label" for="c-name">{{ tr.t("table-name") }}</label>
+      <input class="input" id="c-name" name="name" value="{{ name }}" required maxlength="100" autocomplete="off">
+    </div>
+    {% endif %}
+    <div class="field">
+      <label class="label" for="c-color">{{ tr.t("field-color") }}</label>
+      <input class="cal-color" type="color" id="c-color" name="color" value="{{ color }}">
+    </div>
+    {% if personal %}
+    <fieldset class="field">
+      <legend class="label">{{ tr.t("share-legend") }}</legend>
+      {% for s in shares %}<label class="access-check"><input type="radio" name="share" value="{{ s.value }}"{% if s.checked %} checked{% endif %}> {{ s.label }}</label>{% endfor %}
+      <p class="help">{{ tr.t("share-help") }}</p>
+    </fieldset>
+    {% else %}
+    <fieldset class="field">
+      <legend class="label">{{ tr.t("team-legend") }}</legend>
+      {% if directory_missing %}
+      <p class="help">{{ tr.t("team-no-directory") }}</p>
+      {% else %}
+      <input type="hidden" name="groups" value="1">
+      {% for g in groups %}<label class="access-check"><input type="checkbox" name="group_{{ g.id }}" value="1"{% if g.checked %} checked{% endif %}> {{ g.name }}</label>{% endfor %}
+      <p class="help">{% if groups.is_empty() %}{{ tr.t("team-no-groups") }}{% else %}{{ tr.t("team-help") }}{% endif %}</p>
+      {% endif %}
+    </fieldset>
+    {% endif %}
+    <div class="buttons mb-0">
+      <button type="submit" class="button is-link">{{ tr.t("button-save") }}</button>
+      <a class="button is-light" href="/calendars">{{ tr.t("button-cancel") }}</a>
+    </div>
+  </form>
+</section>
+{% endblock %}

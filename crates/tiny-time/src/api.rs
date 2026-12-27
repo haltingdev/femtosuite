@@ -53,6 +53,7 @@ pub fn router() -> Router<AppState> {
         .route("/statements/{user}/{month}/reopen", post(reopen_month))
         .route("/team", get(team))
         .route("/holidays", get(list_holidays))
+        .route("/dates", get(dates))
 }
 
 fn me(c: &CallerExt) -> AppResult<Me> {
@@ -451,6 +452,15 @@ async fn team(State(state): State<AppState>, c: CallerExt, headers: HeaderMap) -
     let (names, today) = context_parts(&state, &c, &headers).await;
     let ctx = pay::Context { names: &names, today, no_project: crate::i18n::tr_en().t("row-no-project") };
     Ok(Json(pay::team(&state.pool, &me, &ctx).await?))
+}
+
+/// The suite's dates (ADR 82): public holidays and who is away.
+async fn dates(
+    State(state): State<AppState>,
+    c: CallerExt,
+    Query(params): Query<tiny_core::dates::DatesParams>,
+) -> AppResult<Json<tiny_core::dates::DatesResponse>> {
+    Ok(Json(crate::dates::dates(&state, &me(&c)?, &params).await?))
 }
 
 #[derive(serde::Deserialize)]

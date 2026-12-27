@@ -53,6 +53,12 @@ mail.{$TINY_DOMAIN} {
 	reverse_proxy mail:3007
 }
 
+# Also serves calendars to subscribe to (/feed/…, ADR 83), whose address is the key.
+calendar.{$TINY_DOMAIN} {
+	import common
+	reverse_proxy calendar:3008
+}
+
 orders.{$TINY_DOMAIN} {
 	import common
 	reverse_proxy orders:3002

@@ -69,6 +69,7 @@ pub fn previous_stack_secret_from_env() -> Option<String> {
 }
 
 /// A Tiny suite app, as shown in the shared app picker (tiny-ui).
+#[derive(Debug, Clone)]
 pub struct SuiteApp {
     /// Short id, e.g. `crm` — also the `TINY_<ID>_URL` env suffix.
     pub id: &'static str,
@@ -103,6 +104,7 @@ pub const SUITE_APPS: &[(&str, &str, &str, &str)] = &[
     ("files", "Files", "http://127.0.0.1:3006", "i-folder"),
     ("time", "Time", "http://127.0.0.1:3004", "i-clock"),
     ("mail", "Mail", "http://127.0.0.1:3007", "i-mail"),
+    ("calendar", "Calendar", "http://127.0.0.1:3008", "i-calendar"),
 ];
 
 /// Each app's settings page (plan settings.md): `(app id, path, who may

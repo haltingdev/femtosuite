@@ -15,6 +15,9 @@ const NEGATIVE_TTL: Duration = Duration::from_secs(5);
 /// dropped first, then the whole cache is cleared (it only saves calls).
 const MAX_CACHE_ENTRIES: usize = 10_000;
 
+/// How long to wait for a notice to be mailed; longer than the mail
+/// server gets.
+const NOTICE_TIMEOUT: Duration = Duration::from_secs(90);
 /// How often apps re-read the org settings from tiny-auth.
 const ORG_REFRESH: Duration = Duration::from_secs(60);
 
@@ -297,6 +300,41 @@ impl AuthClient {
             return Err(ApiError::Status { status: status.as_u16(), body });
         }
         resp.json::<tiny_auth_api::NoticeSent>().await.map(|n| Some(n.sent)).map_err(|e| ApiError::Decode(e.to_string()))
+    }
+
+    /// One person with role, groups, language and time zone, read with
+    /// the stack secret (ADR 81): what a job needs to act for someone who
+    /// isn't there. 404 when they are gone; `Ok(None)` when auth is off
+    /// or no secret is set.
+    pub async fn user(&self, id: i64) -> Result<Option<tiny_auth_api::User>, ApiError> {
+        let Some(secret) = self.stack_secret.as_deref().filter(|s| !s.is_empty() && self.enabled) else {
+            return Ok(None);
+        };
+        let req = self.http.get(format!("{}/api/v1/users/{id}", self.base_url)).bearer_auth(secret);
+        Self::answer(req).await?.json().await.map(Some).map_err(|e| ApiError::Decode(e.to_string()))
+    }
+
+    /// Mail one person a notice, through tiny-auth (ADR 81). A `Status`
+    /// error means that it wasn't mailed; after a `Transport` error
+    /// nobody knows. `Ok(false)` when auth is off or no secret is set.
+    pub async fn notify_user(&self, notice: &tiny_auth_api::UserNotice) -> Result<bool, ApiError> {
+        let Some(secret) = self.stack_secret.as_deref().filter(|s| !s.is_empty() && self.enabled) else {
+            return Ok(false);
+        };
+        let req = self.http.post(format!("{}/api/v1/user-notice", self.base_url)).bearer_auth(secret).json(notice);
+        // tiny-auth answers when the mail server has, which can take a
+        // while.
+        Self::answer(req.timeout(NOTICE_TIMEOUT)).await.map(|_| true)
+    }
+
+    async fn answer(req: reqwest::RequestBuilder) -> Result<reqwest::Response, ApiError> {
+        let resp = req.send().await.map_err(|e| ApiError::Transport(e.to_string()))?;
+        let status = resp.status();
+        if !status.is_success() {
+            let body = resp.text().await.unwrap_or_default();
+            return Err(ApiError::Status { status: status.as_u16(), body });
+        }
+        Ok(resp)
     }
 
     /// The org settings (plan settings.md): a public read, no secret

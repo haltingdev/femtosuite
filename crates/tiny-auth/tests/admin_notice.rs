@@ -69,3 +69,39 @@ async fn a_notice_that_reached_nobody_is_an_error() {
     let auth = tiny_auth_client::AuthClient::new(&base, &base).with_stack_secret(STACK);
     assert!(auth.notify_admins(&notice()).await.is_err(), "the asking app has to try again");
 }
+
+/// One person (ADR 81): by id, never by address.
+#[tokio::test]
+async fn a_person_is_mailed_by_id_and_only_by_the_stack() {
+    let (base, pool) = boot("user", Mailer::dev()).await;
+    sqlx::query("UPDATE users SET meeting_url = 'https://meet.example.com/a', time_zone = 'Europe/Berlin' WHERE id = 1")
+        .execute(&pool)
+        .await
+        .unwrap();
+    sqlx::query("INSERT INTO groups (id, name) VALUES (7, 'Office')").execute(&pool).await.unwrap();
+    sqlx::query("INSERT INTO group_members (group_id, user_id) VALUES (7, 1)").execute(&pool).await.unwrap();
+    let auth = tiny_auth_client::AuthClient::new(&base, &base).with_stack_secret(STACK);
+    let user = auth.user(1).await.unwrap().unwrap();
+    assert_eq!((user.role.as_str(), user.groups.as_slice(), user.time_zone.as_deref()), ("admin", &[7][..], Some("Europe/Berlin")));
+    assert_eq!((user.locale.as_deref(), user.meeting_url), (Some("de"), None), "the meeting link is theirs alone");
+    let notice = |user_id, subject: &str| tiny_auth_api::UserNotice { user_id, subject: subject.into(), body: "x".into() };
+    assert!(auth.notify_user(&notice(3, "Hello")).await.unwrap());
+    for (user_id, subject, status) in [(99, "Hello", 404), (3, "a\r\nBcc: x@example.com", 400), (3, " ", 400)] {
+        match auth.notify_user(&notice(user_id, subject)).await {
+            Err(tiny_core::http::ApiError::Status { status: s, .. }) => assert_eq!(s, status, "{subject}"),
+            other => panic!("{other:?}"),
+        }
+    }
+
+    let http = reqwest::Client::new();
+    for token in ["", "wrong"] {
+        let get = http.get(format!("{base}/api/v1/users/1")).bearer_auth(token);
+        assert_eq!(get.send().await.unwrap().status(), 401);
+        let post = http.post(format!("{base}/api/v1/user-notice")).bearer_auth(token).json(&notice(3, "Hello"));
+        assert_eq!(post.send().await.unwrap().status(), 401);
+    }
+
+    let (base, _pool) = boot("user-failed", Mailer::disabled()).await;
+    let auth = tiny_auth_client::AuthClient::new(&base, &base).with_stack_secret(STACK);
+    assert!(auth.notify_user(&notice(3, "Hello")).await.is_err());
+}

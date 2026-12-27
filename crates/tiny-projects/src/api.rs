@@ -50,6 +50,7 @@ pub fn router() -> Router<AppState> {
         .route("/tasks/{id}", get(get_task).put(update_task).delete(delete_task))
         .route("/tasks/{id}/status", axum::routing::post(set_task_status))
         .route("/search", get(search))
+        .route("/dates", get(dates))
         .route("/commands", get(commands))
 }
 
@@ -88,6 +89,25 @@ async fn commands(c: CallerExt, Query(params): Query<tiny_core::commands::Comman
         params.lang.as_deref(),
         specs,
     ))
+}
+
+/// The suite's dates (ADR 82): open tasks on the day they are due.
+async fn dates(
+    State(state): State<AppState>,
+    c: CallerExt,
+    Query(params): Query<tiny_core::dates::DatesParams>,
+) -> AppResult<Json<tiny_core::dates::DatesResponse>> {
+    use tiny_core::dates::{DatesResponse, SuiteDate, TASK};
+    let (from, to) = params.window()?;
+    let tasks = reader(&state, &c).await?.list_due(&from.to_string(), &to.to_string()).await?;
+    let date = |t: Task| SuiteDate {
+        kind: TASK.into(),
+        date: t.due_date.unwrap_or_default(),
+        title: t.title,
+        half_day: false,
+        path: Some(format!("/tasks/{}/edit", t.id)),
+    };
+    Ok(Json(DatesResponse { app: "projects".into(), dates: tasks.into_iter().map(date).collect() }))
 }
 
 async fn search(

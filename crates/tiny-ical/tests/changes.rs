@@ -235,3 +235,16 @@ fn rules_for_the_form() {
     let s = Series::new("x", &titled(""), &when, Some(&Repeat::Custom(text)), now()).unwrap();
     assert_eq!(in_2026(&s)[..3], ["06-30 09:00", "07-31 09:00", "08-31 09:00"]);
 }
+
+#[test]
+fn one_private_occurrence_makes_the_series_private() {
+    let start = "UID:a\nDTSTART;TZID=Europe/Berlin:20260504T090000\nDURATION:PT1H";
+    let file = |class: &str| {
+        let text = format!(
+            "BEGIN:VCALENDAR\nBEGIN:VEVENT\n{start}\nRRULE:FREQ=WEEKLY\nEND:VEVENT\nBEGIN:VEVENT\n{start}\nRECURRENCE-ID;TZID=Europe/Berlin:20260504T090000\nCLASS:{class}\nEND:VEVENT\nEND:VCALENDAR\n"
+        );
+        Series::parse(&text).unwrap()
+    };
+    assert!(file("PRIVATE").is_private());
+    assert!(!file("PUBLIC").is_private());
+}

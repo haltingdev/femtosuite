@@ -133,6 +133,11 @@ search-kind-quote = Angebot
 search-kind-page = Wiki-Seite
 search-kind-file = Datei
 search-kind-folder = Ordner
+search-kind-event = Termin
+linked-events-heading = Termine
+linked-events-add = Neuer Termin
+linked-events-empty = In deinen Kalendern gibt es dazu noch keinen Termin.
+linked-events-repeats = Wiederholt sich
 wiki-mentions-heading = Im Wiki
 
 # Panel „Stunden“ aus Tiny Time (Projekte, CRM)

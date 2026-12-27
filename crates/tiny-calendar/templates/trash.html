@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}{{ tr.t("nav-trash") }} · Tiny Calendar{% endblock %}
+{% block content %}
+<h1 class="title is-4">{{ tr.t("nav-trash") }}</h1>
+<p class="has-text-grey mb-4">{{ tr.t_var("trash-intro", "days", days.as_str()) }}</p>
+{% if !error.is_empty() %}<p class="notification is-danger is-light py-2 px-3" role="alert">{{ error }}</p>{% endif %}
+<section class="suite-panel" aria-label="{{ tr.t("nav-trash") }}">
+  {% if rows.is_empty() %}
+  <p class="suite-empty">{{ tr.t("trash-empty") }}</p>
+  {% else %}
+  <div class="table-container">
+    <table class="table is-fullwidth is-hoverable suite-cards">
+      <thead><tr>
+        <th scope="col">{{ tr.t("table-title") }}</th>
+        <th scope="col">{{ tr.t("field-calendar") }}</th>
+        <th scope="col">{{ tr.t("field-deleted") }}</th>
+        <th scope="col"><span class="cal-read">{{ tr.t("table-actions") }}</span></th>
+      </tr></thead>
+      <tbody>
+        {% for r in rows %}
+        <tr>
+          <td>{{ r.title }}</td>
+          <td>{{ r.place }}</td>
+          <td>{{ r.deleted }}</td>
+          <td class="actions-cell"><form method="post" action="{{ r.action }}" class="inline-form"><button type="submit" class="button is-small is-light" aria-label="{{ tr.t_var("trash-restore-named", "name", r.title.as_str()) }}"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-rotate-ccw"/></svg>{{ tr.t("trash-restore") }}</button></form></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+</section>
+{% endblock %}

@@ -94,6 +94,15 @@ pub async fn list_overdue(pool: &SqlitePool, limit: i64) -> Result<Vec<Task>, sq
     .await
 }
 
+/// Open tasks due in a window, both days included.
+pub async fn list_due(pool: &SqlitePool, from: &str, to: &str) -> Result<Vec<Task>, sqlx::Error> {
+    sqlx::query_as("SELECT * FROM tasks WHERE due_date BETWEEN ? AND ? AND status != 'done' ORDER BY due_date, id")
+        .bind(from)
+        .bind(to)
+        .fetch_all(pool)
+        .await
+}
+
 pub async fn get_task(pool: &SqlitePool, id: i64) -> Result<Task, sqlx::Error> {
     sqlx::query_as("SELECT * FROM tasks WHERE id = ?").bind(id).fetch_one(pool).await
 }

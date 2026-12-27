@@ -15,8 +15,8 @@ can't be added to a history afterwards.
 ## Decision
 
 - **A new app, `tiny-calendar`** (port 3008), with contract and client
-  crates. For now it has a REST API and MCP, no pages. Until it has them
-  it is not in the app picker and not in the container files.
+  crates, a REST API and MCP. Its pages are in
+  [ADR 80](0080-calendar-pages.md).
 - **A personal calendar** is made on a person's first visit. Its owner
   shares it as `busy` (the default), `read` or `edit`. **Admins get no
   more than any colleague**; this deviates from ADR 37, where they see

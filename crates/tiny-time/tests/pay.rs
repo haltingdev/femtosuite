@@ -33,7 +33,11 @@ async fn fake_auth() -> String {
             "time_zone": "Europe/Berlin"},
             "expires_at": "2099-01-01T00:00:00Z"})))
     }
-    let app = axum::Router::new().route("/api/v1/session", get(session));
+    // User 5 has no account any more.
+    let users = || async {
+        axum::Json(json!([{"id": 1, "email": "u1@example.com", "name": "User 1"}, {"id": 3, "email": "u3@example.com", "name": ""}]))
+    };
+    let app = axum::Router::new().route("/api/v1/session", get(session)).route("/api/v1/users", get(users));
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();
     tokio::spawn(async move {
@@ -67,12 +71,18 @@ struct World {
 
 impl World {
     async fn start(name: &str) -> World {
+        Self::start_with(name, None).await
+    }
+
+    /// With the stack secret tiny-time learns the names of people.
+    async fn start_with(name: &str, secret: Option<&str>) -> World {
         let auth_url = fake_auth().await;
         let db = std::env::temp_dir().join(format!("tiny-time-pay-{name}-{}.db", std::process::id()));
         let _ = std::fs::remove_file(&db);
         let pool = tiny_core::db::init_pool(&format!("sqlite:{}", db.display()), tiny_time::migrator()).await.unwrap();
         let state = tiny_time::AppState::new(pool, fake_projects().await);
         let auth = tiny_auth_client::AuthClient::new(&auth_url, &auth_url);
+        let auth = if let Some(secret) = secret { auth.with_stack_secret(secret) } else { auth };
         let (addr, _h) = tiny_time::spawn_ephemeral_with_auth(state, auth).await.unwrap();
         let http = reqwest::Client::builder().redirect(reqwest::redirect::Policy::none()).build().unwrap();
         World { base: format!("http://{addr}"), http }
@@ -298,4 +308,46 @@ async fn working_time_sheet_and_who_sees_it() {
     let (s, csv) = w.get(PAYROLL, "/api/v1/worktime/3/2026-11/csv").await;
     assert_eq!(s, 200);
     assert!(csv.contains("2026-11-03,00:00,04:00,0:00,4.00,9:00,rest under 11 h"), "{csv}");
+}
+
+/// The suite's dates (ADR 82): that someone is away is for every
+/// colleague, why they are is not.
+#[tokio::test]
+async fn colleagues_learn_who_is_away_and_never_why() {
+    const STACK: &str = "test-stack-secret-0123456789-0123456789";
+    let w = World::start_with("dates", Some(STACK)).await;
+    for absence in [
+        json!({"user_id": 3, "from": "2026-11-05", "to": "2026-11-06", "kind": "sick", "note": "Grippe"}),
+        json!({"user_id": 3, "from": "2026-11-09", "kind": "vacation", "half_day": true, "note": "Umzug"}),
+        json!({"user_id": 5, "from": "2026-11-05", "kind": "overtime_off"}),
+    ] {
+        assert_eq!(w.send(ADMIN, Method::POST, "/api/v1/absences", absence).await.0, 200);
+    }
+    let november = "/api/v1/dates?from=2026-11-01&to=2026-11-30&lang=de";
+    let away = |date: &str| json!({"kind": "absence", "date": date, "title": "u3@example.com"});
+    let mut half = away("2026-11-09");
+    half["half_day"] = json!(true);
+    // The very same for everyone, with nothing else in it. Who has no
+    // account any more isn't away.
+    for token in [OLE, MARA, LEAD, PAYROLL, ADMIN] {
+        assert_eq!(w.json(token, november).await["dates"], json!([away("2026-11-05"), away("2026-11-06"), half]), "{token:.1}");
+        let (_, text) = w.get(token, november).await;
+        assert!(!["sick", "vacation", "overtime", "Grippe", "Umzug", "note"].iter().any(|t| text.contains(t)), "{text}");
+    }
+    assert_eq!(w.get(GUEST, november).await.0, 403);
+    assert_eq!(w.json(STACK, november).await["dates"], json!([]), "absences are for people, not for other apps");
+
+    // Holidays in the person's own state from the day it holds, in the
+    // language asked for.
+    let model = json!({"user_id": 5, "valid_from": "2026-06-01", "kind": "fixed", "monthly_salary_cents": 300000,
+        "weekly_minutes": 2400, "state": "BY"});
+    let (s, v) = w.send(ADMIN, Method::POST, "/api/v1/pay-models", model).await;
+    assert_eq!(s, 200, "{v}");
+    let titles = |v: Value| v["dates"].as_array().unwrap().iter().map(|d| d["title"].as_str().unwrap().to_string()).collect::<Vec<_>>();
+    let all_saints = "/api/v1/dates?from=2026-11-01&to=2026-11-01";
+    assert_eq!(titles(w.json(OLE, &format!("{all_saints}&lang=de")).await), ["Allerheiligen"]);
+    assert_eq!(titles(w.json(OLE, &format!("{all_saints}&lang=en")).await), ["All Saints' Day"]);
+    assert_eq!(titles(w.json(MARA, all_saints).await), [""; 0]);
+    let epiphany = "/api/v1/dates?from=2026-01-06&to=2026-01-06";
+    assert_eq!(titles(w.json(OLE, epiphany).await), [""; 0], "before the model");
 }

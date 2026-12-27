@@ -818,6 +818,21 @@ pub async fn overdue_invoices(pool: &SqlitePool, today: &str) -> Result<Vec<Invo
     .await
 }
 
+/// Issued invoices with an open amount that are due in a window, both
+/// days included.
+pub async fn invoices_due(pool: &SqlitePool, from: &str, to: &str) -> Result<Vec<Invoice>, sqlx::Error> {
+    sqlx::query_as(
+        "SELECT i.* FROM invoices i JOIN invoice_balances b ON b.invoice_id = i.id
+         WHERE i.kind = 'invoice' AND i.status = 'sent' AND i.due_date BETWEEN ?1 AND ?2
+           AND i.amount_cents - b.credited_cents - b.paid_cents > 0
+         ORDER BY i.due_date, i.id",
+    )
+    .bind(from)
+    .bind(to)
+    .fetch_all(pool)
+    .await
+}
+
 /// The highest reminder level sent successfully per invoice, and when.
 pub async fn reminder_levels(pool: &SqlitePool, ids: &[i64]) -> Result<std::collections::HashMap<i64, (i64, String)>, sqlx::Error> {
     if ids.is_empty() {

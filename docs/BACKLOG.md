@@ -392,7 +392,8 @@ ADR 57, have shipped).
   and stop the timer, answer a ticket. No native apps for now.
 - [ ] **Email notifications**: when a task or ticket is assigned to
   someone, and when their task is due; each person can turn them off.
-  Wiki mentions can use the same service later.
+  Wiki mentions can use the same service later. tiny-auth has the call
+  that mails a person by id (ADR 81).
 - [ ] **Full data export** for admins: one ZIP with every app's records
   (CSV and JSON), the wiki as Markdown, and all files and invoices.
 - [ ] **Contact form** in tiny-crm: a public form to link or embed that
@@ -411,8 +412,18 @@ ADR 57, have shipped).
   suite's due dates and absences in one view, a feed, phones in sync,
   invitations, and later a public booking page that creates the contact.
   In progress: [plans/calendar.md](plans/calendar.md). The library
-  `tiny-ical` (ADR 78) and the app without pages (ADR 79) are built; next
-  are the pages (1c), and with them the app picker and the containers.
+  `tiny-ical` (ADR 78) and the app with its pages and reminders by mail
+  (ADR 79 to 81) are built, as are the suite's dates, links with records
+  and the search (ADR 82), and a feed to subscribe to (ADR 83); next are
+  phones in sync, both ways (step 4).
+  - Choosing a record to link an event with is a list of all of them; with
+    thousands of contacts it should be a search.
+  - Tasks have no person they are assigned to, so everyone sees all due
+    tasks they may read. Give tasks an assignee in tiny-projects, then let
+    the switch for due tasks offer "mine" (ADR 82).
+  - Events saved before the search was built are found by their title only,
+    until they are changed next. Fill `events.search_text` once for all of
+    them at a start, from the stored source.
   - Replace the hand-written `.ics` files in its tests by real exports
     from Apple, Google, Outlook and Thunderbird.
 

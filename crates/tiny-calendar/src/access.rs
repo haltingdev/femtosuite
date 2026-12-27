@@ -14,7 +14,7 @@
 //! the service call no read in `db` directly). What someone may not read
 //! is a 404, or a [`BusyEntry`], which has no field for a title.
 
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 
 use jiff::tz::TimeZone;
 use jiff::{SignedDuration, Timestamp};
@@ -23,7 +23,9 @@ use tiny_auth_client::Caller;
 use tiny_calendar_api::*;
 use tiny_core::access::Viewer;
 use tiny_core::error::{AppError, AppResult};
-use tiny_ical::Series;
+use tiny_core::fmt::Fmt;
+use tiny_core::search::{self, SearchHit, SearchParams, SnippetPart};
+use tiny_ical::{Details, Moment, Series, When, Zone};
 
 use crate::convert::{ical_err, stamp, time_of};
 use crate::db::{self, CalendarRow, EventRow};
@@ -85,7 +87,7 @@ impl Reader {
         let mut calendars = db::list_calendars(pool).await?;
         if let Some(id) = person.filter(|_| !matches!(viewer, Viewer::Guest { .. })) {
             if !calendars.iter().any(|c| c.owner_id == Some(id)) {
-                db::insert_personal(pool, id, DEFAULT_COLOR, &stamp(Timestamp::now())).await?;
+                db::insert_personal(pool, id, COLORS[id.unsigned_abs() as usize % COLORS.len()], &stamp(Timestamp::now())).await?;
                 calendars = db::list_calendars(pool).await?;
             }
         }
@@ -170,6 +172,33 @@ impl Reader {
         self.row(id, false).map(|(c, l)| self.show(c, l)).ok_or_else(calendar_not_found)
     }
 
+    /// The calendars the person has switched on. Those of colleagues are
+    /// off until then.
+    pub async fn shown(&self) -> AppResult<Vec<i64>> {
+        let chosen: HashMap<i64, bool> = match self.person {
+            Some(person) => db::list_shown(&self.pool, person).await?.into_iter().collect(),
+            None => HashMap::new(),
+        };
+        let shown = |c: &Calendar| chosen.get(&c.id).copied().unwrap_or(c.own || c.kind == KIND_TEAM);
+        Ok(self.calendars().iter().filter(|c| shown(c)).map(|c| c.id).collect())
+    }
+
+    /// The suite's dates there are for the person, each with its app. Of the
+    /// apps behind them only tiny-projects lets guests in (ADR 37).
+    pub fn open_layers(&self) -> impl Iterator<Item = (&'static str, &'static str)> + use<> {
+        let guest = matches!(self.viewer, Viewer::Guest { .. });
+        crate::suite::LAYERS.into_iter().filter(move |(_, app)| !guest || *app == "projects")
+    }
+
+    /// Those of them the person sees: all until they switch one off.
+    pub async fn layers(&self) -> AppResult<Vec<&'static str>> {
+        let chosen: HashMap<String, bool> = match self.person {
+            Some(person) => db::list_layers(&self.pool, person).await?.into_iter().collect(),
+            None => HashMap::new(),
+        };
+        Ok(self.open_layers().map(|l| l.0).filter(|l| chosen.get(*l).copied().unwrap_or(true)).collect())
+    }
+
     // ---- Events ----
 
     /// Whether the event's content is this person's to read.
@@ -197,6 +226,71 @@ impl Reader {
         self.event_in(&mut conn, id, false).await
     }
 
+    /// How many minutes before the event this person is reminded.
+    pub async fn reminder(&self, event: i64) -> AppResult<Option<i64>> {
+        match self.person {
+            Some(person) => Ok(db::get_reminder(&self.pool, event, person).await?),
+            None => Ok(None),
+        }
+    }
+
+    /// The records an event is about. Only for an event from
+    /// [`Reader::event`]: a link is part of its content.
+    pub async fn links(&self, event: i64) -> AppResult<Vec<Record>> {
+        let rows = db::list_links(&self.pool, event).await?;
+        Ok(rows.into_iter().map(|(app, kind, id)| Record { app, kind, id }).collect())
+    }
+
+    /// The events about a record that the person may read, the next ones
+    /// first and then those that are over.
+    pub async fn linked(&self, record: &Record, now: Timestamp, zone: &TimeZone) -> AppResult<LinkedEvents> {
+        let mut found: Vec<(Timestamp, LinkedEvent)> = Vec::new();
+        for row in db::events_linked(&self.pool, record).await? {
+            if !self.row(row.calendar_id, false).is_some_and(|(c, level)| self.reads(&row, c, level)) {
+                continue;
+            }
+            match next(&row, now, zone) {
+                Ok(e) => found.push(e),
+                Err(e) => tracing::error!(event_id = row.id, "an event can't be shown: {e}"),
+            }
+        }
+        found.sort_by_key(|(at, e)| (e.over, if e.over { -at.as_second() } else { at.as_second() }));
+        found.truncate(MAX_LINKED);
+        let can_add = self.calendars.iter().any(|c| c.deleted_at.is_none() && self.level_of(c) >= Some(Level::Edit));
+        Ok(LinkedEvents { events: found.into_iter().map(|(_, e)| e).collect(), can_add })
+    }
+
+    /// tiny-calendar's part of the suite's search. The filter says the same
+    /// as [`Reader::reads`], so that what someone may not read doesn't take
+    /// up places in the answer either.
+    pub async fn search(&self, params: &SearchParams, fmt: &Fmt, zone: &TimeZone) -> AppResult<Vec<SearchHit>> {
+        let live = self.calendars.iter().filter(|c| c.deleted_at.is_none());
+        let may: Vec<String> = live
+            .filter(|c| self.level_of(c) >= Some(Level::Read))
+            .map(|c| match self.person {
+                Some(me) if c.owner_id == Some(me) => format!("e.calendar_id = {}", c.id),
+                Some(me) => format!("(e.calendar_id = {} AND (e.private = 0 OR e.created_by = {me}))", c.id),
+                None => format!("(e.calendar_id = {} AND e.private = 0)", c.id),
+            })
+            .collect();
+        if may.is_empty() {
+            return Ok(Vec::new());
+        }
+        let filter = format!("s.record_id IN (SELECT e.id FROM events e WHERE e.deleted_at IS NULL AND ({}))", may.join(" OR "));
+        let path = |_: &str, id: i64| Some(format!("/events/{id}"));
+        let mut hits = search::search(&self.pool, &params.q, params.limit(), &filter, path).await?;
+        // Many events have the same title, so each says when it is.
+        for hit in &mut hits {
+            let (row, _) = self.event(hit.id).await?;
+            if let Ok((_, e)) = next(&row, Timestamp::now(), zone) {
+                let day = if e.time.all_day { fmt.date(&e.time.start) } else { fmt.datetime(&e.starts_at) };
+                let gap = if hit.snippet.is_empty() { "" } else { " · " };
+                hit.snippet.insert(0, SnippetPart { text: format!("{day}{gap}"), hit: false });
+            }
+        }
+        Ok(hits)
+    }
+
     /// The same within a transaction, from the calendar or from the trash.
     pub async fn event_in(&self, tx: &mut SqliteConnection, id: i64, trashed: bool) -> AppResult<(EventRow, bool)> {
         let row = db::get_event(tx, id).await?.filter(|e| e.deleted_at.is_some() == trashed).ok_or_else(event_not_found)?;
@@ -214,16 +308,17 @@ impl Reader {
         }
     }
 
-    /// Everything in the window, by start. `zone` is the reader's.
-    pub async fn entries(&self, from: Timestamp, to: Timestamp, only: Option<i64>, zone: &TimeZone) -> AppResult<Vec<Entry>> {
-        if let Some(id) = only {
-            self.row(id, false).ok_or_else(calendar_not_found)?;
+    /// Everything in the window, by start, or only from some calendars.
+    /// `zone` is the reader's.
+    pub async fn entries(&self, from: Timestamp, to: Timestamp, only: Option<&[i64]>, zone: &TimeZone) -> AppResult<Vec<Entry>> {
+        for id in only.unwrap_or_default() {
+            self.row(*id, false).ok_or_else(calendar_not_found)?;
         }
         // Whole days and times without a zone are stored as if in UTC.
         let day = SignedDuration::from_hours(24);
         let (first, last) = (stamp(from.saturating_sub(day).unwrap_or(from)), stamp(to.saturating_add(day).unwrap_or(to)));
         let mut found: Vec<(Timestamp, Entry)> = Vec::new();
-        for c in self.calendars.iter().filter(|c| c.deleted_at.is_none() && only.is_none_or(|id| id == c.id)) {
+        for c in self.calendars.iter().filter(|c| c.deleted_at.is_none() && only.is_none_or(|ids| ids.contains(&c.id))) {
             let Some(level) = self.level_of(c) else { continue };
             for row in db::events_between(&self.pool, c.id, &first, &last).await? {
                 if let Err(e) = self.add(&mut found, &row, self.reads(&row, c, level), level >= Level::Edit, (from, to), zone) {
@@ -278,6 +373,51 @@ impl Reader {
         Ok(())
     }
 
+    /// The person's own subscription to a calendar.
+    pub async fn feed_info(&self, calendar: i64) -> AppResult<Option<Feed>> {
+        self.require(calendar, Level::Busy)?;
+        let Some(person) = self.person else { return Ok(None) };
+        let found = db::get_feed(&self.pool, calendar, person).await?;
+        Ok(found.map(|(created_at, used_at)| Feed { created_at, used_at, url: None }))
+    }
+
+    /// A calendar for a subscription, from a year ago on. What the person
+    /// may not read is taken time under the title `busy`, up to a year
+    /// ahead: only its hours leave the calendar, not even that some of them
+    /// belong to one series.
+    pub async fn feed(&self, calendar: i64, busy: &str, now: Timestamp, zone: &TimeZone) -> AppResult<Vec<Series>> {
+        let (c, level) = self.row(calendar, false).ok_or_else(calendar_not_found)?;
+        let year = SignedDuration::from_hours(FEED_DAYS * 24);
+        let (from, to) = (now.saturating_sub(year).unwrap_or(now), now.saturating_add(year).unwrap_or(now));
+        let mut series = Vec::new();
+        let mut taken = BTreeSet::new();
+        for row in db::events_between(&self.pool, c.id, &stamp(from), "9999").await? {
+            let mut add = || -> tiny_ical::Result<()> {
+                let one = Series::parse(&row.source)?;
+                if self.reads(&row, c, level) {
+                    series.push(one);
+                    return Ok(());
+                }
+                for o in one.occurrences(from, to, zone)?.into_iter().filter(|o| o.details.busy) {
+                    let (start, end) = o.when.instants(zone)?;
+                    taken.insert((start, end, o.when.all_day()));
+                }
+                Ok(())
+            };
+            if let Err(e) = add() {
+                // One event we can't show must not hide the others.
+                tracing::error!(event_id = row.id, "an event can't be shown: {e}");
+            }
+            if taken.len() > MAX_ENTRIES {
+                return Err(validation_err(ValidationError::new("entries-too-many").arg("max", MAX_ENTRIES.to_string())));
+            }
+        }
+        for (start, end, all_day) in taken {
+            series.push(taken_time(calendar, busy, (start, end, all_day), zone).map_err(ical_err)?);
+        }
+        Ok(series)
+    }
+
     /// What the person may restore, last deleted first.
     pub async fn trash(&self) -> AppResult<Trash> {
         let mut trash = Trash::default();
@@ -304,6 +444,59 @@ impl Reader {
     }
 }
 
+/// How far a subscription goes back, and ahead with taken time.
+const FEED_DAYS: i64 = 366;
+
+/// Taken time as an event of its own. It is the same each time it is
+/// fetched, down to its uid.
+fn taken_time(
+    calendar: i64,
+    title: &str,
+    (start, end, all_day): (Timestamp, Timestamp, bool),
+    zone: &TimeZone,
+) -> tiny_ical::Result<Series> {
+    let when = if all_day {
+        When::AllDay { start: zone.to_datetime(start).date(), end: zone.to_datetime(end).date() }
+    } else {
+        let at = |t: Timestamp| Moment::new(TimeZone::UTC.to_datetime(t), Some(Zone::utc()));
+        When::Timed { start: at(start)?, end: at(end)? }
+    };
+    let uid = format!("busy-{calendar}-{}-{}@tiny-calendar", start.as_second(), end.as_second());
+    let details = Details { title: title.to_string(), ..Details::default() };
+    Series::new(&uid, &details, &when, None, Timestamp::UNIX_EPOCH)
+}
+
+/// Most events in [`Reader::linked`].
+const MAX_LINKED: usize = 20;
+
+/// An event with the occurrence that is on or comes next, or else the last
+/// one, as far as a good year lies between.
+fn next(row: &EventRow, now: Timestamp, zone: &TimeZone) -> AppResult<(Timestamp, LinkedEvent)> {
+    let series = series_of(row)?;
+    let year = SignedDuration::from_hours(MAX_WINDOW_DAYS * 24);
+    let (before, after) = (now.saturating_sub(year).unwrap_or(now), now.saturating_add(year).unwrap_or(now));
+    let mut found = series.occurrences(now, after, zone).map_err(ical_err)?.into_iter().next();
+    if found.is_none() {
+        found = series.occurrences(before, now, zone).map_err(ical_err)?.into_iter().last();
+    }
+    let (when, title, location) = match found {
+        Some(o) => (o.when, o.details.title.clone(), o.details.location.clone()),
+        None => (series.when().map_err(ical_err)?, series.details().title, series.details().location),
+    };
+    let (start, end) = when.instants(zone).map_err(ical_err)?;
+    let event = LinkedEvent {
+        event_id: row.id,
+        title,
+        location,
+        repeating: series.is_repeating(),
+        over: end < now,
+        time: time_of(&when),
+        starts_at: stamp(start),
+        path: format!("/events/{}", row.id),
+    };
+    Ok((start, event))
+}
+
 /// The stored series. We wrote it, so a failure is ours.
 pub fn series_of(row: &EventRow) -> AppResult<Series> {
     Series::parse(&row.source).map_err(|e| {
@@ -317,9 +510,24 @@ mod tests {
     /// Handlers read calendars and events only through a Reader.
     #[test]
     fn handlers_read_through_the_reader() {
-        let reads = ["db::list_calendars(", "db::list_grants(", "db::events_between(", "db::get_event(", "db::trashed_events("];
-        let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/src");
-        for f in std::fs::read_dir(dir).unwrap().flatten().map(|f| f.path()).filter(|f| !f.ends_with("access.rs")) {
+        let reads = [
+            "db::list_calendars(",
+            "db::list_grants(",
+            "db::events_between(",
+            "db::get_event(",
+            "db::trashed_events(",
+            "db::list_shown(",
+            "db::get_reminder(",
+            "db::list_layers(",
+            "db::list_links(",
+            "db::get_feed(",
+            "db::events_linked(",
+            "search::search(",
+        ];
+        let files = |dir: &str| -> Vec<_> { std::fs::read_dir(dir).unwrap().flatten().map(|f| f.path()).filter(|f| f.is_file()).collect() };
+        let mut all = files(concat!(env!("CARGO_MANIFEST_DIR"), "/src"));
+        all.extend(files(concat!(env!("CARGO_MANIFEST_DIR"), "/src/web")));
+        for f in all.into_iter().filter(|f| !f.ends_with("access.rs")) {
             let src = std::fs::read_to_string(&f).unwrap();
             for r in reads {
                 assert!(!src.contains(r), "{} calls {r} directly; use access::Reader", f.display());

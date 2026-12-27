@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}{{ tr.t("nav-calendars") }} · Tiny Calendar{% endblock %}
+{% block content %}
+<h1 class="title is-4">{{ tr.t("nav-calendars") }}</h1>
+<p class="has-text-grey mb-4">{{ tr.t("calendars-intro") }}</p>
+<section class="suite-panel" aria-labelledby="list-title">
+  <header class="suite-panel-head">
+    <h2 class="suite-panel-title" id="list-title">{{ tr.t("calendars-all") }}</h2>
+    <span class="suite-panel-meta">{{ rows.len() }}</span>
+    {% if can_add %}<div class="suite-panel-actions"><a class="button is-small is-link" href="/calendars/new"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-plus"/></svg>{{ tr.t("calendar-add") }}</a></div>{% endif %}
+  </header>
+  {% if rows.is_empty() %}
+  <p class="suite-empty">{{ tr.t("calendars-empty") }}</p>
+  {% else %}
+  <div class="table-container">
+    <table class="table is-fullwidth is-hoverable suite-cards">
+      <thead><tr>
+        <th scope="col">{{ tr.t("table-name") }}</th>
+        <th scope="col">{{ tr.t("field-who-sees") }}</th>
+        <th scope="col"><span class="cal-read">{{ tr.t("table-actions") }}</span></th>
+      </tr></thead>
+      <tbody>
+        {% for c in rows %}
+        <tr>
+          <td><span class="cal-dot" style="--cal:{{ c.color }}"></span>{{ c.label }}</td>
+          <td>{{ c.access }}</td>
+          <td class="actions-cell cal-actions"><a class="button is-small is-light" href="/calendars/{{ c.id }}/feed" aria-label="{{ tr.t_var("feed-subscribe-named", "name", c.label.as_str()) }}">{{ tr.t("feed-subscribe") }}</a>{% if c.manages %} <a class="button is-small is-light" href="/calendars/{{ c.id }}" title="{{ tr.t_var("button-edit-named", "name", c.label.as_str()) }}" aria-label="{{ tr.t_var("button-edit-named", "name", c.label.as_str()) }}"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-edit"/></svg></a>{% endif %}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+</section>
+{% endblock %}

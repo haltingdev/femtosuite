@@ -1,0 +1,114 @@
+{% extends "base.html" %}
+{% block title %}{% if id.is_some() %}{{ tr.t("event-edit") }}{% else %}{{ tr.t("event-add") }}{% endif %} · Tiny Calendar{% endblock %}
+{% block content %}
+<h1 class="title is-4">{% if id.is_some() %}{{ tr.t("event-edit") }}{% else %}{{ tr.t("event-add") }}{% endif %}</h1>
+<section class="suite-panel" aria-label="{{ tr.t("field-event") }}">
+  <form method="post" action="{% if let Some(id) = id %}/events/{{ id }}/edit{% else %}/events{% endif %}" class="cal-form" data-event-form>
+    <input type="hidden" name="view" value="{{ view }}">
+    <input type="hidden" name="etag" value="{{ form.etag }}">
+    <input type="hidden" name="occurrence" value="{{ form.occurrence }}">
+    <input type="hidden" name="end_zone" value="{{ form.end_zone }}">
+    {% if !error.is_empty() %}<p class="notification is-danger is-light py-2 px-3 mb-0" role="alert">{{ error }}</p>{% endif %}
+    {% if !scopes.is_empty() %}
+    <fieldset class="cal-scope" data-scope>
+      <legend class="label">{{ tr.t("change-which") }}</legend>
+      {% for s in scopes %}<label class="access-check"><input type="radio" name="scope" value="{{ s.value }}"{% if s.selected %} checked{% endif %}> {{ s.label }}</label>{% endfor %}
+      <p class="help">{{ tr.t("change-which-help") }}</p>
+    </fieldset>
+    {% endif %}
+    <div class="field">
+      <label class="label" for="e-title">{{ tr.t("table-title") }}</label>
+      <input class="input" id="e-title" name="title" value="{{ form.title }}" required maxlength="500" autocomplete="off"{% if id.is_none() %} autofocus{% endif %}>
+    </div>
+    <div class="cal-times">
+      <div class="field">
+        <label class="label" for="e-start-date">{{ tr.t("field-start") }}</label>
+        <div class="cal-pair">
+          <input class="input" type="date" id="e-start-date" name="start_date" value="{{ form.start_date }}" required>
+          <input class="input" type="time" name="start_time" value="{{ form.start_time }}" aria-label="{{ tr.t("field-start-time") }}" data-clock>
+        </div>
+      </div>
+      <div class="field">
+        <label class="label" for="e-end-date">{{ tr.t("field-end") }}</label>
+        <div class="cal-pair">
+          <input class="input" type="date" id="e-end-date" name="end_date" value="{{ form.end_date }}" required>
+          <input class="input" type="time" name="end_time" value="{{ form.end_time }}" aria-label="{{ tr.t("field-end-time") }}" data-clock>
+        </div>
+      </div>
+      <label class="access-check"><input type="checkbox" name="all_day" value="1"{% if !form.all_day.is_empty() %} checked{% endif %}> {{ tr.t("field-all-day") }}</label>
+    </div>
+    <div class="field" data-clock>
+      <label class="label" for="e-zone">{{ tr.t("field-zone") }}</label>
+      <input class="input cal-zone" id="e-zone" name="zone" value="{{ form.zone }}" list="zones" autocomplete="off" spellcheck="false" aria-describedby="e-zone-help">
+      <datalist id="zones">{% for z in zones %}<option value="{{ z }}"></option>{% endfor %}</datalist>
+      <p class="help" id="e-zone-help">{{ tr.t("zone-help") }}{% if !form.end_zone.is_empty() %} {{ tr.t_var("zone-end-help", "zone", form.end_zone.as_str()) }}{% endif %}</p>
+    </div>
+    <fieldset class="cal-repeat" data-repeat>
+      <div class="field">
+        <label class="label" for="e-repeat">{{ tr.t("field-repeat") }}</label>
+        <div class="select"><select id="e-repeat" name="repeat">
+          {% for r in repeats %}<option value="{{ r.value }}"{% if r.selected %} selected{% endif %}>{{ r.label }}</option>{% endfor %}
+        </select></div>
+      </div>
+      <div class="field" data-repeat-on="any">
+        <label class="label" for="e-every">{{ tr.t("field-every") }}</label>
+        <input class="input cal-number-input" type="number" id="e-every" name="every" value="{{ form.every }}" min="1" max="999" aria-describedby="e-every-help">
+        <p class="help" id="e-every-help">{{ tr.t("every-help") }}</p>
+      </div>
+      <fieldset class="field" data-repeat-on="weekly">
+        <legend class="label">{{ tr.t("field-days") }}</legend>
+        <div class="cal-days">{% for d in days %}<label class="access-check"><input type="checkbox" name="{{ d.name }}" value="1"{% if d.checked %} checked{% endif %}> {{ d.label }}</label>{% endfor %}</div>
+        <p class="help">{{ tr.t("days-help") }}</p>
+      </fieldset>
+      <div class="field" data-repeat-on="any">
+        <label class="label" for="e-ends">{{ tr.t("field-ends") }}</label>
+        <div class="cal-ends">
+          <div class="select"><select id="e-ends" name="ends">
+            <option value="">{{ tr.t("ends-never") }}</option>
+            <option value="until"{% if form.ends == "until" %} selected{% endif %}>{{ tr.t("ends-until") }}</option>
+            <option value="count"{% if form.ends == "count" %} selected{% endif %}>{{ tr.t("ends-count") }}</option>
+          </select></div>
+          <input class="input" type="date" name="until" value="{{ form.until }}" aria-label="{{ tr.t("field-last-day") }}" data-ends="until">
+          <input class="input cal-number-input" type="number" name="count" value="{{ form.count }}" min="1" max="9999" aria-label="{{ tr.t("field-count") }}" data-ends="count">
+        </div>
+      </div>
+    </fieldset>
+    <div class="field">
+      <label class="label" for="e-location">{{ tr.t("field-location") }}</label>
+      <input class="input" id="e-location" name="location" value="{{ form.location }}" maxlength="500">
+    </div>
+    <div class="field">
+      <label class="label" for="e-notes">{{ tr.t("field-notes") }}</label>
+      <textarea class="textarea" id="e-notes" name="notes" rows="4">{{ form.notes }}</textarea>
+    </div>
+    <div class="field">
+      <label class="label" for="e-calendar">{{ tr.t("field-calendar") }}</label>
+      <div class="select"><select id="e-calendar" name="calendar">{% for c in calendars %}<option value="{{ c.id }}"{% if c.selected %} selected{% endif %}>{{ c.label }}</option>{% endfor %}</select></div>
+    </div>
+    {% if !reminders.is_empty() %}
+    <div class="field">
+      <label class="label" for="e-reminder">{{ tr.t("field-reminder") }}</label>
+      <div class="select"><select id="e-reminder" name="reminder" aria-describedby="e-reminder-help">{% for o in reminders %}<option value="{{ o.value }}"{% if o.selected %} selected{% endif %}>{{ o.label }}</option>{% endfor %}</select></div>
+      <p class="help" id="e-reminder-help">{{ tr.t("reminder-help-new") }}</p>
+    </div>
+    {% endif %}
+    {% if !link_groups.is_empty() || link_given.is_some() %}
+    <div class="field">
+      <label class="label" for="e-link">{{ tr.t("field-links") }}</label>
+      <div class="select"><select id="e-link" name="link" aria-describedby="e-link-help"><option value="">{{ tr.t("link-none") }}</option>{% if let Some(l) = link_given %}<option value="{{ l.record }}" selected>{{ l.kind }} {{ l.name }}</option>{% endif %}{% for g in link_groups %}<optgroup label="{{ g.label }}">{% for o in g.options %}<option value="{{ o.record }}"{% if o.record.to_string() == form.link %} selected{% endif %}>{{ o.name }}</option>{% endfor %}</optgroup>{% endfor %}</select></div>
+      <p class="help" id="e-link-help">{{ tr.t("link-help") }}</p>
+    </div>
+    {% endif %}
+    <div class="field">
+      <label class="access-check"><input type="checkbox" name="private" value="1"{% if !form.private.is_empty() %} checked{% endif %} aria-describedby="e-private-help"> {{ tr.t("event-private") }}</label>
+      <p class="help" id="e-private-help">{{ tr.t("event-private-help") }}</p>
+      <label class="access-check"><input type="checkbox" name="free" value="1"{% if !form.free.is_empty() %} checked{% endif %} aria-describedby="e-free-help"> {{ tr.t("event-free") }}</label>
+      <p class="help" id="e-free-help">{{ tr.t("event-free-help") }}</p>
+    </div>
+    <div class="buttons mb-0">
+      <button type="submit" class="button is-link">{{ tr.t("button-save") }}</button>
+      <a class="button is-light" href="{% if let Some(id) = id %}/events/{{ id }}?view={{ view }}{% if !form.occurrence.is_empty() %}&amp;occurrence={{ form.occurrence }}{% endif %}{% else %}/{{ view }}?date={{ form.start_date }}{% endif %}">{{ tr.t("button-cancel") }}</a>
+    </div>
+  </form>
+</section>
+{% endblock %}

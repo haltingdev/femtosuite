@@ -2,180 +2,36 @@
 //! three kinds of change to a series, clock changes, and the trash.
 //! tiny-auth is a fake.
 
-use axum::http::{HeaderMap, StatusCode};
+#[expect(dead_code, reason = "the pages use the rest")]
+mod common;
+
+use common::*;
 use jiff::{SignedDuration, Timestamp};
-use serde_json::{json, Value};
-use tiny_calendar::{service, AppState};
+use serde_json::json;
+use tiny_calendar::service;
 use tiny_calendar_client::api::*;
-use tiny_calendar_client::TinyCalendarClient;
-use tiny_core::http::ApiError;
-
-const ADMIN: &str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
-/// In group 10, her zone is Berlin.
-const MARA: &str = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
-/// In no group, his zone is New York.
-const OLE: &str = "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc";
-/// In group 10.
-const GUEST: &str = "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd";
-const STACK: &str = "test-stack-secret-0123456789-0123456789";
-
-fn bearer(headers: &HeaderMap) -> &str {
-    headers.get("authorization").and_then(|v| v.to_str().ok()).unwrap_or("").trim_start_matches("Bearer ")
-}
-
-async fn fake_auth() -> String {
-    use axum::routing::get;
-    async fn session(headers: HeaderMap) -> Result<axum::Json<Value>, StatusCode> {
-        let (id, role, groups, zone) = match bearer(&headers) {
-            ADMIN => (1, "admin", vec![], "Europe/Berlin"),
-            MARA => (2, "member", vec![10], "Europe/Berlin"),
-            OLE => (3, "member", vec![], "America/New_York"),
-            GUEST => (4, "guest", vec![10], "Europe/Berlin"),
-            _ => return Err(StatusCode::UNAUTHORIZED),
-        };
-        Ok(axum::Json(json!({"user": {"id": id, "email": format!("u{id}@example.com"), "name": format!("User {id}"), "role": role,
-            "created_at": "2026-01-01T00:00:00Z", "groups": groups, "time_zone": zone}, "expires_at": "2099-01-01T00:00:00Z"})))
-    }
-    async fn users() -> axum::Json<Value> {
-        axum::Json((1..=4).map(|id| json!({"id": id, "email": format!("u{id}@example.com"), "name": format!("User {id}")})).collect())
-    }
-    async fn groups() -> axum::Json<Value> {
-        axum::Json(json!([{"id": 10, "name": "Office"}, {"id": 20, "name": "Board"}]))
-    }
-    let app =
-        axum::Router::new().route("/api/v1/session", get(session)).route("/api/v1/users", get(users)).route("/api/v1/groups", get(groups));
-    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let addr = listener.local_addr().unwrap();
-    tokio::spawn(async move { axum::serve(listener, app).await });
-    format!("http://{addr}")
-}
-
-struct World {
-    base: String,
-    state: AppState,
-}
-
-impl World {
-    async fn start(name: &str) -> World {
-        let auth_url = fake_auth().await;
-        let db = std::env::temp_dir().join(format!("tiny-calendar-{name}-{}.db", std::process::id()));
-        let _ = std::fs::remove_file(&db);
-        let pool = tiny_core::db::init_pool(&format!("sqlite:{}", db.display()), tiny_calendar::migrator()).await.unwrap();
-        let auth = tiny_auth_client::AuthClient::new(&auth_url, &auth_url).with_stack_secret(STACK).with_guests();
-        let state = AppState::new(pool);
-        let (addr, _h) = tiny_calendar::spawn_ephemeral_with_auth(state.clone(), auth).await.unwrap();
-        World { base: format!("http://{addr}"), state }
-    }
-
-    fn client(&self, token: &str) -> TinyCalendarClient {
-        TinyCalendarClient::new(&self.base).with_token(token)
-    }
-
-    /// Everything a person gets from every way to read, as one text.
-    async fn everything(&self, token: &str, event: i64) -> String {
-        let http = reqwest::Client::new();
-        let mut all = String::new();
-        for path in [
-            "/api/v1/calendars".to_string(),
-            "/api/v1/entries?from=2026-01-01&to=2027-01-01".into(),
-            "/api/v1/trash".into(),
-            format!("/api/v1/events/{event}"),
-            format!("/api/v1/events/{event}/ics"),
-            format!("/api/v1/events/{event}/occurrences/2026-06-01T09:00:00"),
-        ] {
-            all += &http.get(format!("{}{path}", self.base)).bearer_auth(token).send().await.unwrap().text().await.unwrap();
-        }
-        all += &self.mcp(token, "list_calendars", json!({})).await;
-        all += &self.mcp(token, "list_entries", json!({"from": "2026-01-01", "to": "2027-01-01"})).await;
-        all += &self.mcp(token, "read_event", json!({"id": event})).await;
-        all
-    }
-
-    async fn mcp(&self, token: &str, tool: &str, args: Value) -> String {
-        let (http, url) = (reqwest::Client::new(), format!("{}/mcp", self.base));
-        let post = |body: Value, session: Option<String>| {
-            let mut req = http.post(&url).bearer_auth(token).header("accept", "application/json, text/event-stream").json(&body);
-            if let Some(s) = session {
-                req = req.header("mcp-session-id", s);
-            }
-            req.send()
-        };
-        let init = json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
-            "protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "test", "version": "1"}}});
-        let init = post(init, None).await.unwrap();
-        assert!(init.status().is_success(), "initialize: {}", init.status());
-        let session = init.headers().get("mcp-session-id").map(|v| v.to_str().unwrap().to_string());
-        let _ = init.text().await;
-        let _ = post(json!({"jsonrpc": "2.0", "method": "notifications/initialized"}), session.clone()).await.unwrap();
-        let call = json!({"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {"name": tool, "arguments": args}});
-        post(call, session).await.unwrap().text().await.unwrap()
-    }
-}
-
-fn fields(title: &str, start: &str, end: &str) -> EventFields {
-    EventFields {
-        title: title.into(),
-        location: "Room 5".into(),
-        notes: "Bring notes".into(),
-        time: EventTime { start: start.into(), end: end.into(), ..Default::default() },
-        ..Default::default()
-    }
-}
-
-fn weekly(title: &str, start: &str, end: &str) -> EventFields {
-    EventFields { repeat: Some(EventRepeat { frequency: "weekly".into(), ..Default::default() }), ..fields(title, start, end) }
-}
-
-fn own(event: EventFields) -> NewEvent {
-    NewEvent { calendar_id: None, event }
-}
-
-fn window(from: &str, to: &str) -> EntriesParams {
-    EntriesParams { from: from.into(), to: to.into(), ..Default::default() }
-}
-
-fn change(scope: &str, occurrence: Option<&str>, event: EventFields) -> EventChange {
-    EventChange { target: Target { scope: Some(scope.into()), occurrence: occurrence.map(Into::into), etag: None }, event }
-}
-
-/// Titles with the start on the clock; `-` for taken time.
-fn shown(entries: &[Entry]) -> Vec<String> {
-    entries
-        .iter()
-        .map(|e| match e {
-            Entry::Event(e) => format!("{} {}", e.title, e.time.start),
-            Entry::Busy(b) => format!("- {}", b.starts_at),
-        })
-        .collect()
-}
-
-#[track_caller]
-fn refused<T: std::fmt::Debug>(r: Result<T, ApiError>, status: u16, code: &str) {
-    match r {
-        Err(ApiError::Status { status: s, body }) => assert!(s == status && body.contains(code), "{s} {body}"),
-        other => panic!("{other:?}"),
-    }
-}
 
 #[tokio::test]
 async fn colleagues_see_only_that_someone_is_busy_until_more_is_shared() {
     let w = World::start("share").await;
     let (mara, ole) = (w.client(MARA), w.client(OLE));
-    let event = mara.create_event(&own(weekly("Dentist", "2026-06-01T09:00", "2026-06-01T10:00"))).await.unwrap();
+    let dentist = own(weekly("Dentist", "2026-06-01T09:00", "2026-06-01T10:00"));
+    let event = mara.create_event(&NewEvent { links: vec!["crm:contact:12".into()], ..dentist }).await.unwrap();
     let free = EventFields { free: true, ..fields("Birthday", "2026-06-02T09:00", "2026-06-02T10:00") };
     mara.create_event(&own(free)).await.unwrap();
     let calendar = event.calendar_id;
 
     for who in [OLE, ADMIN, STACK] {
         let all = w.everything(who, event.id).await;
-        for secret in ["Dentist", "Room 5", "Bring notes", "Birthday", &event.uid, "Europe/Berlin"] {
+        for secret in ["Dentist", "Room 5", "Bring notes", "Birthday", &event.uid, "Europe/Berlin", "crm:contact:12"] {
             assert!(!all.contains(secret), "{secret}: {all}");
         }
         let seen = w.client(who).entries(&window("2026-06-01T00:00:00Z", "2026-06-08T00:00:00Z")).await.unwrap();
         assert_eq!(shown(&seen), ["- 2026-06-01T07:00:00Z"], "a free event takes no time");
         refused(w.client(who).get_event(event.id).await, 404, "event not found");
         refused(w.client(who).delete_event(event.id, &Target::default()).await, 404, "event not found");
-        let entry = NewEvent { calendar_id: Some(calendar), event: fields("X", "2026-06-01T09:00", "2026-06-01T10:00") };
+        let entry =
+            NewEvent { calendar_id: Some(calendar), event: fields("X", "2026-06-01T09:00", "2026-06-01T10:00"), ..Default::default() };
         refused(w.client(who).create_event(&entry).await, 403, "edit access");
     }
     let guest = w.everything(GUEST, event.id).await;
@@ -236,7 +92,12 @@ async fn team_calendars_follow_the_groups() {
     assert_eq!(names(guest.list_calendars().await.unwrap()), ["Office edit"]);
     assert_eq!(names(admin.list_calendars().await.unwrap()), ["Holidays manage", "Office manage"]);
 
-    let moving = NewEvent { calendar_id: Some(office.id), event: fields("Moving day", "2026-06-01T09:00", "2026-06-01T10:00") };
+    let moving = NewEvent {
+        calendar_id: Some(office.id),
+        reminder_minutes: None,
+        links: Vec::new(),
+        event: fields("Moving day", "2026-06-01T09:00", "2026-06-01T10:00"),
+    };
     let event = guest.create_event(&moving).await.unwrap();
     assert!(!w.everything(OLE, event.id).await.contains("Moving day"));
     refused(ole.entries(&EntriesParams { calendar_id: Some(office.id), ..window("2026-06-01", "2026-06-02") }).await, 404, "");
@@ -342,11 +203,11 @@ async fn one_following_or_all() {
     let mut read = mara.get_event(id).await.unwrap();
     read.event.title = "Old team".into();
     let target = Target { etag: Some(read.etag.clone()), ..Default::default() };
-    let saved = mara.update_event(id, &EventChange { target: target.clone(), event: read.event.clone() }).await.unwrap();
+    let saved = mara.update_event(id, &EventChange { target: target.clone(), calendar_id: None, event: read.event.clone() }).await.unwrap();
     assert_eq!(saved.event, read.event);
     assert_eq!(shown(&mara.entries(&may).await.unwrap())[..2], ["Old team 2026-05-04T09:00:00", "Team, later 2026-05-11T14:00:00"]);
     // The same again, but it isn't the event that was read any more.
-    refused(mara.update_event(id, &EventChange { target, event: read.event }).await, 409, "changed since");
+    refused(mara.update_event(id, &EventChange { target, calendar_id: None, event: read.event }).await, 409, "changed since");
 
     let x = || fields("X", "2026-05-04T09:00", "2026-05-04T10:00");
     refused(mara.update_event(id, &change("some", None, x())).await, 400, "event-scope-invalid");
