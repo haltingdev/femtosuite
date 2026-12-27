@@ -2,6 +2,7 @@
 //! import and the trash. Every form works without JavaScript.
 
 mod calendars;
+mod devices;
 mod events;
 mod feeds;
 mod form;
@@ -45,6 +46,8 @@ pub fn router() -> Router<AppState> {
         .route("/calendars/{id}/delete", post(calendars::delete))
         .route("/calendars/{id}/feed", get(feeds::page).post(feeds::create))
         .route("/calendars/{id}/feed/delete", post(feeds::remove))
+        .route("/devices", get(devices::page).post(devices::create))
+        .route("/devices/{id}/delete", post(devices::remove))
         // `crate::feeds::PREFIX`, open to whoever has the address.
         .route("/feed/{file}", get(feeds::fetch))
         .route("/import", get(import::page).post(import::preview).layer(import_limit))

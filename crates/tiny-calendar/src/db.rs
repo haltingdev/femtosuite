@@ -14,6 +14,8 @@ pub struct CalendarRow {
     pub share: String,
     pub created_by: Option<i64>,
     pub deleted_at: Option<String>,
+    /// Rises with each change of an event in it.
+    pub seq: i64,
 }
 
 #[derive(Debug, Clone, FromRow)]
@@ -48,7 +50,7 @@ pub struct EventData {
 
 /// All of them, those in the trash included.
 pub async fn list_calendars(pool: &SqlitePool) -> Result<Vec<CalendarRow>, sqlx::Error> {
-    sqlx::query_as("SELECT id, kind, name, color, owner_id, share, created_by, deleted_at FROM calendars ORDER BY kind, name, id")
+    sqlx::query_as("SELECT id, kind, name, color, owner_id, share, created_by, deleted_at, seq FROM calendars ORDER BY kind, name, id")
         .fetch_all(pool)
         .await
 }
@@ -500,4 +502,58 @@ pub async fn note_feed_used(pool: &SqlitePool, hash: &str, now: &str, before: &s
 pub async fn delete_feeds_of(pool: &SqlitePool, person: i64) -> Result<(), sqlx::Error> {
     sqlx::query("DELETE FROM feeds WHERE person_id = ?1").bind(person).execute(pool).await?;
     Ok(())
+}
+
+// ---- Calendar programs ----
+
+/// Names that aren't made from the uid, those of deleted events included.
+pub async fn dav_names(pool: &SqlitePool, calendar: i64) -> Result<Vec<(String, String)>, sqlx::Error> {
+    sqlx::query_as("SELECT uid, name FROM dav_names WHERE calendar_id = ?1").bind(calendar).fetch_all(pool).await
+}
+
+/// The live event a program gave this name.
+pub async fn dav_uid(tx: &mut SqliteConnection, calendar: i64, name: &str) -> Result<Option<String>, sqlx::Error> {
+    sqlx::query_scalar(
+        "SELECT n.uid FROM dav_names n JOIN events e ON e.calendar_id = n.calendar_id AND e.uid = n.uid AND e.deleted_at IS NULL
+         WHERE n.calendar_id = ?1 AND n.name = ?2",
+    )
+    .bind(calendar)
+    .bind(name)
+    .fetch_optional(tx)
+    .await
+}
+
+pub async fn dav_name(tx: &mut SqliteConnection, calendar: i64, uid: &str) -> Result<Option<String>, sqlx::Error> {
+    sqlx::query_scalar("SELECT name FROM dav_names WHERE calendar_id = ?1 AND uid = ?2").bind(calendar).bind(uid).fetch_optional(tx).await
+}
+
+/// `None`: the one made from the uid.
+pub async fn set_dav_name(tx: &mut SqliteConnection, calendar: i64, uid: &str, name: Option<&str>) -> Result<(), sqlx::Error> {
+    sqlx::query("DELETE FROM dav_names WHERE calendar_id = ?1 AND uid = ?2").bind(calendar).bind(uid).execute(&mut *tx).await?;
+    if let Some(name) = name {
+        sqlx::query("INSERT INTO dav_names (calendar_id, uid, name) VALUES (?1, ?2, ?3)")
+            .bind(calendar)
+            .bind(uid)
+            .bind(name)
+            .execute(tx)
+            .await?;
+    }
+    Ok(())
+}
+
+pub async fn event_by_uid(tx: &mut SqliteConnection, calendar: i64, uid: &str) -> Result<Option<EventRow>, sqlx::Error> {
+    sqlx::query_as(sqlx::AssertSqlSafe(format!("{EVENT} WHERE calendar_id = ?1 AND uid = ?2 AND deleted_at IS NULL")))
+        .bind(calendar)
+        .bind(uid)
+        .fetch_optional(tx)
+        .await
+}
+
+/// The uids changed or deleted since the counter was at `seq`.
+pub async fn changed_since(pool: &SqlitePool, calendar: i64, seq: i64) -> Result<Vec<String>, sqlx::Error> {
+    sqlx::query_scalar("SELECT uid FROM event_changes WHERE calendar_id = ?1 AND seq > ?2 ORDER BY seq")
+        .bind(calendar)
+        .bind(seq)
+        .fetch_all(pool)
+        .await
 }

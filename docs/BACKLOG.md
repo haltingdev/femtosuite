@@ -414,8 +414,14 @@ ADR 57, have shipped).
   In progress: [plans/calendar.md](plans/calendar.md). The library
   `tiny-ical` (ADR 78) and the app with its pages and reminders by mail
   (ADR 79 to 81) are built, as are the suite's dates, links with records
-  and the search (ADR 82), and a feed to subscribe to (ADR 83); next are
-  phones in sync, both ways (step 4).
+  and the search (ADR 82), a feed to subscribe to (ADR 83) and phones in
+  sync, both ways (ADR 84); next are invitations (step 5).
+  - Try the sync with real devices: an iPhone that signs in with an app
+    password, a Mac, DAVx⁵ on Android and Thunderbird. Only the iOS
+    simulator has been tried, against a calendar without sign-in. Compare
+    the steps on `/devices` with what these programs show.
+  - A profile (`.mobileconfig`) could set up iPhones and Macs with one
+    tap instead of typing server, name and password.
   - Choosing a record to link an event with is a list of all of them; with
     thousands of contacts it should be a search.
   - Tasks have no person they are assigned to, so everyone sees all due

@@ -199,3 +199,16 @@ settings-meeting-url = Dein Meeting-Link
 settings-meeting-url-hint = Dein fester Link bei Zoom, Teams oder Google Meet. Das CRM öffnet ihn beim Anrufen und schickt ihn auf Wunsch an Kontakte. Leer lassen für keinen.
 meeting-url-invalid = Das ist kein vollständiger Link. Er muss mit https:// beginnen, etwa https://zoom.us/j/123456789.
 meeting-url-too-long = Der Link darf höchstens { $max } Zeichen lang sein.
+
+# Passwörter für Programme (ADR 84)
+settings-section-devices = Verbundene Geräte
+settings-devices-intro = Diese Programme melden sich mit einem eigenen Passwort an und kommen damit nur an deinen Kalender. Wenn du ein Gerät verloren hast oder nicht mehr benutzt, entferne es hier.
+device-created = Verbunden am { $date }.
+device-used = Zuletzt benutzt am { $date }.
+device-unused = Noch nicht benutzt.
+device-remove = Entfernen
+device-remove-named = „{ $name }“ entfernen
+device-remove-confirm = „{ $name }“ entfernen? Das Passwort funktioniert dann spätestens nach einer Minute nicht mehr, und das Programm bekommt keine Termine mehr.
+device-name-invalid = Gib dem Gerät einen Namen mit höchstens { $max } Zeichen.
+app-password-scope-invalid = Ein Passwort für Programme muss für einen dieser Bereiche gelten: { $allowed }.
+app-passwords-too-many = Mehr als { $max } Geräte lassen sich nicht verbinden. Entferne zuerst eines, das du nicht mehr benutzt.

@@ -1,7 +1,7 @@
 //! REST API for tiny-auth (mounted at `/api/v1`).
 //!
 //! Public: request-link, redeem. Session-bearing: session, logout,
-//! me/locale.
+//! me/locale, me/app-passwords.
 //! Directory (`users`): an admin session or the stack secret, so other
 //! apps can name people and pick mailbox members (id, email, name).
 //! Admin (an admin user's session — the stack secret is NOT accepted
@@ -22,6 +22,7 @@ use tiny_core::error::AppError;
 use tiny_core::health::HealthResponse;
 use tiny_core::i18n::{resolve_locale, Locale};
 
+use crate::app_passwords;
 use crate::db;
 use crate::service;
 use crate::AppState;
@@ -34,6 +35,9 @@ pub fn router() -> Router<AppState> {
         .route("/session", get(session))
         .route("/logout", post(logout))
         .route("/me/locale", put(set_my_locale))
+        .route("/me/app-passwords", get(my_app_passwords).post(create_app_password))
+        .route("/me/app-passwords/{id}", axum::routing::delete(remove_app_password))
+        .route("/app-passwords/check", post(check_app_password))
         .route("/commands", get(commands))
         .route("/users", get(list_users))
         .route("/users/{id}", get(user_for_apps))
@@ -297,6 +301,48 @@ async fn set_my_locale(
     let mut user = info.user;
     user.locale = locale;
     Ok(Json(user))
+}
+
+/// The person whose session the bearer token is. Not for the stack secret:
+/// an app must not make passwords for people who aren't there.
+async fn me(state: &AppState, headers: &HeaderMap) -> Result<User, AppError> {
+    let token = tiny_core::web::bearer_token(headers).ok_or_else(|| AppError::Unauthorized("missing bearer token".to_string()))?;
+    let info = service::validate_session(state, &token).await;
+    Ok(info.ok_or_else(|| AppError::Unauthorized("invalid or expired session".to_string()))?.user)
+}
+
+/// The person's passwords for programs (ADR 84), without the passwords.
+async fn my_app_passwords(State(state): State<AppState>, headers: HeaderMap) -> Result<Json<Vec<tiny_auth_api::AppPassword>>, AppError> {
+    let user = me(&state, &headers).await?;
+    Ok(Json(app_passwords::list(&state.pool, user.id).await?))
+}
+
+async fn create_app_password(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(input): Json<tiny_auth_api::NewAppPassword>,
+) -> Result<(StatusCode, Json<tiny_auth_api::AppPasswordCreated>), AppError> {
+    let user = me(&state, &headers).await?;
+    Ok((StatusCode::CREATED, Json(app_passwords::create(&state, &user, &input).await?)))
+}
+
+async fn remove_app_password(State(state): State<AppState>, headers: HeaderMap, Path(id): Path<i64>) -> Result<StatusCode, AppError> {
+    let user = me(&state, &headers).await?;
+    app_passwords::remove(&state, &user, id).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+/// An app asks who signs in to it with such a password. Only with the
+/// stack secret, so that nobody else can try passwords here.
+async fn check_app_password(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(input): Json<tiny_auth_api::AppPasswordCheck>,
+) -> Result<Json<User>, AppError> {
+    if !state.config.stack_caller(&headers) {
+        return Err(AppError::Unauthorized("only for the stack's apps".to_string()));
+    }
+    Ok(Json(app_passwords::check(&state, &input).await?))
 }
 
 async fn logout(State(state): State<AppState>, headers: HeaderMap) -> Result<Json<OkResponse>, AppError> {

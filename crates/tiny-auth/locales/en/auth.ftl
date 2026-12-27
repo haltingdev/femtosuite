@@ -199,3 +199,16 @@ settings-meeting-url = Your meeting link
 settings-meeting-url-hint = Your personal link at Zoom, Teams or Google Meet. The CRM opens it when you call and can send it to contacts. Leave empty for none.
 meeting-url-invalid = That is not a complete link. It has to start with https://, for example https://zoom.us/j/123456789.
 meeting-url-too-long = The link can have at most { $max } characters.
+
+# Passwords for programs (ADR 84)
+settings-section-devices = Connected devices
+settings-devices-intro = These programs sign in with a password of their own, which opens nothing but your calendar. If you have lost a device or no longer use it, remove it here.
+device-created = Connected on { $date }.
+device-used = Last used on { $date }.
+device-unused = Not used yet.
+device-remove = Remove
+device-remove-named = Remove “{ $name }”
+device-remove-confirm = Remove “{ $name }”? Its password stops working within a minute, and the program gets no more events.
+device-name-invalid = Please give the device a name of at most { $max } characters.
+app-password-scope-invalid = An app password has to be for one of these: { $allowed }.
+app-passwords-too-many = You can't connect more than { $max } devices. Please remove one that you no longer use first.

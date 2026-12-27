@@ -5,6 +5,7 @@ use axum::extract::{Path, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use serde_json::{json, Value};
+use tiny_auth_client::api::{app_password_key, AppPassword, AppPasswordCheck, AppPasswordCreated, NewAppPassword};
 use tiny_calendar::AppState;
 use tiny_calendar_client::api::*;
 use tiny_calendar_client::TinyCalendarClient;
@@ -34,6 +35,83 @@ pub struct Post {
     pub hang_up: bool,
     /// Answer to `GET /users/{id}` instead of the person.
     pub no_person: Option<(u16, &'static str)>,
+    /// App passwords: whose, and the entry with the password.
+    pub passwords: Vec<(i64, AppPasswordCreated)>,
+    /// Answer to any question about app passwords instead.
+    pub no_passwords: Option<u16>,
+}
+
+fn who(token: &str) -> Option<i64> {
+    [ADMIN, MARA, OLE, GUEST].iter().position(|t| *t == token).map(|i| i as i64 + 1)
+}
+
+type Shared = State<Arc<Mutex<Post>>>;
+
+fn no_passwords(post: &Arc<Mutex<Post>>) -> Result<(), StatusCode> {
+    post.lock().unwrap().no_passwords.map_or(Ok(()), |s| Err(StatusCode::from_u16(s).unwrap()))
+}
+
+async fn passwords(State(post): Shared, headers: HeaderMap) -> Result<axum::Json<Vec<AppPassword>>, StatusCode> {
+    no_passwords(&post)?;
+    let who = who(bearer(&headers)).ok_or(StatusCode::UNAUTHORIZED)?;
+    let post = post.lock().unwrap();
+    Ok(axum::Json(post.passwords.iter().filter(|(p, _)| *p == who).map(|(_, a)| a.entry.clone()).collect()))
+}
+
+async fn new_password(
+    State(post): Shared,
+    headers: HeaderMap,
+    axum::Json(new): axum::Json<NewAppPassword>,
+) -> Result<axum::Json<AppPasswordCreated>, StatusCode> {
+    no_passwords(&post)?;
+    let who = who(bearer(&headers)).ok_or(StatusCode::UNAUTHORIZED)?;
+    let mut post = post.lock().unwrap();
+    let id = post.passwords.len() as i64 + 1;
+    let entry = AppPassword { id, name: new.name, scope: new.scope, created_at: "2026-06-01T08:00:00Z".into(), used_at: None };
+    let made = AppPasswordCreated { entry, password: format!("test-test-test-test-22{who}{}", id + 1) };
+    let made = AppPasswordCreated { password: made.password.replace('1', "z"), ..made };
+    post.passwords.push((who, made.clone()));
+    Ok(axum::Json(made))
+}
+
+async fn no_password(State(post): Shared, headers: HeaderMap, Path(id): Path<i64>) -> Result<(), StatusCode> {
+    let who = who(bearer(&headers)).ok_or(StatusCode::UNAUTHORIZED)?;
+    post.lock().unwrap().passwords.retain(|(p, a)| *p != who || a.entry.id != id);
+    Ok(())
+}
+
+async fn check_password(state: Shared, headers: HeaderMap, axum::Json(asked): axum::Json<AppPasswordCheck>) -> Response {
+    if bearer(&headers) != STACK {
+        return StatusCode::UNAUTHORIZED.into_response();
+    }
+    if let Err(status) = no_passwords(&state.0) {
+        return status.into_response();
+    }
+    let found = state.0.lock().unwrap().passwords.iter().find_map(|(who, a)| {
+        let same = app_password_key(&a.password) == app_password_key(&asked.password) && a.entry.scope == asked.scope;
+        (same && asked.email == format!("u{who}@example.com")).then_some(*who)
+    });
+    match found {
+        Some(who) => user(state, headers, Path(who)).await.into_response(),
+        None => (StatusCode::UNAUTHORIZED, "wrong email or app password").into_response(),
+    }
+}
+
+async fn user(State(post): Shared, headers: HeaderMap, Path(id): Path<i64>) -> Result<axum::Json<Value>, Response> {
+    if bearer(&headers) != STACK {
+        return Err(StatusCode::UNAUTHORIZED.into_response());
+    }
+    if let Some((status, body)) = post.lock().unwrap().no_person {
+        return Err((StatusCode::from_u16(status).unwrap(), body).into_response());
+    }
+    let (role, groups, zone, locale) = match id {
+        1 => ("admin", vec![], "Europe/Berlin", "en"),
+        2 => ("member", vec![10], "Europe/Berlin", "de"),
+        3 => ("member", vec![], "America/New_York", "en"),
+        _ => ("guest", vec![10], "Europe/Berlin", "en"),
+    };
+    Ok(axum::Json(json!({"id": id, "email": format!("u{id}@example.com"), "name": format!("User {id}"), "role": role,
+        "created_at": "2026-01-01T00:00:00Z", "groups": groups, "time_zone": zone, "locale": locale})))
 }
 
 async fn fake_auth(post: Arc<Mutex<Post>>) -> String {
@@ -51,22 +129,6 @@ async fn fake_auth(post: Arc<Mutex<Post>>) -> String {
     }
     async fn users() -> axum::Json<Value> {
         axum::Json((1..=4).map(|id| json!({"id": id, "email": format!("u{id}@example.com"), "name": format!("User {id}")})).collect())
-    }
-    async fn user(State(post): State<Arc<Mutex<Post>>>, headers: HeaderMap, Path(id): Path<i64>) -> Result<axum::Json<Value>, Response> {
-        if bearer(&headers) != STACK {
-            return Err(StatusCode::UNAUTHORIZED.into_response());
-        }
-        if let Some((status, body)) = post.lock().unwrap().no_person {
-            return Err((StatusCode::from_u16(status).unwrap(), body).into_response());
-        }
-        let (role, groups, zone, locale) = match id {
-            1 => ("admin", vec![], "Europe/Berlin", "en"),
-            2 => ("member", vec![10], "Europe/Berlin", "de"),
-            3 => ("member", vec![], "America/New_York", "en"),
-            _ => ("guest", vec![10], "Europe/Berlin", "en"),
-        };
-        Ok(axum::Json(json!({"id": id, "email": format!("u{id}@example.com"), "name": format!("User {id}"), "role": role,
-            "created_at": "2026-01-01T00:00:00Z", "groups": groups, "time_zone": zone, "locale": locale})))
     }
     async fn mail(State(post): State<Arc<Mutex<Post>>>, headers: HeaderMap, axum::Json(n): axum::Json<Value>) -> Response {
         if bearer(&headers) != STACK {
@@ -91,6 +153,9 @@ async fn fake_auth(post: Arc<Mutex<Post>>) -> String {
         .route("/api/v1/users/{id}", get(user))
         .route("/api/v1/user-notice", axum::routing::post(mail))
         .route("/api/v1/groups", get(groups))
+        .route("/api/v1/me/app-passwords", get(passwords).post(new_password))
+        .route("/api/v1/me/app-passwords/{id}", axum::routing::delete(no_password))
+        .route("/api/v1/app-passwords/check", axum::routing::post(check_password))
         .with_state(post);
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();

@@ -32,7 +32,10 @@ fn member(by: Option<&Caller>) -> AppResult<&Caller> {
 
 /// Calendars with their owners' names, which tiny-auth knows.
 pub async fn calendars(state: &AppState, by: Option<&Caller>) -> AppResult<Vec<Calendar>> {
-    let mut all = Reader::new(&state.pool, by).await?.calendars();
+    Ok(with_owners(state, Reader::new(&state.pool, by).await?.calendars()).await)
+}
+
+pub async fn with_owners(state: &AppState, mut all: Vec<Calendar>) -> Vec<Calendar> {
     if all.iter().any(|c| c.owner_id.is_some()) {
         match state.auth.list_users().await {
             Ok(users) => {
@@ -45,7 +48,7 @@ pub async fn calendars(state: &AppState, by: Option<&Caller>) -> AppResult<Vec<C
             Err(e) => tracing::warn!("asking for the names of the calendars' owners failed: {e}"),
         }
     }
-    Ok(all)
+    all
 }
 
 /// Checked, sorted, without doubles. Whoever isn't an admin keeps one of
@@ -480,6 +483,76 @@ pub async fn restore_event(state: &AppState, r: &Reader, id: i64) -> AppResult<E
     db::set_event_deleted(&mut tx, id, None).await?;
     tx.commit().await?;
     event(r, id).await
+}
+
+// ---- Calendar programs (ADR 84) ----
+
+/// What a program believes is at an address it writes to.
+#[derive(Debug, PartialEq, Eq)]
+pub enum Expected {
+    /// It didn't say.
+    Any,
+    Nothing,
+    Something,
+    Etags(Vec<String>),
+}
+
+impl Expected {
+    pub fn allows(&self, etag: Option<&str>) -> bool {
+        match self {
+            Self::Any => true,
+            Self::Nothing => etag.is_none(),
+            Self::Something => etag.is_some(),
+            Self::Etags(tags) => etag.is_some_and(|e| tags.iter().any(|t| t == e)),
+        }
+    }
+}
+
+pub enum Put {
+    Created,
+    Changed,
+    /// Refused: the calendar has this event already, under this name.
+    UidAt(String),
+}
+
+/// Takes over an event as a program sends it, with everything in it, also
+/// what we don't know. `name` is what its address ends in.
+pub async fn put_source(state: &AppState, r: &Reader, calendar: i64, name: &str, text: String, expected: &Expected) -> AppResult<Put> {
+    r.require(calendar, Level::Edit)?;
+    if name.is_empty() || name.len() > 255 || name.chars().any(char::is_control) {
+        return Err(AppError::Forbidden("this address can't be used".into()));
+    }
+    let read = tokio::task::spawn_blocking(move || Series::parse(&text));
+    let series = read.await.map_err(|e| AppError::Internal(e.into()))?.map_err(ical_err)?;
+    let now = Timestamp::now();
+    let mut tx = begin_write(&state.pool).await?;
+    let there = r.dav_event_in(&mut tx, calendar, name).await?;
+    if !expected.allows(there.as_ref().map(|(row, _)| row.etag.as_str())) {
+        return Err(AppError::Conflict("the event changed since it was read".into()));
+    }
+    let done = match there {
+        Some((_, false)) => return Err(AppError::Forbidden("this event is private".into())),
+        Some((row, true)) if row.uid != series.uid() => return Ok(Put::UidAt(name.to_string())),
+        Some((row, true)) => {
+            save(&mut tx, r, &row, &series, now).await?;
+            Put::Changed
+        }
+        None => {
+            if db::uid_in_use(&mut tx, calendar, series.uid()).await? {
+                let own = db::dav_name(&mut tx, calendar, series.uid()).await?;
+                return Ok(Put::UidAt(own.unwrap_or_else(|| access::default_name(series.uid()))));
+            }
+            if series.is_private() {
+                r.check_private(calendar, r.person())?;
+            }
+            insert(&mut tx, calendar, &series, r.person(), now).await?;
+            let own = Some(name).filter(|n| *n != access::default_name(series.uid()));
+            db::set_dav_name(&mut tx, calendar, series.uid(), own).await?;
+            Put::Created
+        }
+    };
+    tx.commit().await?;
+    Ok(done)
 }
 
 // ---- Import of a file ----

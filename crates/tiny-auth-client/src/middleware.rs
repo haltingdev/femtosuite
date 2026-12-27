@@ -137,7 +137,8 @@ async fn run_as(caller: Caller, mut req: Request, next: Next) -> Response {
     let label = caller.label();
     req.extensions_mut().insert(caller);
     let res = next.run(req).await;
-    if !matches!(method, Method::GET | Method::HEAD | Method::OPTIONS) {
+    // The two others are how calendar programs read (WebDAV).
+    if !matches!(method, Method::GET | Method::HEAD | Method::OPTIONS) && !matches!(method.as_str(), "PROPFIND" | "REPORT") {
         tracing::info!(
             target: "audit",
             log = "audit",

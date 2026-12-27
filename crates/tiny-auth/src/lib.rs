@@ -12,6 +12,7 @@
 //! closed when tiny-auth is unreachable (ADR 17).
 
 pub mod api;
+pub mod app_passwords;
 pub mod db;
 pub mod i18n;
 pub mod mailer;

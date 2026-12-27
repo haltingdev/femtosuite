@@ -4,7 +4,7 @@ status: in-progress
 created: 2026-12-26
 started: 2026-12-26
 done:
-adrs: [78, 79, 80, 81, 82, 83]
+adrs: [78, 79, 80, 81, 82, 83, 84]
 notes: >-
   K2 (we keep the appointments) decided with the user on 2026-12-26; the
   other decisions are proposals. Developed next to mail.md; the points
@@ -113,7 +113,7 @@ So it counts in local time only, and zones, exceptions and the end of a
 rule are ours, with `jiff`. `chrono` stays inside `tiny-ical`.
 
 `dav-server` is built around files, and CalDAV needs few methods. Our own
-handlers on axum are probably smaller; decide in step 4.
+handlers on axum are smaller, and were chosen in step 4 (ADR 84).
 
 ## Steps
 
@@ -134,7 +134,9 @@ Each step is useful alone.
    address per person and calendar, which shows what that person may see.
 4. **Phones, both ways.** App passwords in tiny-auth, then CalDAV with
    sync tokens and discovery. Tested with iOS, macOS, Thunderbird and
-   DAVx⁵ on Android. A setup page per device.
+   DAVx⁵ on Android. A setup page per device. **Built on 2026-12-27**
+   ([ADR 84](../adr/0084-calendar-on-phones-caldav.md)); so far tried
+   with iOS only, in the simulator.
 5. **Invitations.** Colleagues inside the suite first, then by mail once
    tiny-mail can send (its step 3) or through a CRM mailbox. Free slots
    of several people side by side.

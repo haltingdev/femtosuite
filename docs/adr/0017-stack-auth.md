@@ -2,7 +2,7 @@
 
 - Status: accepted
 - Date: 2026-12-18
-- Amended by: [ADR 21](0021-explicit-dev-mode.md) (dev-mail mode), [ADR 22](0022-auth-and-ingest-hardening.md), [ADR 23](0023-sso-across-hostnames.md), [ADR 24](0024-caller-identity-roles-and-user-lifecycle.md) (the stack secret is no operator credential any more), [ADR 68](0068-secrets-tokens-and-who-may-use-them.md)
+- Amended by: [ADR 21](0021-explicit-dev-mode.md) (dev-mail mode), [ADR 22](0022-auth-and-ingest-hardening.md), [ADR 23](0023-sso-across-hostnames.md), [ADR 24](0024-caller-identity-roles-and-user-lifecycle.md) (the stack secret is no operator credential any more), [ADR 68](0068-secrets-tokens-and-who-may-use-them.md), [ADR 84](0084-calendar-on-phones-caldav.md) (a password per device, for the calendar only)
 
 ## Context
 

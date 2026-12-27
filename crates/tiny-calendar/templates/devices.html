@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% block title %}{{ tr.t("devices-title") }} · Tiny Calendar{% endblock %}
+{% macro value(id, label, text) %}
+<div class="field">
+  <label class="label" for="{{ id }}">{{ label }}</label>
+  <div class="cal-feed-url">
+    <input class="input" id="{{ id }}" value="{{ text }}" readonly spellcheck="false" autocomplete="off" data-select>
+    <button type="button" class="button is-light" hidden data-copy="{{ text }}" data-copied="{{ tr.t("feed-copied") }}" aria-label="{{ tr.t_var("copy-named", "name", label.as_str()) }}">{{ tr.t("feed-copy") }}</button>
+  </div>
+</div>
+{% endmacro %}
+{% block content %}
+<p class="mb-4"><a href="/calendars" class="has-text-grey">&larr; {{ tr.t("nav-calendars") }}</a></p>
+<h1 class="title is-4">{{ tr.t("devices-title") }}</h1>
+{% if no_sign_in %}
+<p class="notification is-warning is-light">{{ tr.t_var("devices-no-sign-in", "server", server.as_str()) }}</p>
+{% else if !password.is_empty() %}
+<section class="suite-panel" aria-labelledby="made-title">
+  <header class="suite-panel-head"><h2 class="suite-panel-title" id="made-title">{{ tr.t_var("devices-made", "name", made_for.as_str()) }}</h2></header>
+  <div class="suite-panel-body cal-feed cal-login" role="status">
+    <p>{{ tr.t("devices-made-intro") }}</p>
+    {% call value("device-server", tr.t("devices-server"), server) %}
+    {% call value("device-user", tr.t("devices-user"), user) %}
+    {% call value("device-password", tr.t("devices-password"), password) %}
+    <p class="help">{{ tr.t("devices-once") }}</p>
+  </div>
+</section>
+{% else %}
+<section class="suite-panel" aria-labelledby="new-title">
+  <header class="suite-panel-head"><h2 class="suite-panel-title" id="new-title">{{ tr.t("devices-new") }}</h2></header>
+  <form method="post" action="/devices" class="suite-panel-body cal-feed">
+    <p>{{ tr.t("devices-intro") }}</p>
+    <div class="field">
+      <label class="label" for="device-name">{{ tr.t("devices-name") }}</label>
+      <div class="cal-feed-url">
+        <input class="input{% if !error.is_empty() %} is-danger{% endif %}" id="device-name" name="name" value="{{ name }}" maxlength="{{ max_name }}" required aria-describedby="device-name-help">
+        <button type="submit" class="button is-link">{{ tr.t("devices-create") }}</button>
+      </div>
+      <p class="help{% if !error.is_empty() %} is-danger{% endif %}" id="device-name-help"{% if !error.is_empty() %} role="alert"{% endif %}>{% if error.is_empty() %}{{ tr.t("devices-name-help") }}{% else %}{{ error }}{% endif %}</p>
+    </div>
+  </form>
+</section>
+{% endif %}
+<section class="suite-panel" aria-labelledby="how-title">
+  <header class="suite-panel-head"><h2 class="suite-panel-title" id="how-title">{{ tr.t("devices-how") }}</h2></header>
+  <div class="suite-panel-body">
+    <dl class="cal-facts mt-0">
+      <div><dt>{{ tr.t("devices-iphone") }}</dt><dd>{{ tr.t("devices-iphone-how") }}</dd></div>
+      <div><dt>{{ tr.t("devices-mac") }}</dt><dd>{{ tr.t("devices-mac-how") }}</dd></div>
+      <div><dt>{{ tr.t("devices-android") }}</dt><dd>{{ tr.t("devices-android-how") }}</dd></div>
+      <div><dt>{{ tr.t("devices-thunderbird") }}</dt><dd>{{ tr.t("devices-thunderbird-how") }}</dd></div>
+      <div><dt>{{ tr.t("devices-outlook") }}</dt><dd>{{ tr.t("devices-outlook-how") }}</dd></div>
+    </dl>
+    <p class="help mt-4">{{ tr.t("devices-limits") }}</p>
+  </div>
+</section>
+{% if !devices.is_empty() %}
+<section class="suite-panel" id="connected" aria-labelledby="connected-title">
+  <header class="suite-panel-head"><h2 class="suite-panel-title" id="connected-title">{{ tr.t("devices-connected") }}</h2><span class="suite-panel-meta">{{ devices.len() }}</span></header>
+  <div class="suite-panel-body">
+    <p class="suite-device-intro">{{ tr.t("devices-connected-intro") }}</p>
+    <ul class="suite-devices">
+      {% for d in devices %}
+      <li>
+        <div><strong>{{ d.name }}</strong><br><span class="has-text-grey">{{ tr.t_var("device-created", "date", d.created.as_str()) }} {% if d.used.is_empty() %}{{ tr.t("device-unused") }}{% else %}{{ tr.t_var("device-used", "date", d.used.as_str()) }}{% endif %}</span></div>
+        <form method="post" action="/devices/{{ d.id }}/delete" class="inline-form" data-confirm="{{ tr.t_var("device-remove-confirm", "name", d.name.as_str()) }}"><button type="submit" class="button is-small is-danger is-light" aria-label="{{ tr.t_var("device-remove-named", "name", d.name.as_str()) }}">{{ tr.t("device-remove") }}</button></form>
+      </li>
+      {% endfor %}
+    </ul>
+  </div>
+</section>
+{% endif %}
+{% endblock %}

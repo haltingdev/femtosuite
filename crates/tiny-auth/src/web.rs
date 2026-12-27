@@ -29,6 +29,7 @@ pub fn router() -> Router<AppState> {
         .route("/redeem-code", post(redeem_code))
         .route("/logout", post(logout))
         .route("/settings", get(settings_page).post(settings_save))
+        .route("/settings/app-passwords/{id}/delete", post(app_password_remove))
         .route("/admin", get(admin_page))
         .route("/admin/invite", post(admin_invite))
         .route("/admin/users/{id}/role", post(admin_set_role))
@@ -798,6 +799,16 @@ struct SettingsTemplate {
     org: Option<OrgSummary>,
     /// The app settings pages this person may open.
     apps: Vec<AppSettingsLink>,
+    /// The person's programs that sign in with a password (ADR 84).
+    devices: Vec<DeviceView>,
+}
+
+struct DeviceView {
+    id: i64,
+    name: String,
+    created: String,
+    /// Empty when no program has used it.
+    used: String,
 }
 
 /// The org settings at a glance (overview, admins).
@@ -845,6 +856,7 @@ impl SettingsTemplate {
             head: String::new(),
             org: None,
             apps: Vec::new(),
+            devices: Vec::new(),
         }
     }
 
@@ -887,6 +899,23 @@ impl SettingsTemplate {
         if self.org.is_some() {
             sections.push(tiny_ui::SettingsSection::new(self.tr.t("settings-section-organisation"), "#organisation"));
         }
+        let fmt = Fmt::with_tz(
+            self.tr.locale(),
+            user.time_zone.as_deref().and_then(tiny_core::fmt::parse_time_zone).unwrap_or_else(tiny_core::fmt::tz),
+        );
+        let devices = crate::app_passwords::list(&state.pool, user.id).await.unwrap_or_default();
+        self.devices = devices
+            .into_iter()
+            .map(|d| DeviceView {
+                id: d.id,
+                name: d.name,
+                created: fmt.datetime(&d.created_at),
+                used: d.used_at.map(|at| fmt.datetime(&at)).unwrap_or_default(),
+            })
+            .collect();
+        if !self.devices.is_empty() {
+            sections.push(tiny_ui::SettingsSection::new(self.tr.t("settings-section-devices"), "#devices"));
+        }
         if !self.apps.is_empty() {
             sections.push(tiny_ui::SettingsSection::new(self.tr.t("settings-section-apps"), "#apps"));
         }
@@ -914,6 +943,17 @@ async fn settings_page(State(state): State<AppState>, headers: HeaderMap, Query(
     t.no_access = q.no_access.is_some() && user.is_guest();
     t.groups = db::groups_of_user(&state.pool, user.id).await.unwrap_or_default().into_iter().map(|g| g.name).collect();
     HtmlTemplate(t).into_response()
+}
+
+/// Takes a program's password away. One that is gone already is fine.
+async fn app_password_remove(State(state): State<AppState>, headers: HeaderMap, Path(id): Path<i64>) -> Response {
+    let Some(user) = current_user(&state, &headers).await else {
+        return Redirect::to("/login?next=%2Fsettings").into_response();
+    };
+    match crate::app_passwords::remove(&state, &user, id).await {
+        Ok(()) | Err(crate::AppError::NotFound(_)) => Redirect::to("/settings#devices").into_response(),
+        Err(e) => e.into_response(),
+    }
 }
 
 #[derive(Deserialize)]

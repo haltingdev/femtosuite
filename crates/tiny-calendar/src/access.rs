@@ -418,6 +418,109 @@ impl Reader {
         Ok(series)
     }
 
+    // ---- Calendar programs (ADR 84) ----
+
+    /// The calendars for the person's programs: those whose events they may
+    /// read. The mere busy times of all colleagues stay on our pages.
+    pub fn synced(&self) -> Vec<Synced> {
+        let live = self.calendars.iter().filter(|c| c.deleted_at.is_none());
+        let readable = live.filter_map(|c| Some((c, self.level_of(c).filter(|l| *l >= Level::Read)?)));
+        let mut all: Vec<Synced> = readable.map(|(c, level)| Synced { calendar: self.show(c, level), level, seq: c.seq }).collect();
+        all.sort_by_key(|c| !c.calendar.own);
+        all
+    }
+
+    /// The events of a calendar that the person may read, with the names
+    /// that end their addresses; all, or those that take place in a window.
+    /// Private ones of others are missing: under an address of their own
+    /// they would be there to be changed.
+    pub async fn dav_events(
+        &self,
+        calendar: i64,
+        window: Option<(Option<Timestamp>, Option<Timestamp>, &TimeZone)>,
+    ) -> AppResult<Vec<(String, EventRow)>> {
+        let c = self.require(calendar, Level::Read)?;
+        let names: HashMap<String, String> = db::dav_names(&self.pool, calendar).await?.into_iter().collect();
+        let day = SignedDuration::from_hours(24);
+        let (from, to) = window.map_or((None, None), |(from, to, _)| (from, to));
+        // Whole days and times without a zone are stored as if in UTC.
+        let first = from.map_or(String::new(), |t| stamp(t.saturating_sub(day).unwrap_or(t)));
+        let last = to.map_or("9999".into(), |t| stamp(t.saturating_add(day).unwrap_or(t)));
+        let mut found = Vec::new();
+        for row in db::events_between(&self.pool, calendar, &first, &last).await? {
+            if !self.reads(&row, c, Level::Read) {
+                continue;
+            }
+            if let (Some((_, _, zone)), Some(from), Some(to)) = (window, from, to) {
+                // One we can't count out is rather shown than hidden.
+                if Series::parse(&row.source).and_then(|s| s.occurrences(from, to, zone)).is_ok_and(|o| o.is_empty()) {
+                    continue;
+                }
+            }
+            found.push((names.get(&row.uid).cloned().unwrap_or_else(|| default_name(&row.uid)), row));
+        }
+        Ok(found)
+    }
+
+    /// The event at an address, if the person may read it.
+    pub async fn dav_event(&self, calendar: i64, name: &str) -> AppResult<Option<EventRow>> {
+        let mut conn = self.pool.acquire().await?;
+        Ok(self.dav_event_in(&mut conn, calendar, name).await?.filter(|(_, reads)| *reads).map(|(row, _)| row))
+    }
+
+    /// The same within a transaction, and whether they may read it.
+    pub async fn dav_event_in(&self, tx: &mut SqliteConnection, calendar: i64, name: &str) -> AppResult<Option<(EventRow, bool)>> {
+        let c = self.require(calendar, Level::Read)?;
+        let mut uid = db::dav_uid(tx, calendar, name).await?;
+        if uid.is_none() {
+            let stem = name.strip_suffix(".ics").unwrap_or(name);
+            uid = if default_name(stem) != name {
+                None
+            } else if db::uid_in_use(tx, calendar, stem).await? {
+                Some(stem.to_string())
+            } else if stem.len() == 64 {
+                // Perhaps the hash of a uid that doesn't fit into an address.
+                db::uids(tx, calendar).await?.into_iter().find(|uid| default_name(uid) == name)
+            } else {
+                None
+            };
+            if let Some(found) = &uid {
+                if db::dav_name(tx, calendar, found).await?.is_some_and(|own| own != name) {
+                    uid = None;
+                }
+            }
+        }
+        let Some(uid) = uid else { return Ok(None) };
+        let row = db::event_by_uid(tx, calendar, &uid).await?;
+        Ok(row.map(|row| {
+            let reads = self.reads(&row, c, Level::Read);
+            (row, reads)
+        }))
+    }
+
+    /// What changed since the counter was at `seq`: the event, or nothing
+    /// for one that is gone or that the person may not read (any more).
+    pub async fn dav_changes(&self, calendar: i64, seq: i64) -> AppResult<Vec<(String, Option<EventRow>)>> {
+        let changed = db::changed_since(&self.pool, calendar, seq).await?;
+        if changed.is_empty() {
+            return Ok(Vec::new());
+        }
+        let mut there: HashMap<String, EventRow> = self.dav_events(calendar, None).await?.into_iter().collect();
+        let names: HashMap<String, String> = db::dav_names(&self.pool, calendar).await?.into_iter().collect();
+        let mut found = Vec::new();
+        for uid in changed {
+            let name = names.get(&uid).cloned().unwrap_or_else(|| default_name(&uid));
+            match there.remove(&name) {
+                Some(row) if row.uid == uid => found.push((name, Some(row))),
+                // Another event has taken over the name.
+                Some(row) => _ = there.insert(name, row),
+                None if found.iter().any(|(n, _)| *n == name) => {}
+                None => found.push((name, None)),
+            }
+        }
+        Ok(found)
+    }
+
     /// What the person may restore, last deleted first.
     pub async fn trash(&self) -> AppResult<Trash> {
         let mut trash = Trash::default();
@@ -441,6 +544,57 @@ impl Reader {
         trash.calendars.sort_by(|a, b| b.deleted_at.cmp(&a.deleted_at));
         trash.events.sort_by(|a, b| b.deleted_at.cmp(&a.deleted_at));
         Ok(trash)
+    }
+}
+
+/// A calendar as a program on a phone has it.
+pub struct Synced {
+    pub calendar: Calendar,
+    /// At least [`Level::Read`].
+    pub level: Level,
+    /// The counter of its changes.
+    pub seq: i64,
+}
+
+impl Synced {
+    /// A colleague's calendar that is only to be read.
+    pub fn without_alarms(&self) -> bool {
+        self.calendar.kind == KIND_PERSONAL && !self.calendar.own && self.level < Level::Edit
+    }
+
+    /// Names the text of [`Self::source`]. Without alarms it is another one:
+    /// whoever may change the event from now on has to fetch it first, or
+    /// would send it back without the owner's alarms.
+    pub fn etag(&self, row: &EventRow) -> String {
+        if self.without_alarms() {
+            format!("{}-r", row.etag)
+        } else {
+            row.etag.clone()
+        }
+    }
+
+    /// The event's iCalendar text. A colleague's alarms don't ring for
+    /// others, unless they may change the event and would send it back
+    /// without them.
+    pub fn source(&self, row: &EventRow) -> String {
+        if !self.without_alarms() {
+            return row.source.clone();
+        }
+        match Series::parse(&row.source) {
+            Ok(series) => series.without_alarms().to_ics(),
+            Err(_) => row.source.clone(),
+        }
+    }
+}
+
+/// What an event's address ends in, unless a program named it: the uid, or
+/// its hash if that isn't fit for an address.
+pub fn default_name(uid: &str) -> String {
+    let plain = |c: char| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.' | '@' | '+' | '~');
+    if !uid.is_empty() && uid.len() <= 200 && !uid.starts_with('.') && uid.chars().all(plain) {
+        format!("{uid}.ics")
+    } else {
+        format!("{}.ics", fundament_auth::token::hash(uid))
     }
 }
 
@@ -521,12 +675,17 @@ mod tests {
             "db::list_layers(",
             "db::list_links(",
             "db::get_feed(",
+            "db::dav_names(",
+            "db::dav_uid(",
+            "db::event_by_uid(",
+            "db::changed_since(",
             "db::events_linked(",
             "search::search(",
         ];
         let files = |dir: &str| -> Vec<_> { std::fs::read_dir(dir).unwrap().flatten().map(|f| f.path()).filter(|f| f.is_file()).collect() };
         let mut all = files(concat!(env!("CARGO_MANIFEST_DIR"), "/src"));
         all.extend(files(concat!(env!("CARGO_MANIFEST_DIR"), "/src/web")));
+        all.extend(files(concat!(env!("CARGO_MANIFEST_DIR"), "/src/dav")));
         for f in all.into_iter().filter(|f| !f.ends_with("access.rs")) {
             let src = std::fs::read_to_string(&f).unwrap();
             for r in reads {

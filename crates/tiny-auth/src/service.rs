@@ -472,11 +472,14 @@ pub async fn remove_user(state: &AppState, user_id: i64) -> Result<(), AppError>
     Ok(())
 }
 
-/// End all of a user's sessions ("sign out everywhere").
+/// End all of a user's sessions ("sign out everywhere"), and with them
+/// the passwords of their programs: whoever does this has lost a device or
+/// doesn't trust one.
 pub async fn revoke_sessions(state: &AppState, user_id: i64) -> Result<u64, AppError> {
     let target = db::get_user(&state.pool, user_id).await.map_err(not_found)?;
     let n = db::delete_sessions_for_user(&state.pool, user_id).await?;
-    tracing::info!(target: "audit", log = "audit", event = "user.sessions_revoked", user = %target.email, sessions = n);
+    let passwords = crate::app_passwords::remove_all(&state.pool, user_id).await?;
+    tracing::info!(target: "audit", log = "audit", event = "user.sessions_revoked", user = %target.email, sessions = n, passwords);
     Ok(n)
 }
 

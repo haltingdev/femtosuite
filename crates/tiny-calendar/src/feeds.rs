@@ -47,8 +47,7 @@ pub async fn create(state: &AppState, by: Option<&Caller>, calendar: i64) -> App
     tx.commit().await?;
     let label = by.map(Caller::label).unwrap_or_default();
     tracing::info!(target: "audit", log = "audit", event = "calendar.feed_created", calendar_id = calendar, by = %label);
-    let base = tiny_core::config::suite_apps().into_iter().find(|a| a.id == "calendar").map(|a| a.public_url).unwrap_or_default();
-    Ok(Feed { created_at: now, used_at: None, url: Some(format!("{}{PREFIX}{token}.ics", base.trim_end_matches('/'))) })
+    Ok(Feed { created_at: now, used_at: None, url: Some(format!("{}{PREFIX}{token}.ics", crate::public_url())) })
 }
 
 /// The address stops working at once. Also for a calendar the person no

@@ -82,6 +82,14 @@ impl Series {
         crate::source::write(&self.cal)
     }
 
+    /// Without alarms, for someone else than whoever set them.
+    pub fn without_alarms(mut self) -> Self {
+        let alarm = |i: &usize| self.cal.components[*i].component_type == ICalendarComponentType::VAlarm;
+        let alarms: Vec<usize> = (0..self.cal.components.len()).filter(alarm).collect();
+        self.remove(&alarms);
+        self
+    }
+
     pub fn uid(&self) -> &str {
         &self.uid
     }

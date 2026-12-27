@@ -6,8 +6,10 @@
 //! tiny-orders) depend on these types. Input types carry `validate()`
 //! so all interfaces apply identical rules (ADR 4).
 
+mod app_passwords;
 mod org;
 mod types;
 
+pub use app_passwords::*;
 pub use org::*;
 pub use types::*;

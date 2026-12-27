@@ -53,7 +53,9 @@ mail.{$TINY_DOMAIN} {
 	reverse_proxy mail:3007
 }
 
-# Also serves calendars to subscribe to (/feed/…, ADR 83), whose address is the key.
+# Also serves calendars to subscribe to (/feed/…, ADR 83), whose address is the key,
+# and calendar programs (/dav/ and /.well-known/caldav, ADR 84), which sign in with
+# a password per device and use methods like PROPFIND and REPORT.
 calendar.{$TINY_DOMAIN} {
 	import common
 	reverse_proxy calendar:3008

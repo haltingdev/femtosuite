@@ -104,3 +104,4 @@ is then marked done.
 | 81 | [Reminders by mail: tiny-calendar decides, tiny-auth sends](0081-calendar-reminders.md) | accepted |
 | 82 | [The suite's dates in the calendar, events linked with records, events in the search](0082-suite-dates-and-links.md) | accepted |
 | 83 | [Subscribing to a calendar at a secret address](0083-calendar-feeds.md) | accepted |
+| 84 | [Calendars on phones: CalDAV with a password per device](0084-calendar-on-phones-caldav.md) | accepted |

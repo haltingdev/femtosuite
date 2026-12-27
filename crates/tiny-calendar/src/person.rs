@@ -1,5 +1,5 @@
 //! Someone who isn't there to ask: whom a reminder goes to, or whose
-//! subscription a program fetches. What they may read is decided anew each
+//! subscription a program fetches, or for whom a phone asks. What they may read is decided anew each
 //! time, with their present role and groups.
 
 use jiff::tz::TimeZone;
@@ -39,11 +39,17 @@ impl Person {
             Err(ApiError::Status { status: 404, body }) if body.contains("user not found") => return Ok(None),
             Err(e) => return Err(AppError::Unavailable(format!("asking tiny-auth for a person failed: {e}"))),
         };
+        Self::of(state, user).await.map(Some)
+    }
+
+    /// Someone tiny-auth has just told us about.
+    pub async fn of(state: &AppState, user: tiny_auth_client::api::User) -> AppResult<Person> {
+        let id = user.id;
         let zone = user.time_zone.as_deref().and_then(parse_time_zone).unwrap_or_else(tz);
         let locale = user.locale.as_deref().and_then(Locale::supported).unwrap_or_else(default_locale);
         let name = user.name.trim().to_string();
         let caller = Caller::User(user);
         let reader = Reader::new(&state.pool, Some(&caller)).await?;
-        Ok(Some(Person { id, name, caller, reader, zone, tr: tr_for(locale) }))
+        Ok(Person { id, name, caller, reader, zone, tr: tr_for(locale) })
     }
 }

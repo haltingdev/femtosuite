@@ -69,6 +69,23 @@
 </section>
 {% endif %}
 
+{% if !devices.is_empty() %}
+<section class="suite-panel" id="devices" aria-labelledby="sec-devices">
+<header class="suite-panel-head"><h2 class="suite-panel-title" id="sec-devices">{{ tr.t("settings-section-devices") }}</h2></header>
+<div class="suite-panel-body">
+  <p class="suite-device-intro">{{ tr.t("settings-devices-intro") }}</p>
+  <ul class="suite-devices">
+    {% for d in devices %}
+    <li>
+      <div><strong>{{ d.name }}</strong><br><span class="has-text-grey">{{ tr.t_var("device-created", "date", d.created.as_str()) }} {% if d.used.is_empty() %}{{ tr.t("device-unused") }}{% else %}{{ tr.t_var("device-used", "date", d.used.as_str()) }}{% endif %}</span></div>
+      <form method="post" action="/settings/app-passwords/{{ d.id }}/delete" class="inline-form" data-confirm="{{ tr.t_var("device-remove-confirm", "name", d.name.as_str()) }}"><button type="submit" class="button is-small is-danger is-light" aria-label="{{ tr.t_var("device-remove-named", "name", d.name.as_str()) }}">{{ tr.t("device-remove") }}</button></form>
+    </li>
+    {% endfor %}
+  </ul>
+</div>
+</section>
+{% endif %}
+
 {% if !apps.is_empty() %}
 <section class="suite-panel" id="apps" aria-labelledby="sec-apps">
 <header class="suite-panel-head"><h2 class="suite-panel-title" id="sec-apps">{{ tr.t("settings-section-apps") }}</h2></header>

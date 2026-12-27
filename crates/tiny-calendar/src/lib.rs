@@ -7,10 +7,12 @@
 //!   - the REST API (JSON)           at /api/v1
 //!   - the MCP server                at /mcp
 //!   - calendars to subscribe to     at /feed (without signing in)
+//!   - calendar programs (CalDAV)    at /dav (with an app password)
 
 pub mod access;
 pub mod api;
 pub mod convert;
+pub mod dav;
 pub mod db;
 pub mod feeds;
 pub mod i18n;
@@ -23,6 +25,7 @@ pub mod web;
 
 use std::sync::Arc;
 
+use axum::routing::any;
 use axum::Router;
 use rmcp::transport::streamable_http_server::session::local::LocalSessionManager;
 use rmcp::transport::streamable_http_server::{StreamableHttpServerConfig, StreamableHttpService};
@@ -34,6 +37,12 @@ pub type CallerExt = Option<axum::Extension<tiny_auth_client::Caller>>;
 
 pub fn caller(c: &CallerExt) -> Option<&tiny_auth_client::Caller> {
     c.as_ref().map(|c| &c.0)
+}
+
+/// Where people and their programs reach the calendar.
+pub fn public_url() -> String {
+    let own = tiny_core::config::suite_apps().into_iter().find(|a| a.id == "calendar");
+    own.map(|a| a.public_url.trim_end_matches('/').to_string()).unwrap_or_default()
 }
 
 /// Shared state for all request handlers.
@@ -72,8 +81,15 @@ pub fn app_with_auth(state: AppState, auth: tiny_auth_client::AuthClient) -> Rou
         .nest("/api/v1", api::router())
         .nest_service("/mcp", mcp_service)
         .merge(tiny_ui::suite_routes())
-        // Subscriptions check the token in their address (ADR 83).
-        .layer(axum::middleware::from_fn_with_state(auth.with_open_prefix(feeds::PREFIX), tiny_auth_client::auth_mw))
+        .route("/.well-known/caldav", any(dav::discover))
+        .route("/dav/", any(dav::handle))
+        .route("/dav/{*path}", any(dav::handle))
+        // Subscriptions check the token in their address (ADR 83), and
+        // calendar programs sign in with an app password (ADR 84).
+        .layer(axum::middleware::from_fn_with_state(
+            auth.with_open_prefix(feeds::PREFIX).with_open_prefix(dav::PREFIX).with_open_prefix(dav::WELL_KNOWN),
+            tiny_auth_client::auth_mw,
+        ))
         .layer(axum::middleware::from_fn_with_state(
             tiny_ui::DevToolbar::from_env("tiny-calendar", vec![tiny_ui::DevToolbarItem::new("health", "/api/v1/health")]),
             tiny_ui::dev_toolbar_mw,
