@@ -255,6 +255,8 @@ services:
       <<: [*app-peer-urls, *app-public-urls, *stack-auth, *dev-mode]
       TINY_ADDR: 0.0.0.0:3008
       TINY_DB: sqlite:/data/tiny-calendar.db
+      # Seals what is stored of calendars kept elsewhere (ADR 95).
+      TINY_CALENDAR_SECRET_KEY: ${TINY_CALENDAR_SECRET_KEY:-}
     ports:
       - "127.0.0.1:3008:3008"
     volumes:

@@ -106,6 +106,41 @@ pub struct Feed {
     pub url: Option<String>,
 }
 
+/// How many outside calendars one person can have.
+pub const MAX_OUTSIDE: usize = 10;
+
+/// [`OutsideCalendar::kind`]: a file at an address, or an account.
+pub const OUTSIDE_ADDRESS: &str = "address";
+pub const OUTSIDE_GOOGLE: &str = "google";
+pub const OUTSIDE_MICROSOFT: &str = "microsoft";
+pub const OUTSIDE_PROVIDERS: &[&str] = &[OUTSIDE_GOOGLE, OUTSIDE_MICROSOFT];
+
+/// A calendar the person keeps elsewhere (ADR 95). Its hours count as
+/// taken in their own calendar; its address or sign-in is never shown.
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema, PartialEq, Eq)]
+pub struct OutsideCalendar {
+    pub id: i64,
+    /// `address`, `google` or `microsoft`.
+    pub kind: String,
+    pub name: String,
+    pub created_at: String,
+    /// When it was last read.
+    pub fetched_at: Option<String>,
+    /// Why that failed since, as a code such as `outside-gone`. The hours
+    /// read before still count.
+    pub problem: Option<String>,
+    /// Events in it that couldn't be understood, so their hours are missing.
+    pub skipped: i64,
+}
+
+/// `POST /api/v1/outside`: a calendar at an address. One at Google or
+/// Microsoft needs the person's sign-in there, so it is added on the page.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema, PartialEq, Eq)]
+pub struct NewOutsideCalendar {
+    pub name: String,
+    pub address: String,
+}
+
 pub fn validate_name(name: &str) -> Result<(), ValidationError> {
     if name.trim().is_empty() {
         return Err(ValidationError::new("calendar-name-required"));
@@ -602,6 +637,9 @@ pub struct BusyEntry {
     pub starts_at: String,
     /// Exclusive.
     pub ends_at: String,
+    /// The outside calendar it comes from; only for its owner.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub outside: Option<String>,
 }
 
 // ---- Trash ----

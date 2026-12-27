@@ -28,7 +28,7 @@ use tiny_core::search::{self, SearchHit, SearchParams, SnippetPart};
 use tiny_ical::{Details, Moment, Series, When, Zone};
 
 use crate::convert::{ical_err, stamp, time_of};
-use crate::db::{self, CalendarRow, DateRow, EventRow, GuestRow};
+use crate::db::{self, CalendarRow, DateRow, EventRow, GuestRow, OutsideRow, OutsideTime};
 use crate::i18n::validation_err;
 
 /// What someone may do with a calendar; each includes the ones before.
@@ -402,6 +402,11 @@ impl Reader {
                     return Err(validation_err(ValidationError::new("entries-too-many").arg("max", MAX_ENTRIES.to_string())));
                 }
             }
+            for (name, (start, end), all_day) in self.taken_outside(c, (from, to), zone).await? {
+                let outside = (c.owner_id == self.person).then_some(name);
+                let busy = BusyEntry { calendar_id: c.id, all_day, starts_at: stamp(start), ends_at: stamp(end), outside };
+                found.push((start, Entry::Busy(busy)));
+            }
         }
         found.sort_by_key(|(at, e)| (*at, e.calendar_id()));
         Ok(found.into_iter().map(|(_, e)| e).collect())
@@ -437,13 +442,47 @@ impl Reader {
                     can_edit,
                 })
             } else if o.details.busy {
-                Entry::Busy(BusyEntry { calendar_id: row.calendar_id, all_day: o.when.all_day(), starts_at, ends_at })
+                Entry::Busy(BusyEntry { calendar_id: row.calendar_id, all_day: o.when.all_day(), starts_at, ends_at, outside: None })
             } else {
                 continue;
             };
             found.push((start, entry));
         }
         Ok(())
+    }
+
+    /// What the owner of a calendar has planned elsewhere, by the name of
+    /// the calendar there (ADR 95). Whoever sees when they are busy sees
+    /// these hours too, but not the name.
+    async fn taken_outside(
+        &self,
+        c: &CalendarRow,
+        (from, to): (Timestamp, Timestamp),
+        zone: &TimeZone,
+    ) -> AppResult<Vec<(String, (Timestamp, Timestamp), bool)>> {
+        let Some(owner) = c.owner_id else { return Ok(Vec::new()) };
+        let day = SignedDuration::from_hours(24);
+        let (first, last) = (stamp(from.saturating_sub(day).unwrap_or(from)), stamp(to.saturating_add(day).unwrap_or(to)));
+        let mut found = Vec::new();
+        for (kind, name, time) in db::outside_times(&self.pool, owner, &first, &last).await? {
+            if !crate::outside::is_on(&kind) {
+                continue;
+            }
+            match instants(&time, zone) {
+                Some((start, end)) if start < to && end > from => found.push((name, (start, end), time.all_day)),
+                Some(_) => {}
+                None => tracing::error!("a stored time of an outside calendar can't be read"),
+            }
+        }
+        Ok(found)
+    }
+
+    /// The calendars this person keeps elsewhere.
+    pub async fn outside(&self) -> AppResult<Vec<OutsideRow>> {
+        match self.person {
+            Some(person) => Ok(db::list_outside(&self.pool, person).await?),
+            None => Ok(Vec::new()),
+        }
     }
 
     /// The person's own subscription to a calendar.
@@ -484,6 +523,12 @@ impl Reader {
             if taken.len() > MAX_ENTRIES {
                 return Err(validation_err(ValidationError::new("entries-too-many").arg("max", MAX_ENTRIES.to_string())));
             }
+        }
+        // Its owner has these where they come from. Sending them back could
+        // go round in circles.
+        if c.owner_id != self.person {
+            taken
+                .extend(self.taken_outside(c, (from, to), zone).await?.into_iter().map(|(_, (start, end), all_day)| (start, end, all_day)));
         }
         for (start, end, all_day) in taken {
             series.push(taken_time(calendar, busy, (start, end, all_day), zone).map_err(ical_err)?);
@@ -671,6 +716,18 @@ pub fn default_name(uid: &str) -> String {
     }
 }
 
+/// From when to when a time elsewhere lasts; whole days by the reader's zone.
+fn instants(time: &OutsideTime, zone: &TimeZone) -> Option<(Timestamp, Timestamp)> {
+    let at = |text: &str| -> Option<Timestamp> {
+        if time.all_day {
+            zone.to_timestamp(text.parse::<jiff::civil::Date>().ok()?.at(0, 0, 0, 0)).ok()
+        } else {
+            text.parse().ok()
+        }
+    };
+    Some((at(&time.starts_at)?, at(&time.ends_at)?))
+}
+
 /// How far a subscription goes back, and ahead with taken time.
 const FEED_DAYS: i64 = 366;
 
@@ -755,6 +812,8 @@ mod tests {
             "db::events_linked(",
             "db::invitations_of(",
             "db::guest_by_token(",
+            "db::outside_times(",
+            "db::list_outside(",
             "search::search(",
         ];
         let files = |dir: &str| -> Vec<_> { std::fs::read_dir(dir).unwrap().flatten().map(|f| f.path()).filter(|f| f.is_file()).collect() };

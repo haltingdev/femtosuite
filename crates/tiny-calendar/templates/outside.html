@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% block title %}{{ tr.t("outside-title") }} · Tiny Calendar{% endblock %}
+{% block content %}
+<p class="mb-4"><a href="/calendars" class="has-text-grey">&larr; {{ tr.t("nav-calendars") }}</a></p>
+<h1 class="title is-4">{{ tr.t("outside-title") }}</h1>
+{% if !failed.is_empty() %}<p class="notification is-danger is-light py-2 px-3" role="alert">{{ failed }}</p>{% else if connected %}<p class="notification is-success is-light py-2 px-3" role="status">{{ tr.t("outside-connected") }}</p>{% endif %}
+<p class="has-text-grey cal-outside-intro">{{ tr.t("outside-intro") }}</p>
+{% if !rows.is_empty() %}
+<section class="suite-panel" id="connected" aria-labelledby="connected-title">
+  <header class="suite-panel-head"><h2 class="suite-panel-title" id="connected-title">{{ tr.t("outside-yours") }}</h2><span class="suite-panel-meta">{{ rows.len() }}</span></header>
+  <div class="suite-panel-body">
+    <ul class="suite-devices">
+      {% for o in rows %}
+      <li>
+        <div>
+          <strong>{{ o.name }}</strong> <span class="has-text-grey">{{ o.kind }}</span>
+          {% if o.off %}<p class="has-text-grey">{{ tr.t("outside-off") }}</p>
+          {% else if !o.problem.is_empty() %}<p class="has-text-danger-dark">{{ o.problem }}{% if !o.fetched.is_empty() %} {{ tr.t_var("outside-still", "date", o.fetched.as_str()) }}{% endif %}</p>
+          {% else %}<p class="has-text-grey">{{ tr.t_var("outside-fetched", "date", o.fetched.as_str()) }}</p>{% endif %}
+          {% if o.skipped > 0 %}<p class="has-text-grey">{{ tr.t_var("outside-skipped", "count", o.skipped) }}</p>{% endif %}
+        </div>
+        <div class="cal-outside-actions">
+          {% if !o.off %}
+          {% if !o.again.is_empty() && !o.problem.is_empty() %}<form method="post" action="/outside/connect/{{ o.again }}" class="inline-form"><button type="submit" class="button is-small is-link" aria-label="{{ tr.t_var("outside-again-named", "name", o.name.as_str()) }}">{{ tr.t("outside-again") }}</button></form>{% endif %}
+          <form method="post" action="/outside/{{ o.id }}/refresh" class="inline-form"><button type="submit" class="button is-small is-light" aria-label="{{ tr.t_var("outside-refresh-named", "name", o.name.as_str()) }}">{{ tr.t("outside-refresh") }}</button></form>
+          {% endif %}
+          <form method="post" action="/outside/{{ o.id }}/delete" class="inline-form" data-confirm="{{ tr.t_var("outside-remove-confirm", "name", o.name.as_str()) }}"><button type="submit" class="button is-small is-danger is-light" aria-label="{{ tr.t_var("outside-remove-named", "name", o.name.as_str()) }}">{{ tr.t("outside-remove") }}</button></form>
+        </div>
+      </li>
+      {% endfor %}
+    </ul>
+  </div>
+</section>
+{% endif %}
+{% if no_key %}
+<p class="notification is-warning is-light">{{ tr.t("outside-no-key") }}</p>
+{% else if full %}
+<p class="notification is-light">{{ tr.t_var("outside-too-many", "max", max.to_string()) }}</p>
+{% else %}
+{% if !providers.is_empty() %}
+<section class="suite-panel" aria-labelledby="account-title">
+  <header class="suite-panel-head"><h2 class="suite-panel-title" id="account-title">{{ tr.t("outside-account") }}</h2></header>
+  <div class="suite-panel-body cal-feed">
+    <p>{{ tr.t("outside-account-intro") }}</p>
+    <div class="cal-feed-url">
+      {% for p in providers %}<form method="post" action="/outside/connect/{{ p }}" class="inline-form"><button type="submit" class="button is-link">{{ tr.t_enum("outside-connect", p) }}</button></form>{% endfor %}
+    </div>
+  </div>
+</section>
+{% endif %}
+<section class="suite-panel" aria-labelledby="address-title">
+  <header class="suite-panel-head"><h2 class="suite-panel-title" id="address-title">{{ tr.t("outside-address") }}</h2></header>
+  <form method="post" action="/outside" class="suite-panel-body cal-feed">
+    <p>{{ tr.t("outside-address-intro") }}</p>
+    {% if !error.is_empty() %}<p class="help is-danger" id="outside-error" role="alert">{{ error }}</p>{% endif %}
+    <div class="field cal-outside-field">
+      <label class="label" for="outside-name">{{ tr.t("outside-name") }}</label>
+      <input class="input" id="outside-name" name="name" value="{{ name }}" maxlength="{{ max_name }}" required aria-describedby="outside-name-help">
+      <p class="help" id="outside-name-help">{{ tr.t("outside-name-help") }}</p>
+    </div>
+    <div class="field cal-outside-field">
+      <label class="label" for="outside-url">{{ tr.t("outside-url") }}</label>
+      <input class="input" id="outside-url" name="address" value="{{ address }}" required spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="https://"{% if !error.is_empty() %} aria-describedby="outside-error"{% endif %}>
+    </div>
+    <div><button type="submit" class="button is-link">{{ tr.t("outside-add") }}</button></div>
+  </form>
+</section>
+<section class="suite-panel" aria-labelledby="where-title">
+  <header class="suite-panel-head"><h2 class="suite-panel-title" id="where-title">{{ tr.t("outside-where") }}</h2></header>
+  <div class="suite-panel-body">
+    <dl class="cal-facts mt-0">
+      <div><dt>{{ tr.t("feed-google") }}</dt><dd>{{ tr.t("outside-where-google") }}</dd></div>
+      <div><dt>{{ tr.t("feed-outlook") }}</dt><dd>{{ tr.t("outside-where-outlook") }}</dd></div>
+      <div><dt>{{ tr.t("outside-icloud") }}</dt><dd>{{ tr.t("outside-where-icloud") }}</dd></div>
+    </dl>
+  </div>
+</section>
+{% endif %}
+{% endblock %}

@@ -3,6 +3,11 @@
 //! Configuration via environment variables:
 //!   TINY_DB            SQLite URL        (default: sqlite:tiny-calendar.db)
 //!   TINY_ADDR          bind address      (default: 127.0.0.1:3008)
+//!   TINY_CALENDAR_SECRET_KEY  seals the addresses of outside calendars and
+//!                      sign-ins with Google and Microsoft (at least 32
+//!                      characters; required once one is stored)
+//!   TINY_ALLOW_INTERNAL_HOSTS  1: outside calendars may be at addresses in
+//!                      the server's own network (default: refused)
 //!   RUST_LOG           log filter        (default: info)
 
 #[tokio::main]
@@ -27,10 +32,25 @@ async fn main() -> anyhow::Result<()> {
 
     let pool = tiny_core::db::init_pool(&db_url, tiny_calendar::migrator()).await?;
     let auth = tiny_auth_client::AuthClient::from_env();
-    let state = tiny_calendar::AppState { auth, ..tiny_calendar::AppState::new(pool) };
+    let outside = match tiny_calendar::outside::Settings::from_env() {
+        Ok(outside) => outside,
+        Err(msg) => {
+            eprintln!("error: {msg}");
+            std::process::exit(1);
+        }
+    };
+    if outside.key.is_none() {
+        tracing::warn!("TINY_CALENDAR_SECRET_KEY is not set: calendars from elsewhere can't be connected");
+    }
+    let state = tiny_calendar::AppState { auth, outside, ..tiny_calendar::AppState::new(pool) };
+    if let Err(msg) = tiny_calendar::outside::startup_check(&state).await {
+        eprintln!("error: {msg}");
+        std::process::exit(1);
+    }
     tiny_calendar::service::spawn_purge(state.clone());
     tiny_calendar::reminders::spawn(state.clone());
     tiny_calendar::invitations::spawn(state.clone());
+    tiny_calendar::outside::spawn(state.clone());
     let app = tiny_calendar::app(state);
 
     let listener = tokio::net::TcpListener::bind(&addr).await?;

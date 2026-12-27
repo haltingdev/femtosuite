@@ -187,13 +187,19 @@ impl World {
     }
 
     pub async fn among(name: &str, apps: Vec<tiny_core::config::SuiteApp>) -> World {
+        Self::prepared(name, |state| state.apps = apps.into()).await
+    }
+
+    /// Alone, with a state of one's own making.
+    pub async fn prepared(name: &str, prepare: impl FnOnce(&mut AppState)) -> World {
         let post = Arc::new(Mutex::new(Post::default()));
         let auth_url = fake_auth(post.clone()).await;
         let db = std::env::temp_dir().join(format!("tiny-calendar-{name}-{}.db", std::process::id()));
         let _ = std::fs::remove_file(&db);
         let pool = tiny_core::db::init_pool(&format!("sqlite:{}", db.display()), tiny_calendar::migrator()).await.unwrap();
         let auth = tiny_auth_client::AuthClient::new(&auth_url, &auth_url).with_stack_secret(STACK).with_guests();
-        let state = AppState { auth: auth.clone(), apps: apps.into(), ..AppState::new(pool) };
+        let mut state = AppState { auth: auth.clone(), apps: Vec::new().into(), ..AppState::new(pool) };
+        prepare(&mut state);
         let (addr, _h) = tiny_calendar::spawn_ephemeral_with_auth(state.clone(), auth).await.unwrap();
         World { base: format!("http://{addr}"), state, post }
     }

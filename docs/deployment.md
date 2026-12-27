@@ -159,7 +159,9 @@ Also keep `deploy/.env` somewhere safe: without the stack secret and
 SMTP credentials the restored stack won't start as before. That goes
 double for `TINY_CRM_SECRET_KEY`: tiny-crm refuses to start with stored
 mailbox passwords or a Brevo API key it can't decrypt, and without the
-key every mailbox and Brevo have to be set up again (ADR 32).
+key every mailbox and Brevo have to be set up again (ADR 32). The same
+holds for `TINY_CALENDAR_SECRET_KEY` and the calendars people keep
+elsewhere (ADR 95).
 
 tiny-crm's snapshot includes the original mails (ADR 65).
 

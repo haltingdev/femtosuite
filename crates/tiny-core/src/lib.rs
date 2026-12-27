@@ -24,6 +24,7 @@ pub mod mcp;
 pub mod money;
 pub mod net;
 pub mod org;
+pub mod seal;
 pub mod search;
 pub mod security;
 pub mod serve;

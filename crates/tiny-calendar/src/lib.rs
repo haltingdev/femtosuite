@@ -18,6 +18,7 @@ pub mod feeds;
 pub mod i18n;
 pub mod invitations;
 pub mod mcp;
+pub mod outside;
 pub mod person;
 pub mod reminders;
 pub mod service;
@@ -54,11 +55,18 @@ pub struct AppState {
     pub auth: tiny_auth_client::AuthClient,
     /// Where the other apps are (`suite`).
     pub apps: Arc<[tiny_core::config::SuiteApp]>,
+    /// How calendars people keep elsewhere are read.
+    pub outside: outside::Settings,
 }
 
 impl AppState {
     pub fn new(pool: SqlitePool) -> Self {
-        Self { pool, auth: tiny_auth_client::AuthClient::disabled(), apps: tiny_core::config::suite_apps().into() }
+        Self {
+            pool,
+            auth: tiny_auth_client::AuthClient::disabled(),
+            apps: tiny_core::config::suite_apps().into(),
+            outside: outside::Settings::new(None, tiny_core::net::InternalHosts::Refuse),
+        }
     }
 }
 

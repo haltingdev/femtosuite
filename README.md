@@ -26,7 +26,7 @@ Larger changes start as a plan in [docs/plans/](docs/plans/README.md)
 | **tiny-files** | folder | 3006 | Documents in folders; contents on S3 (any S3-compatible storage, RustFS locally) or a local folder, stored once per content, with a size limit and a quota (ADR 36); versions, trash, thumbnails, and attachments on any suite record (ADR 45) |
 | **tiny-time** | clock | 3004 | Time tracking: a week grid per person, a timer, entries on tiny-projects projects and tasks, weekly submission with optional approval, reports (ADR 38) |
 | **tiny-mail** | mail | 3007 | Mail domains: which DNS records a domain needs for its mail provider, what is missing, and a daily check that tells the admins when one disappears (ADR 77). Where the operator offers it, email addresses for people and the team (ADR 82). The mail program follows |
-| **tiny-calendar** | calendar | 3008 | Appointments of people and teams: week and month, repeating events, sharing by calendar and group, import of `.ics` files, due dates and absences from the other apps, addresses to subscribe to, phones in sync, invitations and free times (ADR 79, 89 to 94) |
+| **tiny-calendar** | calendar | 3008 | Appointments of people and teams: week and month, repeating events, sharing by calendar and group, import of `.ics` files, due dates and absences from the other apps, addresses to subscribe to, phones in sync, invitations and free times, calendars kept elsewhere as busy time (ADR 79, 89 to 95) |
 | **tiny-books** | archive | 3009 | Bookkeeping, so far receipts and suppliers' invoices: handed in as a photo, PDF or e-invoice, read or typed in beside the original, checked by a person, handed over to the tax adviser by the month; members see their own (ADR 85) |
 | **tiny-auth** | lock | 3003 | Stack auth (ADR 17): magic links + 6-digit codes, sessions, invite-only accounts; every other app validates against it |
 
@@ -384,13 +384,14 @@ See [Auth](#auth-tiny-auth) below.
 | `TINY_TZ` | all | *(= `TINY_INVOICE_TZ`, else UTC)* | Display time zone for users without their own setting (ADR 30) |
 | `TINY_DEFAULT_CURRENCY` | all | `EUR` | Currency for new deals and invoices created without one (ADR 30) |
 | `TINY_CRM_SECRET_KEY` | tiny-crm | *(unset — mailbox secrets can't be saved)* | At least 32 characters (`openssl rand -hex 32`). Encrypts mailbox passwords and OAuth tokens at rest; required, and checked at startup, once any mailbox has a stored secret. Back it up separately (ADR 24, 32) |
+| `TINY_CALENDAR_SECRET_KEY` | tiny-calendar | *(unset — calendars kept elsewhere can't be connected)* | At least 32 characters (`openssl rand -hex 32`). Encrypts the addresses of other calendars and the sign-ins with Google and Microsoft; required, and checked at startup, once one is stored. Back it up separately (ADR 95) |
 | `TINY_MAIL_PROVISIONER_URL`, `TINY_MAIL_PROVISIONER_TOKEN` | tiny-mail | *(unset — no email addresses in the suite)* | The service that creates email addresses, and the org's token for it (ADR 82). Both or neither; `https://`, or `http://` to a local host |
 | `TINY_MAIL_DIR` | tiny-crm | `mail` | Where raw mails (`.eml`) were stored before they moved into the database; only read, to import them (ADR 65); `/data/mail` in compose |
 | `TINY_MAIL_POLL_SECS` | tiny-crm | `60` | How often enabled mailboxes are fetched over IMAP (minimum 5) |
 | `TINY_MAIL_DAILY_MAX_MAILS` | tiny-crm | `5000` | Most mails a mailbox stores in a day (UTC); at the limit the fetch pauses until the next day and the rest stays on the server. `0`: no limit (ADR 75) |
 | `TINY_MAIL_DAILY_MAX_BYTES` | tiny-crm | `1073741824` | The same in bytes (1 GiB) |
 | `TINY_MAIL_AUTHSERV_ID` | tiny-crm | *(unset)* | The receiving mail server whose `Authentication-Results` header (`dmarc=pass`) gives mail from a team member's address staff rights: `mx.example.com` for all mailboxes, `support@example.com=mx.example.com` for one, comma-separated. Mailboxes signed in with Google or Microsoft need none. Unset: no staff rights by mail for other mailboxes (ADR 76) |
-| `TINY_ALLOW_INTERNAL_HOSTS` | tiny-crm, tiny-orders | `0` | `1` lets mailboxes and order sources use addresses inside the server's own network (loopback, private ranges). The local compose stack sets it (ADR 76) |
+| `TINY_ALLOW_INTERNAL_HOSTS` | tiny-crm, tiny-orders, tiny-calendar | `0` | `1` lets mailboxes, order sources and calendars kept elsewhere use addresses inside the server's own network (loopback, private ranges). The local compose stack sets it (ADR 76) |
 | `TINY_MCP_ALLOWED_HOSTS` | all with MCP | *(unset)* | Further host names, comma-separated, under which an app's `/mcp` answers. The hosts of the app's `TINY_<ID>_URL` and `TINY_<ID>_PUBLIC_URL` and the loopback names are always allowed (ADR 75) |
 | `TINY_CRM_PUBLIC_URL` | tiny-crm | `http://127.0.0.1:3000` | Also the base of the OAuth redirect URI `…/mailboxes/oauth/callback` registered in the org's Google or Microsoft app ([setup guide](docs/guides/mailbox-oauth.md)) |
 | `TINY_PSEUDO_LOCALE` | all | *(unset)* | `=1` together with `TINY_DEV=1`: wrap every UI message in `[!! … !!]` to spot untranslated text (ADR 30) |
@@ -816,7 +817,7 @@ MCP tools at `/mcp`: `list_mail_domains`, `check_mail_domain`,
 ## tiny-calendar
 
 Appointments of people and teams, next to the suite's own dates (ADR 79,
-89 to 94). Other calendars and a booking page follow ([plan](docs/plans/calendar.md)).
+89 to 95). A booking page follows ([plan](docs/plans/calendar.md)).
 
 Everyone has a calendar of their own, of which colleagues and admins see
 only when it is taken until its owner shares more. Team calendars are
@@ -868,6 +869,11 @@ tiny-crm. A reverse proxy has to let `/invitation/` through without a
 sign-in of its own. `/free` compares the calendars of several people and
 lists the times that suit all of them.
 
+On `/outside` people connect calendars they keep elsewhere: at a secret
+address, or with their sign-in at Google or Microsoft once an admin has
+[set that up](docs/guides/calendar-oauth.md). Their hours count as busy, and
+nothing else about them is stored (ADR 95).
+
 ### REST API
 
 | Method | Path | Description |
@@ -885,6 +891,7 @@ lists the times that suit all of them.
 | POST/DELETE | `/api/v1/events/{id}/links` | Link the event with a record or no longer: `{"target": "crm:contact:12"}`, also `crm:deal:…` and `projects:project:…`; `?target=` to remove |
 | POST   | `/api/v1/events/{id}/guests` | Invite: `{"person_ids", "emails"}`; again for someone no mail reached |
 | DELETE | `/api/v1/events/{id}/guests/{guest}` | Take an invitation back |
+| GET/POST | `/api/v1/outside` | Calendars the person keeps elsewhere, whose hours count as busy / add one at a secret address: `{"name", "address"}`. `POST …/{id}/refresh` reads it now, `DELETE …/{id}` removes it. Google and Microsoft are connected on the page `/outside` |
 | GET    | `/api/v1/invitations` | The person's own invitations to events that aren't over |
 | GET/PUT | `/api/v1/invitations/{id}` | One of them, with the next dates of a series / answer: `{"answer": "accepted" \| "maybe" \| "declined"}`, with `"occurrence"` for one date only |
 | POST   | `/api/v1/invitations/reply` | An answer that came by mail, from tiny-crm with the stack secret |

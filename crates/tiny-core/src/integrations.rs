@@ -11,15 +11,24 @@ pub const MEETING_LINKS: &str = "meeting_links";
 /// Set up in tiny-crm.
 pub const BREVO: &str = "brevo";
 
+/// When people are busy in their calendar at Google or at Microsoft, for
+/// their calendar here. Set up in tiny-calendar.
+pub const GOOGLE_CALENDAR: &str = "google_calendar";
+pub const MICROSOFT_CALENDAR: &str = "microsoft_calendar";
+
 /// Every integration, in the order the overview lists them. Its texts
 /// are `integration-name-<id>` and `integration-about-<id>` in
 /// tiny-auth's messages.
-pub const INTEGRATIONS: &[&str] = &[MEETING_LINKS, BREVO];
+pub const INTEGRATIONS: &[&str] = &[MEETING_LINKS, BREVO, GOOGLE_CALENDAR, MICROSOFT_CALENDAR];
 
 /// Where an integration that needs more than the switch is set up:
 /// `(integration id, app id, path)`. The overview links it once the
 /// integration is on.
-pub const SETUP_PAGES: &[(&str, &str, &str)] = &[(BREVO, "crm", "/settings/brevo")];
+pub const SETUP_PAGES: &[(&str, &str, &str)] = &[
+    (BREVO, "crm", "/settings/brevo"),
+    (GOOGLE_CALENDAR, "calendar", "/settings/google"),
+    (MICROSOFT_CALENDAR, "calendar", "/settings/microsoft"),
+];
 
 /// Whether `id` is a known integration.
 pub fn is_integration(id: &str) -> bool {

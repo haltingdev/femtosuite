@@ -433,8 +433,16 @@ ADR 57, have shipped).
   `tiny-ical` (ADR 78) and the app with its pages and reminders by mail
   (ADR 79, 89, 90) are built, as are the suite's dates, links with records
   and the search (ADR 94), a feed to subscribe to (ADR 91), phones in
-  sync, both ways (ADR 92), and invitations with free times side by side
-  (ADR 93); next are other calendars as busy time (step 6).
+  sync, both ways (ADR 92), invitations with free times side by side
+  (ADR 93), and calendars kept elsewhere as busy time (ADR 95); next is
+  the booking page (step 7).
+  - Connect real calendars: one each at Google and Microsoft 365 with an
+    app of our own ([guide](guides/calendar-oauth.md)), and the secret
+    addresses of Google, Outlook and iCloud. Only stand-ins have been
+    tried. Check there that Google takes `primary` with the permission
+    for hours alone, and how far apart start and end of a question may be.
+  - An account's main calendar is the only one that counts; let people
+    choose others (needs a wider permission at Google).
   - Send invitations to Gmail, Outlook and Apple Mail, and answer them
     there, for a series and for one date of it. Only fakes have been tried.
   - A guest who hasn't answered yet reads "changed the time" in the mail

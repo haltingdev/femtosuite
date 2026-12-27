@@ -214,11 +214,15 @@ impl Page {
         };
         let style = format!("--cal:{}", calendar.map_or(DEFAULT_COLOR, |c| c.color.as_str()));
         match &l.entry {
-            Entry::Busy(_) => {
+            Entry::Busy(b) => {
                 let personal = calendar.is_some_and(|c| c.kind == KIND_PERSONAL && !c.own);
-                let title = if personal { self.tr.t_var("busy-of", "name", label.as_str()) } else { self.tr.t("busy") };
+                let title = match &b.outside {
+                    Some(name) => self.tr.t_var("busy-outside", "name", name.as_str()),
+                    None if personal => self.tr.t_var("busy-of", "name", label.as_str()),
+                    None => self.tr.t("busy"),
+                };
                 Chip {
-                    href: String::new(),
+                    href: if b.outside.is_some() { "/outside".into() } else { String::new() },
                     title,
                     time,
                     until,

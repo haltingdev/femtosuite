@@ -8,6 +8,7 @@ mod feeds;
 mod form;
 mod import;
 mod invitations;
+mod outside;
 pub(crate) mod text;
 mod view;
 
@@ -49,6 +50,12 @@ pub fn router() -> Router<AppState> {
         .route("/invitation/{token}", get(invitations::public).post(invitations::answer_public))
         .route("/invitation/{token}/event.ics", get(invitations::file))
         .route("/settings", get(invitations::settings).post(invitations::save_settings))
+        .route("/settings/{provider}", get(outside::setup).post(outside::save_setup))
+        .route("/outside", get(outside::page).post(outside::add))
+        .route("/outside/connect/{provider}", post(outside::connect))
+        .route("/outside/callback", get(outside::callback))
+        .route("/outside/{id}/refresh", post(outside::refresh))
+        .route("/outside/{id}/delete", post(outside::remove))
         .route("/calendars", get(calendars::list).post(calendars::create))
         .route("/calendars/new", get(calendars::new_calendar))
         .route("/calendars/{id}", get(calendars::edit).post(calendars::save))

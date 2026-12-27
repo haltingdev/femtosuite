@@ -945,3 +945,186 @@ pub async fn set_send_mailbox(pool: &SqlitePool, id: Option<i64>) -> Result<(), 
     sqlx::query("UPDATE settings SET send_mailbox_id = ?1 WHERE id = 1").bind(id).execute(pool).await?;
     Ok(())
 }
+
+// ---- Calendars people keep elsewhere (ADR 95) ----
+
+#[derive(Debug, Clone, FromRow)]
+pub struct OutsideRow {
+    pub id: i64,
+    pub person_id: i64,
+    pub kind: String,
+    pub name: String,
+    /// Sealed.
+    pub secret: String,
+    pub created_at: String,
+    pub fetched_at: Option<String>,
+    pub tries: i64,
+    pub problem: String,
+    pub skipped: i64,
+}
+
+const OUTSIDE: &str = "SELECT id, person_id, kind, name, secret, created_at, fetched_at, tries, problem, skipped FROM outside_calendars";
+
+/// Taken time elsewhere, as it is stored.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, FromRow)]
+pub struct OutsideTime {
+    pub starts_at: String,
+    pub ends_at: String,
+    pub all_day: bool,
+}
+
+pub async fn list_outside(pool: &SqlitePool, person: i64) -> Result<Vec<OutsideRow>, sqlx::Error> {
+    sqlx::query_as(sqlx::AssertSqlSafe(format!("{OUTSIDE} WHERE person_id = ?1 ORDER BY id"))).bind(person).fetch_all(pool).await
+}
+
+pub async fn get_outside(tx: &mut SqliteConnection, id: i64) -> Result<Option<OutsideRow>, sqlx::Error> {
+    sqlx::query_as(sqlx::AssertSqlSafe(format!("{OUTSIDE} WHERE id = ?1"))).bind(id).fetch_optional(tx).await
+}
+
+/// Those to be read again, the ones that waited longest first.
+pub async fn outside_due(pool: &SqlitePool, now: &str, limit: i64) -> Result<Vec<OutsideRow>, sqlx::Error> {
+    sqlx::query_as(sqlx::AssertSqlSafe(format!("{OUTSIDE} WHERE next_at <= ?1 ORDER BY next_at, id LIMIT ?2")))
+        .bind(now)
+        .bind(limit)
+        .fetch_all(pool)
+        .await
+}
+
+/// What a person's outside calendars take in a window: the kind and name
+/// of the calendar with each.
+pub async fn outside_times(
+    pool: &SqlitePool,
+    person: i64,
+    first: &str,
+    last: &str,
+) -> Result<Vec<(String, String, OutsideTime)>, sqlx::Error> {
+    let rows: Vec<(String, String, String, String, bool)> = sqlx::query_as(
+        "SELECT o.kind, o.name, t.starts_at, t.ends_at, t.all_day FROM outside_times t JOIN outside_calendars o ON o.id = t.outside_id
+         WHERE o.person_id = ?1 AND t.starts_at < ?3 AND t.ends_at > ?2 ORDER BY t.starts_at, t.ends_at, o.id",
+    )
+    .bind(person)
+    .bind(first)
+    .bind(last)
+    .fetch_all(pool)
+    .await?;
+    let time = |(kind, name, starts_at, ends_at, all_day)| (kind, name, OutsideTime { starts_at, ends_at, all_day });
+    Ok(rows.into_iter().map(time).collect())
+}
+
+/// Without its secret, which is sealed for the id.
+pub async fn insert_outside(tx: &mut SqliteConnection, person: i64, kind: &str, name: &str, now: &str) -> Result<i64, sqlx::Error> {
+    let sql = "INSERT INTO outside_calendars (person_id, kind, name, secret, created_at, next_at) VALUES (?1, ?2, ?3, '', ?4, ?4)";
+    Ok(sqlx::query(sql).bind(person).bind(kind).bind(name).bind(now).execute(tx).await?.last_insert_rowid())
+}
+
+/// Another secret in place of `old`. False when that isn't there any more.
+pub async fn set_outside_secret(tx: &mut SqliteConnection, id: i64, old: &str, secret: &str) -> Result<bool, sqlx::Error> {
+    let done = sqlx::query("UPDATE outside_calendars SET secret = ?3 WHERE id = ?1 AND secret = ?2").bind(id).bind(old).bind(secret);
+    Ok(done.execute(tx).await?.rows_affected() == 1)
+}
+
+/// What was read with `secret`; nothing changes if that was replaced or
+/// the calendar removed meanwhile.
+pub async fn set_outside_times(
+    tx: &mut SqliteConnection,
+    id: i64,
+    secret: &str,
+    times: &[OutsideTime],
+    skipped: i64,
+    now: &str,
+    next: &str,
+) -> Result<bool, sqlx::Error> {
+    let done = sqlx::query(
+        "UPDATE outside_calendars SET fetched_at = ?3, next_at = ?4, tries = 0, problem = '', skipped = ?5 WHERE id = ?1 AND secret = ?2",
+    )
+    .bind(id)
+    .bind(secret)
+    .bind(now)
+    .bind(next)
+    .bind(skipped)
+    .execute(&mut *tx)
+    .await?;
+    if done.rows_affected() == 0 {
+        return Ok(false);
+    }
+    sqlx::query("DELETE FROM outside_times WHERE outside_id = ?1").bind(id).execute(&mut *tx).await?;
+    for t in times {
+        sqlx::query("INSERT INTO outside_times (outside_id, starts_at, ends_at, all_day) VALUES (?1, ?2, ?3, ?4)")
+            .bind(id)
+            .bind(&t.starts_at)
+            .bind(&t.ends_at)
+            .bind(t.all_day)
+            .execute(&mut *tx)
+            .await?;
+    }
+    Ok(true)
+}
+
+pub async fn set_outside_problem(pool: &SqlitePool, id: i64, secret: &str, problem: &str, next: &str) -> Result<(), sqlx::Error> {
+    sqlx::query("UPDATE outside_calendars SET tries = tries + 1, problem = ?3, next_at = ?4 WHERE id = ?1 AND secret = ?2")
+        .bind(id)
+        .bind(secret)
+        .bind(problem)
+        .bind(next)
+        .execute(pool)
+        .await?;
+    Ok(())
+}
+
+pub async fn wait_outside(pool: &SqlitePool, id: i64, next: &str) -> Result<(), sqlx::Error> {
+    sqlx::query("UPDATE outside_calendars SET next_at = ?2 WHERE id = ?1").bind(id).bind(next).execute(pool).await?;
+    Ok(())
+}
+
+pub async fn delete_outside(pool: &SqlitePool, person: i64, id: i64) -> Result<bool, sqlx::Error> {
+    let done = sqlx::query("DELETE FROM outside_calendars WHERE id = ?1 AND person_id = ?2").bind(id).bind(person).execute(pool).await?;
+    Ok(done.rows_affected() == 1)
+}
+
+pub async fn delete_outside_of(pool: &SqlitePool, person: i64) -> Result<(), sqlx::Error> {
+    sqlx::query("DELETE FROM outside_calendars WHERE person_id = ?1").bind(person).execute(pool).await?;
+    Ok(())
+}
+
+/// The organisation's app at a provider.
+#[derive(Debug, Clone, Default, FromRow)]
+pub struct ClientRow {
+    pub client_id: String,
+    /// Sealed.
+    pub client_secret: String,
+    pub tenant: String,
+}
+
+pub async fn get_client(pool: &SqlitePool, kind: &str) -> Result<Option<ClientRow>, sqlx::Error> {
+    let sql = "SELECT client_id, client_secret, tenant FROM outside_clients WHERE kind = ?1";
+    sqlx::query_as(sql).bind(kind).fetch_optional(pool).await
+}
+
+pub async fn set_client(pool: &SqlitePool, kind: &str, c: &ClientRow) -> Result<(), sqlx::Error> {
+    sqlx::query(
+        "INSERT INTO outside_clients (kind, client_id, client_secret, tenant) VALUES (?1, ?2, ?3, ?4)
+         ON CONFLICT (kind) DO UPDATE SET client_id = ?2, client_secret = ?3, tenant = ?4",
+    )
+    .bind(kind)
+    .bind(&c.client_id)
+    .bind(&c.client_secret)
+    .bind(&c.tenant)
+    .execute(pool)
+    .await?;
+    Ok(())
+}
+
+/// Whether a calendar of this kind has this problem.
+pub async fn outside_has_problem(pool: &SqlitePool, kind: &str, problem: &str) -> Result<bool, sqlx::Error> {
+    let sql = "SELECT EXISTS (SELECT 1 FROM outside_calendars WHERE kind = ?1 AND problem = ?2)";
+    sqlx::query_scalar(sql).bind(kind).bind(problem).fetch_one(pool).await
+}
+
+/// Everything sealed, with the slot it was sealed for.
+pub async fn sealed(pool: &SqlitePool) -> Result<Vec<(String, String)>, sqlx::Error> {
+    sqlx::query_as(
+        "SELECT 'outside:' || id, secret FROM outside_calendars UNION ALL SELECT 'outside_client:' || kind, client_secret FROM outside_clients",
+    )
+    .fetch_all(pool)
+    .await
+}

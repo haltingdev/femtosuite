@@ -1,30 +1,19 @@
-//! Credentials at rest (mailbox logins, API keys of integrations):
-//! ChaCha20-Poly1305 under a key derived from `TINY_CRM_SECRET_KEY` (one
-//! per instance).
-//!
-//! Passwords and tokens are needed in clear to log in, so they can't be
-//! hashed. Each value is sealed with a fresh random nonce and bound to
-//! its slot, the place it is stored in (associated data, e.g.
-//! `mailbox:<id>:<field>` or `brevo:api_key`), so a ciphertext copied
-//! into another row or column does not decrypt.
-//! Stored form: `v1:` + base64(nonce ‖ ciphertext). Losing the key
-//! means re-entering the passwords, not losing mail.
-//!
-//! A slot's name must never change: values stored under it would no
-//! longer open.
+//! Credentials at rest (mailbox logins, API keys of integrations), sealed
+//! by [`tiny_core::seal`] under a key derived from `TINY_CRM_SECRET_KEY`
+//! (one per instance). Slots are e.g. `mailbox:<id>:<field>` or
+//! `brevo:api_key`. Losing the key means re-entering the passwords, not
+//! losing mail.
 
-use base64::Engine as _;
-use chacha20poly1305::aead::{Aead, KeyInit, Payload};
-use chacha20poly1305::{ChaCha20Poly1305, Key, Nonce};
-use rand::RngCore;
-use sha2::{Digest, Sha256};
+use tiny_core::seal::Sealer;
 
-/// Minimum length of `TINY_CRM_SECRET_KEY`.
-pub const MIN_KEY_LEN: usize = 32;
+const ENV: &str = "TINY_CRM_SECRET_KEY";
+/// Dates from when only mailboxes had secrets. It is part of the key:
+/// changing it would lose every stored value.
+const LABEL: &str = "tiny-crm mailbox secrets v1";
 
 /// The instance's secret key. `Debug` never shows it.
 #[derive(Clone)]
-pub struct SecretKey(Key);
+pub struct SecretKey(Sealer);
 
 impl std::fmt::Debug for SecretKey {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -54,55 +43,24 @@ impl std::error::Error for SecretError {}
 
 impl SecretKey {
     /// Derive the key from the configured value (at least
-    /// [`MIN_KEY_LEN`] characters, e.g. `openssl rand -base64 32`).
+    /// [`tiny_core::seal::MIN_KEY_LEN`] characters, e.g. `openssl rand -base64 32`).
     pub fn from_config(value: &str) -> Result<Self, String> {
-        let value = value.trim();
-        if value.len() < MIN_KEY_LEN {
-            return Err(format!(
-                "TINY_CRM_SECRET_KEY must be at least {MIN_KEY_LEN} characters (generate one with `openssl rand -base64 32`)"
-            ));
-        }
-        let mut h = Sha256::new();
-        // The label dates from when only mailboxes had secrets. It is part
-        // of the key: changing it would lose every stored value.
-        h.update(b"tiny-crm mailbox secrets v1\0");
-        h.update(value.as_bytes());
-        Ok(Self(Key::clone_from_slice(&h.finalize())))
+        Sealer::new(ENV, LABEL, value).map(Self)
     }
 
     /// From the environment: `Ok(None)` when unset.
     pub fn from_env() -> Result<Option<Self>, String> {
-        match tiny_core::config::get("TINY_CRM_SECRET_KEY") {
-            Some(v) if !v.trim().is_empty() => Self::from_config(&v).map(Some),
-            _ => Ok(None),
-        }
+        Ok(Sealer::from_env(ENV, LABEL)?.map(Self))
     }
 
     /// Seal `plain` for `slot`.
     pub fn seal(&self, slot: &str, plain: &str) -> String {
-        let cipher = ChaCha20Poly1305::new(&self.0);
-        let mut nonce = [0u8; 12];
-        rand::thread_rng().fill_bytes(&mut nonce);
-        let ct = cipher
-            .encrypt(Nonce::from_slice(&nonce), Payload { msg: plain.as_bytes(), aad: slot.as_bytes() })
-            .expect("chacha20poly1305 encryption cannot fail for in-memory input");
-        let mut out = nonce.to_vec();
-        out.extend_from_slice(&ct);
-        format!("v1:{}", base64::engine::general_purpose::STANDARD.encode(out))
+        self.0.seal(slot, plain)
     }
 
     /// Open a sealed value.
     pub fn open(&self, slot: &str, sealed: &str) -> Result<String, SecretError> {
-        let b64 = sealed.strip_prefix("v1:").ok_or(SecretError::Undecryptable)?;
-        let bytes = base64::engine::general_purpose::STANDARD.decode(b64).map_err(|_| SecretError::Undecryptable)?;
-        if bytes.len() < 12 + 16 {
-            return Err(SecretError::Undecryptable);
-        }
-        let (nonce, ct) = bytes.split_at(12);
-        let plain = ChaCha20Poly1305::new(&self.0)
-            .decrypt(Nonce::from_slice(nonce), Payload { msg: ct, aad: slot.as_bytes() })
-            .map_err(|_| SecretError::Undecryptable)?;
-        String::from_utf8(plain).map_err(|_| SecretError::Undecryptable)
+        self.0.open(slot, sealed).ok_or(SecretError::Undecryptable)
     }
 }
 

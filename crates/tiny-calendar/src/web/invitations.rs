@@ -240,9 +240,11 @@ struct SettingsTemplate {
     /// tiny-crm doesn't answer, so the mailboxes aren't known.
     crm_down: bool,
     saved: bool,
+    /// Those switched on, to be set up here.
+    providers: Vec<&'static str>,
 }
 
-fn admin(c: &CallerExt) -> AppResult<&Caller> {
+pub(super) fn admin(c: &CallerExt) -> AppResult<&Caller> {
     caller(c).filter(|c| c.is_admin()).ok_or_else(|| AppError::Forbidden("only for admins".into()))
 }
 
@@ -262,6 +264,7 @@ pub async fn settings(
         None => None,
     };
     let crm_down = senders.is_none();
+    let providers = OUTSIDE_PROVIDERS.iter().copied().filter(|p| crate::outside::is_on(p)).collect();
     let mut mailboxes: Vec<Mailbox> = senders
         .unwrap_or_default()
         .into_iter()
@@ -272,7 +275,8 @@ pub async fn settings(
     if let Some(id) = chosen.filter(|id| !mailboxes.iter().any(|m| m.id == *id)) {
         mailboxes.push(Mailbox { id, label: tr.t_var("settings-mailbox-unknown", "id", id), selected: true });
     }
-    Ok(HtmlTemplate(SettingsTemplate { tr, current: "settings", mailboxes, crm_down, saved: !q.done.is_empty() }).into_response())
+    Ok(HtmlTemplate(SettingsTemplate { tr, current: "settings", mailboxes, crm_down, saved: !q.done.is_empty(), providers })
+        .into_response())
 }
 
 #[derive(Default, Deserialize)]

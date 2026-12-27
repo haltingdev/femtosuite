@@ -4,7 +4,7 @@ status: in-progress
 created: 2026-12-26
 started: 2026-12-26
 done:
-adrs: [78, 79, 89, 90, 91, 92, 93, 94]
+adrs: [78, 79, 89, 90, 91, 92, 93, 94, 95]
 notes: >-
   K2 (we keep the appointments) decided with the user on 2026-12-26; the
   other decisions are proposals. Developed next to mail.md; the points
@@ -145,7 +145,9 @@ Each step is useful alone.
    with real mail programs yet.
 6. **Existing calendars as busy time.** Subscribe to an address (no
    internal addresses, ADR 76), then Google and Microsoft with OAuth as
-   integrations (ADR 58).
+   integrations (ADR 58). **Built on 2026-12-27**
+   ([ADR 95](../adr/0095-calendars-kept-elsewhere.md)): only hours are
+   stored, and nothing is written back. Not tried with real accounts yet.
 7. **Booking page.** Working hours, length, buffer, notice; a public
    page that offers free slots, creates the contact and the event, and
    mails both sides with the person's meeting link. Limits against abuse

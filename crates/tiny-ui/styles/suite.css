@@ -2780,8 +2780,11 @@ a.cal-entry.is-date:hover { background: var(--suite-subtle); }
 .cal-feed { display: grid; gap: 1rem; }
 .cal-feed > p { max-width: 58ch; text-wrap: pretty; }
 .cal-feed-url { display: flex; flex-wrap: wrap; gap: 0.5rem; }
-.cal-feed-url .inline-form { margin: 0; }
+.cal-feed-url .inline-form, .cal-feed-url .inline-form .button { margin: 0; }
 .cal-feed-url .input { flex: 1 1 20rem; min-width: 0; width: auto; }
+.cal-outside-intro { max-width: 65ch; margin-bottom: 1rem; text-wrap: pretty; }
+.cal-outside-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.cal-outside-field { margin: 0; max-width: 40rem; }
 .cal-login .field { margin: 0; max-width: 40rem; }
 .cal-login .input { font-family: var(--suite-mono); }
 .cal-reminder { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }

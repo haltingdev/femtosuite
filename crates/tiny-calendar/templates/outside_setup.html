@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}{{ tr.t_enum("setup-title", provider) }} · Tiny Calendar{% endblock %}
+{% block content %}
+<p class="mb-4"><a href="/settings" class="has-text-grey">&larr; {{ tr.t("settings-title") }}</a></p>
+<h1 class="title is-4">{{ tr.t_enum("setup-title", provider) }}</h1>
+{% if saved %}<p class="notification is-success is-light py-2 px-3" role="status">{{ tr.t("settings-saved") }}</p>{% endif %}
+{% if off %}<p class="notification is-warning is-light">{{ tr.t("setup-off") }}</p>{% endif %}
+{% if no_key %}<p class="notification is-warning is-light">{{ tr.t("outside-no-key") }}</p>{% endif %}
+<section class="suite-panel" aria-labelledby="setup-app">
+  <header class="suite-panel-head"><h2 class="suite-panel-title" id="setup-app">{{ tr.t("setup-app") }}</h2></header>
+  <form method="post" action="/settings/{{ provider }}" class="suite-panel-body cal-feed">
+    <p>{{ tr.t_enum("setup-intro", provider) }}</p>
+    <p>{{ tr.t_enum("setup-steps", provider) }}</p>
+    <div class="field cal-outside-field">
+      <label class="label" for="setup-redirect">{{ tr.t("setup-redirect") }}</label>
+      <div class="cal-feed-url">
+        <input class="input" id="setup-redirect" value="{{ redirect_uri }}" readonly spellcheck="false" data-select>
+        <button type="button" class="button is-light" hidden data-copy="{{ redirect_uri }}" data-copied="{{ tr.t("feed-copied") }}">{{ tr.t("feed-copy") }}</button>
+      </div>
+    </div>
+    {% if !error.is_empty() %}<p class="help is-danger" id="setup-error" role="alert">{{ error }}</p>{% endif %}
+    <div class="field cal-outside-field">
+      <label class="label" for="setup-id">{{ tr.t("setup-client-id") }}</label>
+      <input class="input" id="setup-id" name="client_id" value="{{ client_id }}" required spellcheck="false" autocomplete="off">
+    </div>
+    <div class="field cal-outside-field">
+      <label class="label" for="setup-secret">{{ tr.t("setup-client-secret") }}</label>
+      <input class="input" id="setup-secret" type="password" name="client_secret" autocomplete="new-password"{% if has_secret %} aria-describedby="setup-secret-help"{% else %} required{% endif %}>
+      {% if has_secret %}<p class="help" id="setup-secret-help">{{ tr.t("setup-secret-keep") }}</p>{% endif %}
+    </div>
+    {% if asks_tenant %}
+    <div class="field cal-outside-field">
+      <label class="label" for="setup-tenant">{{ tr.t("setup-tenant") }}</label>
+      <input class="input" id="setup-tenant" name="tenant" value="{{ tenant }}" spellcheck="false" autocomplete="off" aria-describedby="setup-tenant-help">
+      <p class="help" id="setup-tenant-help">{{ tr.t("setup-tenant-help") }}</p>
+    </div>
+    {% endif %}
+    <div><button type="submit" class="button is-link">{{ tr.t("button-save") }}</button></div>
+  </form>
+</section>
+{% endblock %}

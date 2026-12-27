@@ -184,6 +184,25 @@ impl TinyCalendarClient {
         self.send(self.http.post(self.url("/api/v1/invitations/reply")).json(reply)).await
     }
 
+    // ---- Calendars people keep elsewhere ----
+
+    pub async fn list_outside(&self) -> Result<Vec<OutsideCalendar>, ApiError> {
+        self.send(self.http.get(self.url("/api/v1/outside"))).await
+    }
+
+    pub async fn add_outside(&self, new: &NewOutsideCalendar) -> Result<OutsideCalendar, ApiError> {
+        self.send(self.http.post(self.url("/api/v1/outside")).json(new)).await
+    }
+
+    /// Read it now.
+    pub async fn refresh_outside(&self, id: i64) -> Result<OutsideCalendar, ApiError> {
+        self.send(self.http.post(self.url(&format!("/api/v1/outside/{id}/refresh")))).await
+    }
+
+    pub async fn remove_outside(&self, id: i64) -> Result<(), ApiError> {
+        self.send::<Option<()>>(self.http.delete(self.url(&format!("/api/v1/outside/{id}")))).await.map(|_| ())
+    }
+
     // ---- Links with records of other apps ----
 
     /// Link an event with a contact, a deal or a project.

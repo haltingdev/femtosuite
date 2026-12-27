@@ -15,8 +15,10 @@ jiff.workspace = true
 percent-encoding = "2" # addresses of events, as programs send them
 rmcp.workspace = true
 roxmltree = "0.21" # what calendar programs ask, in WebDAV's XML
+reqwest = { version = "0.13.5", features = ["json", "rustls"] } # calendars people keep elsewhere (ADR 95)
 schemars.workspace = true
 serde.workspace = true
+serde_json.workspace = true
 sqlx.workspace = true
 tokio.workspace = true
 tower-http.workspace = true
@@ -28,12 +30,12 @@ tiny-ui.workspace = true
 tiny-auth-client.workspace = true # stack auth middleware (ADR 17), names and groups
 tiny-calendar-api.workspace = true
 tiny-ical.workspace = true # everything about iCalendar (ADR 78)
+tiny-mail-core.workspace = true # the sign-in at Google and Microsoft (ADR 95)
 tiny-crm-client.workspace = true # contacts and deals an event is linked with (ADR 94)
 tiny-projects-client.workspace = true # projects, the same
 
 [dev-dependencies]
 reqwest = { version = "0.13.5", features = ["form", "json", "multipart", "rustls"] }
-serde_json.workspace = true
 tiny-calendar-client.workspace = true
 
 [lints]

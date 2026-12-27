@@ -18,4 +18,13 @@
     <div><button type="submit" class="button is-link">{{ tr.t("button-save") }}</button></div>
   </form>
 </section>
+{% if !providers.is_empty() %}
+<section class="suite-panel" aria-labelledby="set-providers">
+  <header class="suite-panel-head"><h2 class="suite-panel-title" id="set-providers">{{ tr.t("settings-providers") }}</h2></header>
+  <div class="suite-panel-body">
+    <p>{{ tr.t("settings-providers-intro") }}</p>
+    <ul class="mt-2">{% for p in providers %}<li><a href="/settings/{{ p }}">{{ tr.t_enum("setup-title", p) }}</a></li>{% endfor %}</ul>
+  </div>
+</section>
+{% endif %}
 {% endblock %}

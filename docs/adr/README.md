@@ -115,3 +115,4 @@ is then marked done.
 | 92 | [Calendars on phones: CalDAV with a password per device](0092-calendar-on-phones-caldav.md) | accepted |
 | 93 | [Invitations: guests beside the event, a copy with their yes](0093-calendar-invitations.md) | accepted |
 | 94 | [The suite's dates in the calendar, events linked with records, events in the search](0094-suite-dates-and-links.md) | accepted |
+| 95 | [Calendars kept elsewhere are taken time, and only their hours are stored](0095-calendars-kept-elsewhere.md) | accepted |

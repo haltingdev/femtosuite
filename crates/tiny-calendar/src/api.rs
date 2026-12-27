@@ -7,7 +7,7 @@ use axum::response::IntoResponse;
 use axum::routing::{delete, get, post, put};
 use axum::{Json, Router};
 use tiny_calendar_api::*;
-use tiny_core::error::AppResult;
+use tiny_core::error::{AppError, AppResult};
 use tiny_core::fmt::{display_tz, Fmt};
 use tiny_core::health::HealthResponse;
 use tiny_core::search::{SearchParams, SearchResponse};
@@ -35,6 +35,10 @@ pub fn router() -> Router<AppState> {
         .route("/invitations", get(list_invitations))
         .route("/invitations/reply", post(reply_by_mail))
         .route("/invitations/{id}", get(show_invitation).put(answer_invitation))
+        .route("/outside", get(list_outside).post(add_outside))
+        .route("/outside/{id}", delete(remove_outside))
+        .route("/outside/{id}/refresh", post(refresh_outside))
+        .route("/integrations/{id}", get(integration_state))
         .route("/linked", get(linked))
         .route("/search", get(search))
         .route("/trash", get(trash))
@@ -124,6 +128,43 @@ async fn create_feed(State(state): State<AppState>, c: CallerExt, Path(id): Path
 async fn remove_feed(State(state): State<AppState>, c: CallerExt, Path(id): Path<i64>) -> AppResult<StatusCode> {
     crate::feeds::remove(&state, caller(&c), id).await?;
     Ok(StatusCode::NO_CONTENT)
+}
+
+// ---- Calendars people keep elsewhere ----
+
+async fn list_outside(State(state): State<AppState>, c: CallerExt) -> AppResult<Json<Vec<OutsideCalendar>>> {
+    Ok(Json(crate::outside::list(&reader(&state, &c).await?).await?))
+}
+
+async fn add_outside(
+    State(state): State<AppState>,
+    c: CallerExt,
+    headers: HeaderMap,
+    Json(input): Json<NewOutsideCalendar>,
+) -> AppResult<(StatusCode, Json<OutsideCalendar>)> {
+    let r = reader(&state, &c).await?;
+    Ok((StatusCode::CREATED, Json(crate::outside::add_address(&state, &r, caller(&c), &input, &display_tz(&headers)).await?)))
+}
+
+async fn refresh_outside(
+    State(state): State<AppState>,
+    c: CallerExt,
+    headers: HeaderMap,
+    Path(id): Path<i64>,
+) -> AppResult<Json<OutsideCalendar>> {
+    Ok(Json(crate::outside::refresh(&state, &reader(&state, &c).await?, id, &display_tz(&headers)).await?))
+}
+
+async fn remove_outside(State(state): State<AppState>, c: CallerExt, Path(id): Path<i64>) -> AppResult<StatusCode> {
+    crate::outside::remove(&state, &reader(&state, &c).await?, caller(&c), id).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+/// How one of this app's integrations stands, for tiny-auth's overview.
+/// Says nothing about people or their calendars.
+async fn integration_state(State(state): State<AppState>, Path(id): Path<String>) -> AppResult<Json<tiny_core::integrations::SetupState>> {
+    let answer = crate::outside::accounts::state_of(&state, &id).await?;
+    answer.map(Json).ok_or_else(|| AppError::NotFound(format!("integration {id}")))
 }
 
 // ---- Events ----

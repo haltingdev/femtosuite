@@ -58,6 +58,7 @@ tower-http = { version = "0.6", features = ["fs", "trace"] }
 tracing = "0.1"
 rand = "0.8"
 sha2 = "0.10"
+chacha20poly1305 = "0.10"
 jiff = { version = "1", default-features = false, features = ["std", "tz-system", "tzdb-zoneinfo"] }
 fluent-bundle = "0.16"
 unic-langid = "0.9"

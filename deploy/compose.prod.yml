@@ -118,6 +118,10 @@ services:
     <<: *prod-app
     environment:
       <<: *prod-env
+      # Addresses and sign-ins of calendars kept elsewhere (ADR 95). Keep a
+      # copy outside the backups.
+      TINY_CALENDAR_SECRET_KEY: ${TINY_CALENDAR_SECRET_KEY:-}
+      TINY_ALLOW_INTERNAL_HOSTS: ${TINY_ALLOW_INTERNAL_HOSTS:-0}
 
   books:
     <<: *prod-app
