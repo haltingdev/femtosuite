@@ -886,7 +886,7 @@ lists the times that suit all of them.
 | POST   | `/api/v1/events/{id}/guests` | Invite: `{"person_ids", "emails"}`; again for someone no mail reached |
 | DELETE | `/api/v1/events/{id}/guests/{guest}` | Take an invitation back |
 | GET    | `/api/v1/invitations` | The person's own invitations to events that aren't over |
-| GET/PUT | `/api/v1/invitations/{id}` | One of them / answer: `{"answer": "accepted" \| "maybe" \| "declined"}` |
+| GET/PUT | `/api/v1/invitations/{id}` | One of them, with the next dates of a series / answer: `{"answer": "accepted" \| "maybe" \| "declined"}`, with `"occurrence"` for one date only |
 | POST   | `/api/v1/invitations/reply` | An answer that came by mail, from tiny-crm with the stack secret |
 | GET    | `/api/v1/linked?target=` | Events about a record that the person may read, the next ones first |
 | GET    | `/api/v1/events/{id}/ics` | The event as an iCalendar file |

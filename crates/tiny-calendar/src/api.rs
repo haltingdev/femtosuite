@@ -296,7 +296,7 @@ async fn answer_invitation(
     Json(input): Json<InvitationAnswer>,
 ) -> AppResult<Json<Invitation>> {
     let r = reader(&state, &c).await?;
-    invitations::answer(&state, &r, id, &input.answer).await?;
+    invitations::answer(&state, &r, id, &input.answer, input.occurrence.as_deref()).await?;
     Ok(Json(invitations::show(&state, &r, id, &display_tz(&headers)).await?))
 }
 

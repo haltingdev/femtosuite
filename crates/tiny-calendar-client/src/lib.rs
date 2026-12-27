@@ -167,8 +167,16 @@ impl TinyCalendarClient {
     }
 
     pub async fn answer_invitation(&self, id: i64, answer: &str) -> Result<Invitation, ApiError> {
-        let answer = InvitationAnswer { answer: answer.into() };
-        self.send(self.http.put(self.url(&format!("/api/v1/invitations/{id}"))).json(&answer)).await
+        self.put_answer(id, &InvitationAnswer { answer: answer.into(), occurrence: None }).await
+    }
+
+    /// Answer for one occurrence of a series only.
+    pub async fn answer_invitation_date(&self, id: i64, occurrence: &str, answer: &str) -> Result<Invitation, ApiError> {
+        self.put_answer(id, &InvitationAnswer { answer: answer.into(), occurrence: Some(occurrence.into()) }).await
+    }
+
+    async fn put_answer(&self, id: i64, answer: &InvitationAnswer) -> Result<Invitation, ApiError> {
+        self.send(self.http.put(self.url(&format!("/api/v1/invitations/{id}"))).json(answer)).await
     }
 
     /// Hand over an answer that came by mail (the stack's apps only).

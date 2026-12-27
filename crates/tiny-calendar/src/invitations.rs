@@ -5,6 +5,10 @@
 //! nothing of invitations. Someone outside gets a mail with the event and
 //! an address to answer at.
 //!
+//! Of a series, single dates can be answered apart from the rest. The copy
+//! is always made anew from the series and all the answers ([`sync_copy`]),
+//! never changed bit by bit.
+//!
 //! The mails go out from a job and not from the request, a minute after a
 //! change, so that several changes in a row are one mail.
 
@@ -23,11 +27,11 @@ use tiny_core::http::ApiError;
 use tiny_core::i18n::{default_locale, Tr};
 use tiny_core::web::random_token;
 use tiny_crm_client::TinyCrmClient;
-use tiny_ical::{GuestChange, Method, Party, Series};
+use tiny_ical::{GuestChange, Method, OccurrenceId, Party, Series};
 
 use crate::access::{self, series_of, Reader};
 use crate::convert::{fields_of, ical_err, stamp};
-use crate::db::{self, EventRow, GuestRow, NewGuest};
+use crate::db::{self, DateRow, EventRow, GuestRow, NewGuest};
 use crate::i18n::{tr_for, validation_err};
 use crate::person::{event_zone, Person};
 use crate::web::text;
@@ -68,24 +72,65 @@ fn says_yes(answer: &str) -> bool {
     answer == ANSWER_ACCEPTED || answer == ANSWER_MAYBE
 }
 
+fn date_id(d: &DateRow) -> AppResult<OccurrenceId> {
+    d.occurrence.parse().map_err(ical_err)
+}
+
+/// What a guest answered for one date, or for all of the event.
+pub fn answer_at(g: &GuestRow, dates: &[DateRow], at: Option<OccurrenceId>) -> String {
+    let own = at.map(|at| at.to_string()).and_then(|at| dates.iter().find(|d| d.guest_id == g.id && d.occurrence == at));
+    own.map_or(&g.answer, |d| &d.answer).clone()
+}
+
+/// Whether a guest may come to any of it.
+async fn may_come(tx: &mut SqliteConnection, g: &GuestRow) -> AppResult<bool> {
+    Ok(g.answer != ANSWER_DECLINED || db::guest_dates(tx, g.id).await?.iter().any(|d| says_yes(&d.answer)))
+}
+
 // ---- Copies in the calendars of colleagues ----
 
 /// Puts the event into someone's own calendar. Nothing happens if it is
 /// there already, such as from a file, or if they have no calendar.
-async fn make_copy(tx: &mut SqliteConnection, guest: i64, person: i64, series: &Series, now: Timestamp) -> AppResult<()> {
+async fn make_copy(tx: &mut SqliteConnection, guest: i64, person: i64, share: &Series, now: Timestamp) -> AppResult<()> {
     let Some(calendar) = db::personal_calendar(tx, person).await? else { return Ok(()) };
-    if db::uid_in_use(tx, calendar, series.uid()).await? {
+    if db::uid_in_use(tx, calendar, share.uid()).await? {
         return Ok(());
     }
-    let copy = service::insert(tx, calendar, &series.for_guests(), Some(person), now).await?;
+    let copy = service::insert(tx, calendar, share, Some(person), now).await?;
     Ok(db::set_copy(tx, guest, Some(copy)).await?)
 }
 
-/// Brings a copy up to date. Its alarms are the guest's own.
-async fn write_copy(tx: &mut SqliteConnection, copy: i64, series: &Series, now: Timestamp) -> AppResult<()> {
-    let Some(row) = access::event_unasked(tx, copy).await? else { return Ok(()) };
-    let new = series.for_guests().with_alarms_of(&series_of(&row)?);
-    service::write(tx, &row, &new, now).await
+/// What of an event belongs in a guest's calendar, if anything.
+fn share_of(series: &Series, g: &GuestRow, dates: &[DateRow], now: Timestamp) -> AppResult<Option<Series>> {
+    let all = series.for_guests();
+    let apart = dates.iter().filter(|d| says_yes(&d.answer) != g.whole).map(date_id).collect::<AppResult<Vec<_>>>()?;
+    match (g.whole, apart.is_empty()) {
+        (true, true) => Ok(Some(all)),
+        (true, false) => all.without(&apart).map_err(ical_err),
+        (false, true) => Ok(None),
+        (false, false) => all.only(&apart, now).map_err(ical_err),
+    }
+}
+
+/// Makes the copy in a colleague's calendar what their answers say. The
+/// alarms in it are their own: those of `alarms`, or as they were.
+async fn sync_copy(tx: &mut SqliteConnection, guest: i64, series: &Series, alarms: Option<&Series>, now: Timestamp) -> AppResult<()> {
+    let Some(g) = db::get_guest(tx, guest).await?.filter(|g| !g.removed) else { return Ok(()) };
+    let Some(person) = g.person_id else { return Ok(()) };
+    let dates = db::guest_dates(tx, guest).await?;
+    match (g.copy_id, share_of(series, &g, &dates, now)?) {
+        (Some(copy), Some(share)) => {
+            let Some(row) = access::event_unasked(tx, copy).await? else { return Ok(()) };
+            let new = match alarms {
+                Some(theirs) => share.with_alarms_of(theirs),
+                None => share.with_alarms_of(&series_of(&row)?),
+            };
+            service::write(tx, &row, &new, now).await
+        }
+        (Some(copy), None) => drop_copy(tx, copy).await,
+        (None, Some(share)) => make_copy(tx, guest, person, &share, now).await,
+        (None, None) => Ok(()),
+    }
 }
 
 async fn drop_copy(tx: &mut SqliteConnection, copy: i64) -> AppResult<()> {
@@ -96,21 +141,49 @@ async fn drop_copy(tx: &mut SqliteConnection, copy: i64) -> AppResult<()> {
     Ok(())
 }
 
-/// A calendar program wrote a copy. The event is its organiser's, so only
-/// the alarms count; the program gets the rest back the next time it asks.
-pub async fn copy_written(tx: &mut SqliteConnection, row: &EventRow, sent: &Series, now: Timestamp) -> AppResult<()> {
-    let new = series_of(row)?.for_guests().with_alarms_of(sent);
-    service::write(tx, row, &new, now).await
+/// The event a guest is invited to, for changes that begin at the copy.
+async fn original(tx: &mut SqliteConnection, g: &GuestRow) -> AppResult<Series> {
+    let row = access::event_unasked(tx, g.event_id).await?;
+    series_of(&row.ok_or_else(|| AppError::NotFound("event not found".into()))?)
 }
 
-/// A copy was deleted by whose it is, which declines. Tidying up what is
-/// over says nothing.
+/// A calendar program wrote a copy. The event is its organiser's, so only
+/// the alarms count, and dates that were taken out, which declines them.
+/// The program gets the rest back the next time it asks.
+pub async fn copy_written(tx: &mut SqliteConnection, g: &GuestRow, row: &EventRow, sent: &Series, now: Timestamp) -> AppResult<()> {
+    let mine = series_of(row)?;
+    let series = original(tx, g).await?;
+    for at in mine.taken_out(sent).map_err(ical_err)? {
+        // The answer to a date that is over stands.
+        if let Ok(at) = date_to_answer(&series, at, now) {
+            set_date(tx, g, at, ANSWER_DECLINED, now, now).await?;
+        }
+    }
+    sync_copy(tx, g.id, &series, Some(sent), now).await
+}
+
+/// A date was deleted from a copy by whose it is, which declines it.
+pub async fn copy_date_deleted(tx: &mut SqliteConnection, g: &GuestRow, copy: &Series, at: OccurrenceId, now: Timestamp) -> AppResult<()> {
+    let at = copy.occurrence(at).map_err(ical_err)?.id;
+    let series = original(tx, g).await?;
+    set_date(tx, g, date_to_answer(&series, at, now)?, ANSWER_DECLINED, now, now).await?;
+    sync_copy(tx, g.id, &series, None, now).await
+}
+
+/// A copy was deleted by whose it is, which declines what was in it.
+/// Tidying up what is over says nothing.
 pub async fn copy_deleted(tx: &mut SqliteConnection, guest: &GuestRow, row: &EventRow, now: Timestamp) -> AppResult<()> {
     drop_copy(tx, row.id).await?;
     if is_over(&series_of(row)?, now) {
-        return Ok(());
+        return Ok(db::set_whole(tx, guest.id, false).await?);
     }
-    set_answer(tx, guest, ANSWER_DECLINED, now, now).await
+    if guest.whole {
+        return set_answer(tx, guest, ANSWER_DECLINED, now, now).await;
+    }
+    for d in db::guest_dates(tx, guest.id).await?.iter().filter(|d| says_yes(&d.answer)) {
+        set_date(tx, guest, date_id(d)?, ANSWER_DECLINED, now, now).await?;
+    }
+    Ok(())
 }
 
 // ---- What happens to an event with guests ----
@@ -128,8 +201,19 @@ pub async fn event_changed(tx: &mut SqliteConnection, row: &EventRow, new: &Seri
     if change == GuestChange::Nothing && shown(&old) == shown(new) {
         return Ok(());
     }
-    for copy in guests.iter().filter_map(|g| g.copy_id) {
-        write_copy(tx, copy, new, now).await?;
+    // An answer to a date is about its time.
+    for d in db::event_dates(tx, row.id).await? {
+        let at = date_id(&d)?;
+        let stays = match (old.occurrence(at), new.occurrence(at)) {
+            (Ok(was), Ok(is)) => change != GuestChange::Time && was.when == is.when && new.only(&[at], now).is_ok(),
+            _ => false,
+        };
+        if !stays {
+            db::delete_date(tx, d.guest_id, &d.occurrence).await?;
+        }
+    }
+    for g in &guests {
+        sync_copy(tx, g.id, new, None, now).await?;
     }
     if change == GuestChange::Nothing || (is_over(&old, now) && is_over(new, now)) {
         return Ok(());
@@ -154,12 +238,19 @@ pub async fn event_split(tx: &mut SqliteConnection, from: i64, to: i64, new: &Se
             answer,
             invited_by: g.invited_by,
             // Colleagues hear of the split from the event itself.
-            pending: if g.email.is_some() { by_mail && g.answer != ANSWER_DECLINED } else { moved || g.answer == ANSWER_OPEN },
+            pending: if g.email.is_some() { by_mail && may_come(tx, &g).await? } else { moved || g.answer == ANSWER_OPEN },
+            whole: g.whole,
         };
         let id = db::insert_guest(tx, &guest, &soon(now)).await?;
-        if let (Some(id), Some(person), true) = (id, g.person_id, g.copy_id.is_some()) {
-            make_copy(tx, id, person, new, now).await?;
+        let Some(id) = id.filter(|_| g.person_id.is_some()) else { continue };
+        if !moved {
+            for d in db::guest_dates(tx, g.id).await? {
+                if new.occurrence(date_id(&d)?).is_ok() {
+                    db::set_date(tx, &DateRow { guest_id: id, ..d }, &stamp(now)).await?;
+                }
+            }
         }
+        sync_copy(tx, id, new, None, now).await?;
     }
     Ok(())
 }
@@ -177,7 +268,7 @@ pub async fn event_deleted(tx: &mut SqliteConnection, row: &EventRow, now: Times
             drop_copy(tx, copy).await?;
         }
         if !g.removed {
-            let hears = g.mailed_at.is_some() && !over && g.answer != ANSWER_DECLINED;
+            let hears = g.mailed_at.is_some() && !over && may_come(tx, &g).await?;
             db::set_pending(tx, g.id, hears.then_some(CANCEL), false, &soon(now)).await?;
         }
     }
@@ -195,11 +286,10 @@ pub async fn event_restored(tx: &mut SqliteConnection, row: &EventRow, now: Time
     let by_mail = db::send_mailbox(tx).await?.is_some();
     db::next_invite_seq(tx, row.id).await?;
     for g in guests.into_iter().filter(|g| !g.removed) {
-        if let Some(person) = g.person_id.filter(|_| says_yes(&g.answer)) {
-            make_copy(tx, g.id, person, &series, now).await?;
-        }
+        sync_copy(tx, g.id, &series, None, now).await?;
+        let comes = may_come(tx, &g).await?;
         let pending = match g.mailed_at {
-            _ if over || g.answer == ANSWER_DECLINED || g.person_id == Some(g.invited_by) => None,
+            _ if over || !comes || g.person_id == Some(g.invited_by) => None,
             Some(_) => Some(UPDATE),
             None if g.person_id.is_some() || by_mail => Some(INVITE),
             None => None,
@@ -278,12 +368,12 @@ pub async fn invite(state: &AppState, r: &Reader, by: Option<&Caller>, id: i64, 
                 let token = email.map(|_| random_token());
                 // Whoever invites themself means yes.
                 let answer = if own { ANSWER_ACCEPTED } else { ANSWER_OPEN };
-                let guest = NewGuest { event: id, person, email, token: token.as_deref(), answer, invited_by: me, pending };
+                let guest = NewGuest { event: id, person, email, token: token.as_deref(), answer, invited_by: me, pending, whole: own };
                 db::insert_guest(&mut tx, &guest, &at).await?
             }
         };
         if let (true, Some(guest)) = (own, guest) {
-            make_copy(&mut tx, guest, me, &series, now).await?;
+            sync_copy(&mut tx, guest, &series, None, now).await?;
         }
     }
     let count = db::list_guests(&mut tx, id).await?.iter().filter(|g| !g.removed).count();
@@ -320,7 +410,10 @@ pub async fn uninvite(state: &AppState, r: &Reader, by: Option<&Caller>, id: i64
     if let Some(copy) = guest.copy_id {
         drop_copy(&mut tx, copy).await?;
     }
-    if guest.mailed_at.is_some() && guest.answer != ANSWER_DECLINED && !is_over(&series_of(&row)?, now) {
+    if guest.mailed_at.is_some() && may_come(&mut tx, &guest).await? && !is_over(&series_of(&row)?, now) {
+        for d in db::guest_dates(&mut tx, guest.id).await? {
+            db::delete_date(&mut tx, guest.id, &d.occurrence).await?;
+        }
         db::next_invite_seq(&mut tx, id).await?;
         db::set_pending(&mut tx, guest.id, Some(CANCEL), true, &soon(now)).await?;
     } else {
@@ -333,8 +426,10 @@ pub async fn uninvite(state: &AppState, r: &Reader, by: Option<&Caller>, id: i64
 }
 
 /// Who is invited, for whoever reads the event. The address of an answer
-/// page is for those who may pass it on.
-pub async fn guests(r: &Reader, event: i64, can_edit: bool) -> AppResult<Vec<Guest>> {
+/// page is for those who may pass it on. `at`: with their answers for that
+/// date.
+pub async fn guests(r: &Reader, event: i64, can_edit: bool, at: Option<OccurrenceId>) -> AppResult<Vec<Guest>> {
+    let dates = r.guest_dates(event).await?;
     let shown = r.guests(event).await?.into_iter().map(|g| {
         let mail = match &g {
             _ if g.pending.is_some() => MAIL_WAITING,
@@ -342,13 +437,15 @@ pub async fn guests(r: &Reader, event: i64, can_edit: bool) -> AppResult<Vec<Gue
             _ if g.mailed_at.is_some() => MAIL_SENT,
             _ => MAIL_NOT_SENT,
         };
+        let apart = dates.iter().filter(|d| d.guest_id == g.id && d.answer != g.answer);
         Guest {
             id: g.id,
+            answer: answer_at(&g, &dates, at),
+            dates: apart.map(|d| DateAnswer { occurrence: d.occurrence.clone(), answer: d.answer.clone() }).collect(),
             person_id: g.person_id,
             answer_url: g.token.as_deref().filter(|_| can_edit).map(answer_url),
             email: g.email,
             name: g.name,
-            answer: g.answer,
             mail: mail.into(),
         }
     });
@@ -382,19 +479,81 @@ fn check_answer(answer: &str) -> AppResult<()> {
     }
 }
 
-/// Notes an answer and whether whoever invited is to hear of it: of every
-/// answer from outside, and of colleagues only when they decline or change
-/// their mind about that. The others show on the event.
-async fn set_answer(tx: &mut SqliteConnection, g: &GuestRow, answer: &str, at: Timestamp, now: Timestamp) -> AppResult<()> {
-    let news = g.answer != answer;
-    let tell = match g.person_id {
+/// Whether whoever invited is to hear of an answer: of every one from
+/// outside, and of colleagues only when they decline or change their mind
+/// about that. The others show on the event. `waiting`: they were to hear
+/// of the last answer and haven't yet.
+fn is_news(g: &GuestRow, last: &str, waiting: bool, answer: &str) -> bool {
+    match g.person_id {
         Some(person) if person == g.invited_by => false,
+        Some(_) if answer == ANSWER_DECLINED => last != ANSWER_DECLINED || waiting,
         // Taken back before anyone heard of it.
-        Some(_) if g.answer == ANSWER_DECLINED => news && !g.tell,
-        Some(_) => (news && answer == ANSWER_DECLINED) || (!news && g.tell),
-        None => news || g.tell,
+        Some(_) if last == ANSWER_DECLINED => !waiting,
+        Some(_) => waiting,
+        None => last != answer || waiting,
+    }
+}
+
+/// Notes an answer for all of an event. It replaces those to single dates.
+async fn set_answer(tx: &mut SqliteConnection, g: &GuestRow, answer: &str, at: Timestamp, now: Timestamp) -> AppResult<()> {
+    let dates = db::guest_dates(tx, g.id).await?;
+    let tell = is_news(g, &g.answer, g.tell, answer) || dates.iter().any(|d| is_news(g, &d.answer, d.tell, answer));
+    Ok(db::set_answer(tx, g.id, answer, says_yes(answer), &stamp(at), tell, &stamp(now)).await?)
+}
+
+/// Notes an answer to one date of a series.
+async fn set_date(
+    tx: &mut SqliteConnection,
+    g: &GuestRow,
+    date: OccurrenceId,
+    answer: &str,
+    at: Timestamp,
+    now: Timestamp,
+) -> AppResult<()> {
+    let occurrence = date.to_string();
+    let dates = db::guest_dates(tx, g.id).await?;
+    let last = dates.iter().find(|d| d.occurrence == occurrence);
+    if last.is_none() && dates.len() >= MAX_DATE_ANSWERS {
+        return Err(validation_err(ValidationError::new("dates-too-many").arg("max", MAX_DATE_ANSWERS.to_string())));
+    }
+    let tell = last.map_or_else(|| is_news(g, &g.answer, false, answer), |d| is_news(g, &d.answer, d.tell, answer));
+    let row = DateRow { guest_id: g.id, occurrence, answer: answer.into(), answered_at: stamp(at), tell, next_at: soon(now), tries: 0 };
+    Ok(db::set_date(tx, &row, &stamp(now)).await?)
+}
+
+/// A date of a series that can still be answered apart from the rest.
+fn date_to_answer(series: &Series, at: OccurrenceId, now: Timestamp) -> AppResult<OccurrenceId> {
+    if !series.is_repeating() {
+        return Err(ical_err(tiny_ical::Error::NotRepeating));
+    }
+    let date = series.occurrence(at).map_err(ical_err)?;
+    let (_, end) = date.when.instants(&TimeZone::UTC).map_err(ical_err)?;
+    if end < now {
+        return Err(invalid("event-over"));
+    }
+    series.only(&[date.id], now).map_err(ical_err)?;
+    Ok(date.id)
+}
+
+/// Notes the answer someone gives on a page; the date it is for, if any.
+async fn take_answer(
+    tx: &mut SqliteConnection,
+    g: &GuestRow,
+    series: &Series,
+    answer: &str,
+    occurrence: Option<&str>,
+    now: Timestamp,
+) -> AppResult<Option<OccurrenceId>> {
+    if is_over(series, now) {
+        return Err(invalid("event-over"));
+    }
+    let Some(at) = occurrence.filter(|at| !at.is_empty()) else {
+        set_answer(tx, g, answer, now, now).await?;
+        return Ok(None);
     };
-    Ok(db::set_answer(tx, g.id, answer, &stamp(at), tell, &stamp(now)).await?)
+    let at = date_to_answer(series, service::occurrence_id(Some(at))?, now)?;
+    set_date(tx, g, at, answer, now, now).await?;
+    Ok(Some(at))
 }
 
 /// What a person is invited to and isn't over, by time.
@@ -441,15 +600,40 @@ fn invitation(guest: &GuestRow, row: &EventRow, now: Timestamp, zone: &TimeZone)
         starts_at: stamp(start),
         ends_at: stamp(end),
         event_id: guest.copy_id,
+        dates: Vec::new(),
     };
     Ok((shown, is_over(&series, now)))
 }
 
+/// What is on or still to come, a year or so from now or from when the
+/// event begins.
+fn coming(series: &Series, now: Timestamp, zone: &TimeZone) -> AppResult<Vec<tiny_ical::Occurrence>> {
+    let (begin, _) = series.when().and_then(|w| w.instants(zone)).map_err(ical_err)?;
+    let year = now.max(begin).saturating_add(SignedDuration::from_hours(MAX_WINDOW_DAYS * 24)).unwrap_or(now);
+    series.occurrences(now, year, zone).map_err(ical_err)
+}
+
+/// The dates of a series someone can answer one by one.
+fn dates_to_answer(series: &Series, g: &GuestRow, dates: &[DateRow], now: Timestamp, zone: &TimeZone) -> AppResult<Vec<InvitationDate>> {
+    if !series.is_repeating() {
+        return Ok(Vec::new());
+    }
+    let next = coming(series, now, zone)?;
+    // Of a few series from other programs single dates can't be told apart.
+    if next.first().is_none_or(|o| series.only(&[o.id], now).is_err()) {
+        return Ok(Vec::new());
+    }
+    let shown = next.into_iter().take(MAX_DATES).map(|o| {
+        let (start, end) = o.when.instants(zone).map_err(ical_err)?;
+        let answer = answer_at(g, dates, Some(o.id));
+        Ok(InvitationDate { occurrence: o.id.to_string(), starts_at: stamp(start), ends_at: stamp(end), answer })
+    });
+    shown.collect()
+}
+
 /// The occurrence that is on or comes next, or else the first.
 fn next_time(series: &Series, now: Timestamp, zone: &TimeZone) -> AppResult<(tiny_ical::When, tiny_ical::Details)> {
-    let year = now.saturating_add(SignedDuration::from_hours(MAX_WINDOW_DAYS * 24)).unwrap_or(now);
-    let next = series.occurrences(now, year, zone).map_err(ical_err)?.into_iter().next();
-    Ok(match next {
+    Ok(match coming(series, now, zone)?.into_iter().next() {
         Some(o) => (o.when, (*o.details).clone()),
         None => (series.when().map_err(ical_err)?, series.details()),
     })
@@ -459,30 +643,28 @@ fn next_time(series: &Series, now: Timestamp, zone: &TimeZone) -> AppResult<(tin
 pub async fn show(state: &AppState, r: &Reader, id: i64, zone: &TimeZone) -> AppResult<Invitation> {
     let mut conn = state.pool.acquire().await?;
     let (guest, row) = r.invitation_in(&mut conn, id).await?;
+    let dates = db::guest_dates(&mut conn, id).await?;
     drop(conn);
-    let (mut shown, _) = invitation(&guest, &row, Timestamp::now(), zone)?;
+    let now = Timestamp::now();
+    let (mut shown, _) = invitation(&guest, &row, now, zone)?;
+    shown.dates = dates_to_answer(&series_of(&row)?, &guest, &dates, now, zone)?;
     shown.invited_by_name = users(state).await.into_iter().find(|u| u.id == guest.invited_by).map(|u| u.name);
     Ok(shown)
 }
 
-/// A colleague answers. Yes and maybe put the event into their calendar,
-/// no takes it out again; they can change their mind until it is over.
-pub async fn answer(state: &AppState, r: &Reader, id: i64, answer: &str) -> AppResult<()> {
+/// A colleague answers, for all of the event or one date of it. Yes and
+/// maybe put it into their calendar, no takes it out again; they can change
+/// their mind until it is over. Returns the date.
+pub async fn answer(state: &AppState, r: &Reader, id: i64, answer: &str, occurrence: Option<&str>) -> AppResult<Option<OccurrenceId>> {
     check_answer(answer)?;
     let now = Timestamp::now();
     let mut tx = begin_write(&state.pool).await?;
     let (guest, row) = r.invitation_in(&mut tx, id).await?;
     let series = series_of(&row)?;
-    if is_over(&series, now) {
-        return Err(invalid("event-over"));
-    }
-    match (guest.copy_id, guest.person_id) {
-        (Some(copy), _) if !says_yes(answer) => drop_copy(&mut tx, copy).await?,
-        (None, Some(person)) if says_yes(answer) => make_copy(&mut tx, id, person, &series, now).await?,
-        _ => {}
-    }
-    set_answer(&mut tx, &guest, answer, now, now).await?;
-    Ok(tx.commit().await?)
+    let date = take_answer(&mut tx, &guest, &series, answer, occurrence, now).await?;
+    sync_copy(&mut tx, id, &series, None, now).await?;
+    tx.commit().await?;
+    Ok(date)
 }
 
 /// What someone outside sees behind the address in their mail.
@@ -499,24 +681,42 @@ pub struct Public {
 pub async fn by_token(state: &AppState, token: &str) -> AppResult<Public> {
     let mut conn = state.pool.acquire().await?;
     let (guest, row) = access::invited_by_token(&mut conn, token).await?;
+    let dates = db::guest_dates(&mut conn, guest.id).await?;
     drop(conn);
+    let now = Timestamp::now();
     let series = series_of(&row)?;
     let zone = event_zone(&series);
-    let (mut shown, over) = invitation(&guest, &row, Timestamp::now(), &zone)?;
+    let (mut shown, over) = invitation(&guest, &row, now, &zone)?;
+    shown.dates = dates_to_answer(&series, &guest, &dates, now, &zone)?;
     shown.invited_by_name = users(state).await.into_iter().find(|u| u.id == guest.invited_by).map(|u| u.name);
     Ok(Public { invitation: shown, over, zone, series: series.for_guests() })
 }
 
-pub async fn answer_by_token(state: &AppState, token: &str, answer: &str) -> AppResult<()> {
+pub async fn answer_by_token(state: &AppState, token: &str, answer: &str, occurrence: Option<&str>) -> AppResult<Option<OccurrenceId>> {
     check_answer(answer)?;
-    let now = Timestamp::now();
     let mut tx = begin_write(&state.pool).await?;
     let (guest, row) = access::invited_by_token(&mut tx, token).await?;
-    if is_over(&series_of(&row)?, now) {
-        return Err(invalid("event-over"));
+    let date = take_answer(&mut tx, &guest, &series_of(&row)?, answer, occurrence, Timestamp::now()).await?;
+    tx.commit().await?;
+    Ok(date)
+}
+
+fn word(answer: tiny_ical::Answer) -> &'static str {
+    match answer {
+        tiny_ical::Answer::Accepted => ANSWER_ACCEPTED,
+        tiny_ical::Answer::Maybe => ANSWER_MAYBE,
+        tiny_ical::Answer::Declined => ANSWER_DECLINED,
+        tiny_ical::Answer::Open => ANSWER_OPEN,
     }
-    set_answer(&mut tx, &guest, answer, now, now).await?;
-    Ok(tx.commit().await?)
+}
+
+fn answer_of(word: &str) -> tiny_ical::Answer {
+    match word {
+        ANSWER_ACCEPTED => tiny_ical::Answer::Accepted,
+        ANSWER_MAYBE => tiny_ical::Answer::Maybe,
+        ANSWER_DECLINED => tiny_ical::Answer::Declined,
+        _ => tiny_ical::Answer::Open,
+    }
 }
 
 /// An answer that came by mail to tiny-crm, which has checked who sent it.
@@ -527,13 +727,7 @@ pub async fn reply(state: &AppState, by: Option<&Caller>, input: &InvitationRepl
     }
     let not_ours = Ok(ReplyTaken { taken: false });
     let Some(reply) = tiny_ical::read_reply(&input.calendar) else { return not_ours };
-    let answer = match reply.answer {
-        tiny_ical::Answer::Accepted => ANSWER_ACCEPTED,
-        tiny_ical::Answer::Maybe => ANSWER_MAYBE,
-        tiny_ical::Answer::Declined => ANSWER_DECLINED,
-        tiny_ical::Answer::Open => return not_ours,
-    };
-    if reply.single || !input.from.trim().eq_ignore_ascii_case(&reply.email) {
+    if !input.from.trim().eq_ignore_ascii_case(&reply.email) {
         return not_ours;
     }
     let now = Timestamp::now();
@@ -544,9 +738,35 @@ pub async fn reply(state: &AppState, by: Option<&Caller>, input: &InvitationRepl
         return not_ours;
     }
     let at = reply.at.unwrap_or(now).min(now);
-    let newer = guest.answered_at.as_deref().and_then(|t| t.parse::<Timestamp>().ok()).is_none_or(|last| at >= last);
-    if newer {
-        set_answer(&mut tx, &guest, answer, at, now).await?;
+    let series = original(&mut tx, &guest).await?;
+    if !reply.single.is_empty() && !series.is_repeating() {
+        return not_ours;
+    }
+    let mut dates = Vec::new();
+    for (named, answer) in &reply.single {
+        let Ok(date) = series.find(named) else { return not_ours };
+        if series.only(&[date.id], now).is_err() {
+            return not_ours;
+        }
+        dates.push((date.id, word(*answer)));
+    }
+    let newer = |last: Option<&str>| last.and_then(|t| t.parse::<Timestamp>().ok()).is_none_or(|last| at >= last);
+    let mut noted = false;
+    if let Some(answer) = reply.answer.filter(|_| newer(guest.answered_at.as_deref())) {
+        set_answer(&mut tx, &guest, word(answer), at, now).await?;
+        noted = true;
+    }
+    for (date, answer) in dates {
+        // As it is after the answer for all of it.
+        let Some(guest) = db::get_guest(&mut tx, guest.id).await? else { return not_ours };
+        let known = db::guest_dates(&mut tx, guest.id).await?;
+        let last = known.iter().find(|d| d.occurrence == date.to_string()).map(|d| d.answered_at.as_str());
+        if newer(last.or(guest.answered_at.as_deref())) {
+            set_date(&mut tx, &guest, date, answer, at, now).await?;
+            noted = true;
+        }
+    }
+    if noted {
         tx.commit().await?;
         tracing::info!(target: "audit", log = "audit", event = "calendar.answered_by_mail", event_id = guest.event_id, guest_id = guest.id);
     }
@@ -612,6 +832,16 @@ fn subject(tr: &Tr, reason: &str, title: String) -> String {
 fn greeting(tr: &Tr, name: &str) -> String {
     let name = if name.is_empty() { String::new() } else { format!(" {name}") };
     tr.t_var("reminder-greeting", "name", name)
+}
+
+/// The event for whoever invited to it; `None` if it is in the trash
+/// meanwhile, or no longer theirs to read.
+async fn event_for(person: &Person, id: i64) -> AppResult<Option<EventRow>> {
+    match person.reader.event(id).await {
+        Ok((event, _)) => Ok(Some(event)),
+        Err(AppError::NotFound(_)) => Ok(None),
+        Err(e) => Err(e),
+    }
 }
 
 /// One round of the job, with what it needs to ask only once.
@@ -728,15 +958,19 @@ impl Round<'_> {
             body.push(format!("{}\n{}", tr.t("mail-out-answer"), answer_url(token)));
         }
         let method = if kind == CANCEL { Method::Cancel } else { Method::Request };
-        let answer = match guest.answer.as_str() {
-            ANSWER_ACCEPTED => tiny_ical::Answer::Accepted,
-            ANSWER_MAYBE => tiny_ical::Answer::Maybe,
-            ANSWER_DECLINED => tiny_ical::Answer::Declined,
-            _ => tiny_ical::Answer::Open,
-        };
+        let answer = answer_of(&guest.answer);
+        let mut conn = self.state.pool.acquire().await?;
+        let dates = db::guest_dates(&mut conn, guest.id).await?;
+        drop(conn);
+        let mut single = Vec::new();
+        for d in dates.iter().filter(|d| d.answer != guest.answer) {
+            if let Ok(at) = date_to_answer(&series, date_id(d)?, self.now) {
+                single.push((at, answer_of(&d.answer)));
+            }
+        }
         let organizer = Party { name: by, email: address };
         let party = Party { name: guest.name.clone(), email: email.to_string() };
-        let ics = match series.invitation(method, &organizer, &party, answer, seq, self.now) {
+        let ics = match series.invitation(method, &organizer, &party, answer, &single, seq, self.now) {
             Ok(ics) => ics,
             Err(e) => {
                 tracing::error!(event_id = event.id, "an invitation can't be written: {e}");
@@ -750,26 +984,29 @@ impl Round<'_> {
         self.sent(&guest, Some(kind), result.map(|_| ())).await
     }
 
-    /// Tells whoever invited how someone answered.
-    async fn tell(&self, g: &GuestRow) -> AppResult<()> {
-        let person = Person::ask(self.state, g.invited_by).await?;
-        let guest = match (&g.email, g.person_id) {
+    /// What a guest is called in a mail to whoever invited them.
+    async fn guest_name(&self, tr: &Tr, g: &GuestRow) -> AppResult<String> {
+        let name = match (&g.email, g.person_id) {
             (Some(email), _) => email.clone(),
             (None, Some(id)) => Person::ask(self.state, id).await?.map(|p| p.name).unwrap_or_default(),
             (None, None) => String::new(),
+        };
+        Ok(if name.is_empty() { tr.t("mail-someone") } else { name })
+    }
+
+    /// Tells whoever invited how someone answered.
+    async fn tell(&self, g: &GuestRow) -> AppResult<()> {
+        let person = Person::ask(self.state, g.invited_by).await?;
+        let guest = match &person {
+            Some(p) => self.guest_name(&p.tr, g).await?,
+            None => String::new(),
         };
         if !db::claim_tell(&self.state.pool, g.id, &g.answer).await? {
             return Ok(());
         }
         let Some(person) = person else { return Ok(()) };
-        let event = match person.reader.event(g.event_id).await {
-            Ok((event, _)) => event,
-            // In the trash meanwhile, or no longer theirs to read.
-            Err(AppError::NotFound(_)) => return Ok(()),
-            Err(e) => return Err(e),
-        };
+        let Some(event) = event_for(&person, g.event_id).await? else { return Ok(()) };
         let tr = &person.tr;
-        let guest = if guest.is_empty() { tr.t("mail-someone") } else { guest };
         let series = series_of(&event)?;
         let (title, what) = facts(tr, &series, &person.zone_for(&series), false, self.now)?;
         let args = [("name".to_string(), guest), ("title".to_string(), title)];
@@ -781,6 +1018,59 @@ impl Round<'_> {
         let notice = UserNotice::text(person.id, tr.lang(), subject, body);
         let result = self.state.auth.notify_user(&notice).await.map(|_| ());
         self.sent(g, None, result).await
+    }
+
+    /// And how they answered for single dates, all in one mail.
+    async fn tell_dates(&self, guest: i64) -> AppResult<()> {
+        let pool = &self.state.pool;
+        let mut conn = pool.acquire().await?;
+        let Some(g) = db::get_guest(&mut conn, guest).await? else { return Ok(()) };
+        drop(conn);
+        let person = Person::ask(self.state, g.invited_by).await?;
+        let name = match &person {
+            Some(p) => self.guest_name(&p.tr, &g).await?,
+            None => String::new(),
+        };
+        let dates = db::claim_dates(pool, guest).await?;
+        let Some(person) = person.filter(|_| !g.removed) else { return Ok(()) };
+        let Some(event) = event_for(&person, g.event_id).await? else { return Ok(()) };
+        let (tr, series) = (&person.tr, series_of(&event)?);
+        let zone = person.zone_for(&series);
+        let mut lines = Vec::new();
+        for d in &dates {
+            let Ok(date) = series.occurrence(date_id(d)?) else { continue };
+            let (start, end) = date.when.instants(&zone).map_err(ical_err)?;
+            let when = text::when(tr, date.when.all_day(), zone.to_datetime(start), zone.to_datetime(end));
+            lines.push(format!("{when}: {}", tr.t(&format!("answer-{}", d.answer))));
+        }
+        if lines.is_empty() {
+            return Ok(());
+        }
+        let title = text::one_line(&series.details().title);
+        let title = if title.is_empty() { tr.t("event-untitled") } else { title };
+        let args = [("name".to_string(), name), ("title".to_string(), title)];
+        let mut link = format!("{}/events/{}", crate::public_url(), event.id);
+        if let [only] = dates.as_slice() {
+            link = format!("{link}?occurrence={}", only.occurrence);
+        }
+        let subject = tr.t_code("mail-told-dates", &args).chars().take(MAX_NOTICE_SUBJECT).collect();
+        let intro = tr.t_code("mail-told-dates-text", &args);
+        let body = format!("{}\n", [greeting(tr, &person.name), intro, lines.join("\n"), link].join("\n\n"));
+        let notice = UserNotice::text(person.id, tr.lang(), subject, body);
+        match self.state.auth.notify_user(&notice).await {
+            Err(ApiError::Status { status, .. }) if dates.iter().all(|d| d.tries + 1 < TRIES) => {
+                tracing::warn!(event_id = event.id, guest_id = guest, status, "an answer wasn't mailed, trying again");
+                for d in &dates {
+                    db::retry_date(pool, d, &stamp(self.now.saturating_add(PAUSE).unwrap_or(self.now))).await?;
+                }
+                Ok(())
+            }
+            Err(e) => {
+                tracing::error!(event_id = event.id, guest_id = guest, "the mail about an answer is lost: {e}");
+                Ok(())
+            }
+            Ok(_) => self.sent(&g, None, Ok(())).await,
+        }
     }
 
     async fn one(&mut self, g: &GuestRow) -> AppResult<()> {
@@ -805,6 +1095,11 @@ pub async fn run(state: &AppState, now: Timestamp) -> AppResult<()> {
         // The next round finds it as it was, unless it was taken on.
         if let Err(e) = round.one(&g).await {
             tracing::warn!(event_id = g.event_id, guest_id = g.id, "an invitation has to wait: {e}");
+        }
+    }
+    for guest in db::dates_due(&state.pool, &stamp(now)).await? {
+        if let Err(e) = round.tell_dates(guest).await {
+            tracing::warn!(guest_id = guest, "an answer has to wait: {e}");
         }
     }
     Ok(db::forget_removed(&state.pool).await?)

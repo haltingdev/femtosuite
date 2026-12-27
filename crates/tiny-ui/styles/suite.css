@@ -2789,7 +2789,7 @@ a.cal-entry.is-date:hover { background: var(--suite-subtle); }
 .cal-links li { display: flex; flex-wrap: wrap; align-items: center; gap: 0 0.5rem; }
 .cal-notes { white-space: pre-wrap; }
 .cal-public { background: var(--suite-bg); }
-.cal-respond { border-top: 1px solid var(--suite-divider); }
+.suite-record .cal-respond { grid-template-columns: minmax(0, 1fr); border-top: 1px solid var(--suite-divider); }
 .cal-form > p { max-width: 58ch; text-wrap: pretty; }
 .cal-respond > p { margin-bottom: 0.75rem; max-width: 58ch; text-wrap: pretty; }
 /* An answer: a dot in its colour and the word. */
@@ -2798,6 +2798,9 @@ a.cal-entry.is-date:hover { background: var(--suite-subtle); }
 .cal-answer.is-accepted::before { border-color: #2f7d4f; background: #2f7d4f; }
 .cal-answer.is-maybe::before { border-color: #a86a08; background: #a86a08; }
 .cal-answer.is-declined::before { border-color: #b3362c; background: #b3362c; }
+.cal-answer-for { display: flex; flex-wrap: wrap; gap: 0.25rem 1.25rem; }
+.cal-answer-for .radio + .radio { margin-left: 0; }
+.cal-respond .select, .cal-respond select { max-width: 100%; }
 .cal-guests { display: grid; gap: 0.25rem; }
 .cal-guest-note { flex-basis: 100%; margin: 0 0 0.25rem; }
 .cal-invite form { display: grid; gap: 0.75rem; justify-items: start; margin-top: 0.75rem; }

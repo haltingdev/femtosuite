@@ -28,7 +28,7 @@ use tiny_core::search::{self, SearchHit, SearchParams, SnippetPart};
 use tiny_ical::{Details, Moment, Series, When, Zone};
 
 use crate::convert::{ical_err, stamp, time_of};
-use crate::db::{self, CalendarRow, EventRow, GuestRow};
+use crate::db::{self, CalendarRow, DateRow, EventRow, GuestRow};
 use crate::i18n::validation_err;
 
 /// What someone may do with a calendar; each includes the ones before.
@@ -273,6 +273,12 @@ impl Reader {
         let mut guests = db::list_guests(&mut conn, event).await?;
         guests.retain(|g| !g.removed);
         Ok(guests)
+    }
+
+    /// The answers of its guests to single dates, for the same.
+    pub async fn guest_dates(&self, event: i64) -> AppResult<Vec<DateRow>> {
+        let mut conn = self.pool.acquire().await?;
+        Ok(db::event_dates(&mut conn, event).await?)
     }
 
     /// The invitation an event in a calendar came from.

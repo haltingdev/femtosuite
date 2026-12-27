@@ -34,12 +34,41 @@ struct View {
     /// What the answer means for the reader, in a sentence.
     state: String,
     event_id: Option<i64>,
+    /// The next dates of a series, to answer for one of them.
+    dates: Vec<DateChoice>,
+    /// What was answered for the date that is chosen, in a sentence.
+    date_state: String,
+}
+
+struct DateChoice {
+    occurrence: String,
+    label: String,
+    selected: bool,
 }
 
 /// `for_whom` starts the message key: `invitation` or `public`.
-fn view(tr: &Tr, zone: &TimeZone, i: Invitation, for_whom: &str) -> AppResult<View> {
+/// `chosen`: the date to answer for.
+fn view(tr: &Tr, zone: &TimeZone, i: Invitation, for_whom: &str, chosen: &str) -> AppResult<View> {
     let local = |t: &str| t.parse::<Timestamp>().map(|t| zone.to_datetime(t)).map_err(|e| AppError::Internal(e.into()));
     let e = i.event;
+    let (mut dates, mut date_state) = (Vec::new(), String::new());
+    for d in &i.dates {
+        let when = text::when(tr, e.time.all_day, local(&d.starts_at)?, local(&d.ends_at)?);
+        let selected = d.occurrence == chosen;
+        if selected && d.answer != ANSWER_OPEN {
+            date_state = tr.t_var(&format!("{for_whom}-date-{}", d.answer), "when", when.clone());
+        }
+        // Only what differs from the answer for the series.
+        let label = if d.answer == i.answer { when } else { format!("{when} ({})", answer_label(tr, &d.answer)) };
+        dates.push(DateChoice { occurrence: d.occurrence.clone(), label, selected });
+    }
+    // What is in the calendar without a yes for all of it.
+    let comes = i.dates.iter().any(|d| d.answer == ANSWER_ACCEPTED || d.answer == ANSWER_MAYBE);
+    let there = match (i.event_id, i.answer.as_str()) {
+        (Some(_), ANSWER_OPEN | ANSWER_DECLINED) if for_whom == "invitation" && comes => "-some",
+        (Some(_), ANSWER_OPEN) if for_whom == "invitation" => "-kept",
+        _ => "",
+    };
     Ok(View {
         id: i.id,
         title: if e.title.is_empty() { tr.t("event-untitled") } else { e.title },
@@ -54,9 +83,11 @@ fn view(tr: &Tr, zone: &TimeZone, i: Invitation, for_whom: &str) -> AppResult<Vi
         notes: e.notes,
         by: i.invited_by_name.filter(|n| !n.is_empty()).unwrap_or_else(|| tr.t("mail-someone")),
         answer_label: answer_label(tr, &i.answer),
-        state: tr.t(&format!("{for_whom}-{}", i.answer)),
+        state: tr.t(&format!("{for_whom}-{}{there}", i.answer)),
         answer: i.answer,
         event_id: i.event_id,
+        dates,
+        date_state,
     })
 }
 
@@ -72,7 +103,7 @@ pub async fn list(State(state): State<AppState>, c: CallerExt, headers: HeaderMa
     let (tr, zone) = (tr(&headers), display_tz(&headers));
     let r = reader(&state, &c).await?;
     let all = invitations::list(&state, &r, &zone).await?;
-    let rows = all.into_iter().map(|i| view(&tr, &zone, i, "invitation")).collect::<AppResult<_>>()?;
+    let rows = all.into_iter().map(|i| view(&tr, &zone, i, "invitation", "")).collect::<AppResult<_>>()?;
     Ok(HtmlTemplate(ListTemplate { tr, current: "invitations", rows }).into_response())
 }
 
@@ -85,21 +116,37 @@ struct ShowTemplate {
     error: String,
 }
 
-async fn page(state: &AppState, c: &CallerExt, headers: &HeaderMap, id: i64, error: String) -> AppResult<Response> {
+async fn page(state: &AppState, c: &CallerExt, headers: &HeaderMap, id: i64, chosen: &str, error: String) -> AppResult<Response> {
     let (tr, zone) = (tr(headers), display_tz(headers));
     let r = reader(state, c).await?;
-    let i = view(&tr, &zone, invitations::show(state, &r, id, &zone).await?, "invitation")?;
+    let i = view(&tr, &zone, invitations::show(state, &r, id, &zone).await?, "invitation", chosen)?;
     Ok((form_status(&error), HtmlTemplate(ShowTemplate { tr, current: "invitations", i, error })).into_response())
 }
 
-pub async fn show(State(state): State<AppState>, c: CallerExt, headers: HeaderMap, Path(id): Path<i64>) -> AppResult<Response> {
-    page(&state, &c, &headers, id, String::new()).await
+pub async fn show(
+    State(state): State<AppState>,
+    c: CallerExt,
+    headers: HeaderMap,
+    Path(id): Path<i64>,
+    Query(q): Query<PublicQuery>,
+) -> AppResult<Response> {
+    page(&state, &c, &headers, id, &q.occurrence, String::new()).await
 }
 
 #[derive(Default, Deserialize)]
 #[serde(default)]
 pub struct AnswerForm {
     answer: String,
+    /// The one date the answer is for,
+    occurrence: String,
+    /// unless this says that it is for `all`.
+    scope: String,
+}
+
+impl AnswerForm {
+    fn date(&self) -> Option<&str> {
+        Some(self.occurrence.as_str()).filter(|at| !at.is_empty() && self.scope != SCOPE_ALL)
+    }
 }
 
 pub async fn answer(
@@ -110,11 +157,12 @@ pub async fn answer(
     Form(form): Form<AnswerForm>,
 ) -> AppResult<Response> {
     let r = reader(&state, &c).await?;
-    match invitations::answer(&state, &r, id, &form.answer).await {
-        Ok(()) => Ok(Redirect::to(&format!("/invitations/{id}")).into_response()),
+    match invitations::answer(&state, &r, id, &form.answer, form.date()).await {
+        Ok(None) => Ok(Redirect::to(&format!("/invitations/{id}")).into_response()),
+        Ok(Some(date)) => Ok(Redirect::to(&format!("/invitations/{id}?occurrence={date}")).into_response()),
         Err(e) => {
             let error = form_error(e, &tr(&headers))?;
-            page(&state, &c, &headers, id, error).await
+            page(&state, &c, &headers, id, &form.occurrence, error).await
         }
     }
 }
@@ -142,6 +190,7 @@ const PRIVATE: [(HeaderName, &str); 3] =
 #[serde(default)]
 pub struct PublicQuery {
     done: String,
+    occurrence: String,
 }
 
 /// Looking changes nothing, since mail servers open links to check them.
@@ -155,15 +204,16 @@ pub async fn public(
     let found = invitations::by_token(&state, &token).await?;
     let all_day = found.invitation.event.time.all_day;
     let zone = found.zone;
-    let i = view(&tr, &zone, found.invitation, "public")?;
+    let i = view(&tr, &zone, found.invitation, "public", &q.occurrence)?;
     let name = zone.iana_name().filter(|_| !all_day).unwrap_or_default().to_string();
-    let thanks = !q.done.is_empty() && i.answer != ANSWER_OPEN;
+    let thanks = !q.done.is_empty() && (i.answer != ANSWER_OPEN || !i.date_state.is_empty());
     Ok((PRIVATE, HtmlTemplate(PublicTemplate { tr, i, token, zone: name, over: found.over, thanks })).into_response())
 }
 
 pub async fn answer_public(State(state): State<AppState>, Path(token): Path<String>, Form(form): Form<AnswerForm>) -> AppResult<Response> {
-    invitations::answer_by_token(&state, &token, &form.answer).await?;
-    Ok((PRIVATE, Redirect::to(&format!("{}{token}?done=1", invitations::PREFIX))).into_response())
+    let date = invitations::answer_by_token(&state, &token, &form.answer, form.date()).await?;
+    let date = date.map(|at| format!("&occurrence={at}")).unwrap_or_default();
+    Ok((PRIVATE, Redirect::to(&format!("{}{token}?done=1{date}", invitations::PREFIX))).into_response())
 }
 
 pub async fn file(State(state): State<AppState>, Path(token): Path<String>) -> AppResult<Response> {

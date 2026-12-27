@@ -33,7 +33,7 @@ mod zone;
 
 pub use feed::write_feed;
 pub use file::{read_file, ReadFile, Skipped};
-pub use invite::{read_reply, Answer, GuestChange, Method, Party, Reply};
+pub use invite::{read_reply, Answer, GuestChange, Method, Named, Party, Reply};
 pub use occurrences::{Occurrence, OccurrenceId};
 pub use rule::{Day, Ends, Frequency, Repeat, RepeatRule};
 pub use series::{Details, Series};

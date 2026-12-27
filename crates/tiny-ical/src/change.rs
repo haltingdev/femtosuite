@@ -6,7 +6,7 @@ use calcard::icalendar::{ICalendarComponent, ICalendarEntry, ICalendarProperty};
 use jiff::civil::DateTime;
 use jiff::{Span, Timestamp};
 
-use crate::occurrences::{key, OccurrenceId};
+use crate::occurrences::{key, Occurrence, OccurrenceId};
 use crate::rule::{self, Repeat};
 use crate::series::{details, put, set_details, Details, Series};
 use crate::when::{days_between, Length, Stamp, When};
@@ -152,22 +152,116 @@ impl Series {
             return Err(Error::UnsupportedRange);
         }
         let id = self.occurrence(id)?.id;
-        let mut next = self.clone();
-        let start = next.series_start()?;
-        if let Some(i) = next.override_at(id, &start)? {
-            next.remove(&[i]);
-        }
+        let Some(mut next) = self.without(&[id])? else { return Ok(false) };
         if let Some(master) = next.master() {
-            let mut gone = next.dates(master, &ICalendarProperty::Exdate)?;
-            gone.push(id.0);
-            next.set_dates(master, &ICalendarProperty::Exdate, &start, gone);
             next.touch(master, true, now);
         }
-        if next.events().is_empty() || !next.has_occurrences()? {
-            return Ok(false);
-        }
-        *self = next.finish()?;
+        *self = next;
         Ok(true)
+    }
+
+    /// The series without some of its occurrences; `None` when no other is
+    /// left. What isn't there anyway is passed over.
+    pub fn without(&self, ids: &[OccurrenceId]) -> Result<Option<Self>> {
+        if self.has_range() {
+            return Err(Error::UnsupportedRange);
+        }
+        let mut next = self.clone();
+        let start = next.series_start()?;
+        let mut cut = Vec::new();
+        for id in ids {
+            match self.occurrence(*id) {
+                Ok(o) => cut.push(o.id),
+                Err(Error::NoSuchOccurrence) => {}
+                Err(e) => return Err(e),
+            }
+        }
+        for id in &cut {
+            if let Some(i) = next.override_at(*id, &start)? {
+                next.remove(&[i]);
+            }
+        }
+        if let Some(master) = next.master().filter(|_| !cut.is_empty()) {
+            let mut gone = next.dates(master, &ICalendarProperty::Exdate)?;
+            gone.extend(cut.iter().map(|id| id.0));
+            next.set_dates(master, &ICalendarProperty::Exdate, &start, gone);
+        }
+        if next.events().is_empty() || !next.has_occurrences()? {
+            return Ok(None);
+        }
+        next.finish().map(Some)
+    }
+
+    /// Some occurrences without the series they are from; `None` when none
+    /// of them is there.
+    pub fn only(&self, ids: &[OccurrenceId], now: Timestamp) -> Result<Option<Self>> {
+        let mut next = self.clone();
+        let mut kept = Vec::new();
+        for id in ids {
+            match next.occurrence(*id) {
+                Ok(o) => {
+                    next.set_apart(&o, now)?;
+                    kept.push(o.id);
+                }
+                Err(Error::NoSuchOccurrence) => {}
+                Err(e) => return Err(e),
+            }
+        }
+        if kept.is_empty() {
+            return Ok(None);
+        }
+        let start = next.series_start()?;
+        let mut others: Vec<usize> = next.master().into_iter().collect();
+        for i in next.overrides() {
+            if !kept.contains(&OccurrenceId(next.original(i, &start)?)) {
+                others.push(i);
+            }
+        }
+        next.remove(&others);
+        next.finish().map(Some)
+    }
+
+    /// Gives an occurrence an event of its own, with nothing changed.
+    pub(crate) fn set_apart(&mut self, o: &Occurrence, now: Timestamp) -> Result<()> {
+        if self.has_range() {
+            return Err(Error::UnsupportedRange);
+        }
+        if o.changed {
+            return Ok(());
+        }
+        self.update_one(o.id, &o.details, &o.when, now)
+    }
+
+    /// The occurrences someone took out of this series who has `newer` now.
+    /// Nothing if they changed more than that.
+    pub fn taken_out(&self, newer: &Self) -> Result<Vec<OccurrenceId>> {
+        if self.master().is_some() != newer.master().is_some() || self.repeat()? != newer.repeat()? {
+            return Ok(Vec::new());
+        }
+        let start = newer.series_start()?;
+        let mut asked = Vec::new();
+        if let Some(master) = newer.master() {
+            if self.when()? != newer.when()? {
+                return Ok(Vec::new());
+            }
+            asked = newer.dates(master, &ICalendarProperty::Exdate)?;
+        }
+        for i in newer.overrides() {
+            asked.push(newer.original(i, &start)?);
+        }
+        let own = self.series_start()?;
+        for i in self.overrides() {
+            asked.push(self.original(i, &own)?);
+        }
+        let mut gone = Vec::new();
+        for id in asked.into_iter().map(OccurrenceId) {
+            if let (Ok(o), Err(Error::NoSuchOccurrence)) = (self.occurrence(id), newer.occurrence(id)) {
+                gone.push(o.id);
+            }
+        }
+        gone.sort_unstable();
+        gone.dedup();
+        Ok(gone)
     }
 
     /// Deletes an occurrence and all after it. False when none is left, so

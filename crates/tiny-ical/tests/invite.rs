@@ -19,7 +19,7 @@ fn party(name: &str, email: &str) -> Party {
 
 fn mail(method: Method, name: &str) -> String {
     let (from, to) = (party("Mara, Office", "office@example.com"), party(name, "anna@example.org"));
-    let text = Series::parse(EVENT).unwrap().invitation(method, &from, &to, Answer::Open, 7, now()).unwrap();
+    let text = Series::parse(EVENT).unwrap().invitation(method, &from, &to, Answer::Open, &[], 7, now()).unwrap();
     text.replace("\r\n ", "")
 }
 
@@ -47,7 +47,7 @@ fn a_guest_gets_the_event_and_nothing_else() {
     assert!(mail(Method::Cancel, "Anna").contains("STATUS:CANCELLED\r\n"));
     let bad = party("Anna", "anna@example.org\r\nX-EVIL:1");
     let event = Series::parse(EVENT).unwrap();
-    assert!(event.invitation(Method::Request, &party("", "o@example.com"), &bad, Answer::Open, 0, now()).is_err());
+    assert!(event.invitation(Method::Request, &party("", "o@example.com"), &bad, Answer::Open, &[], 0, now()).is_err());
 }
 
 #[test]
@@ -83,14 +83,73 @@ fn answers_are_read() {
     };
     let from = |status: &str| format!("ATTENDEE;CN=\"Anna: A\";PARTSTAT={status}:MAILTO:Anna@Example.org\r\n");
     let found = read_reply(&reply(&from("TENTATIVE"))).unwrap();
-    assert_eq!((found.uid.as_str(), found.email.as_str(), found.answer), ("u1", "anna@example.org", Answer::Maybe));
-    assert_eq!((found.sequence, found.single), (7, false));
+    assert_eq!((found.uid.as_str(), found.email.as_str(), found.answer), ("u1", "anna@example.org", Some(Answer::Maybe)));
+    assert_eq!((found.sequence, found.single.len()), (7, 0));
     assert_eq!(found.at.unwrap().to_string(), "2026-05-02T00:00:00Z");
-    assert_eq!(read_reply(&reply(&from("ACCEPTED"))).unwrap().answer, Answer::Accepted);
-    assert!(read_reply(&reply(&(from("DECLINED") + "RECURRENCE-ID:20260608T070000Z\r\n"))).unwrap().single);
+    assert_eq!(read_reply(&reply(&from("ACCEPTED"))).unwrap().answer, Some(Answer::Accepted));
+    // For one occurrence, however the program writes its time.
+    let series = Series::parse(EVENT).unwrap();
+    for at in ["RECURRENCE-ID:20260608T070000Z", "RECURRENCE-ID;TZID=Europe/Berlin:20260608T090000", "RECURRENCE-ID;VALUE=DATE:20260608"] {
+        let found = read_reply(&reply(&format!("{}{at}\r\n", from("DECLINED")))).unwrap();
+        assert_eq!((found.answer, found.single.len(), found.single[0].1), (None, 1, Answer::Declined));
+        assert_eq!(series.find(&found.single[0].0).unwrap().id.to_string(), "2026-06-08T09:00:00", "{at}");
+    }
+    let other = read_reply(&reply(&(from("DECLINED") + "RECURRENCE-ID:20260609T070000Z\r\n"))).unwrap();
+    assert!(series.find(&other.single[0].0).is_err());
+    let following = from("DECLINED") + "RECURRENCE-ID;RANGE=THISANDFUTURE:20260608T070000Z\r\n";
+    assert_eq!(read_reply(&reply(&following)), None);
+    // For all of it and for one in a single mail.
+    let both = reply(&format!(
+        "{}END:VEVENT\r\nBEGIN:VEVENT\r\nUID:u1\r\nSEQUENCE:6\r\nRECURRENCE-ID:20260608T070000Z\r\n{}",
+        from("ACCEPTED"),
+        from("DECLINED")
+    ));
+    let found = read_reply(&both).unwrap();
+    assert_eq!((found.answer, found.single.len(), found.sequence), (Some(Answer::Accepted), 1, 6));
     // Not an answer, someone else's too, or no answer in it.
     assert_eq!(read_reply(&reply(&from("ACCEPTED")).replace("METHOD:REPLY", "METHOD:REQUEST")), None);
     assert_eq!(read_reply(&reply(&(from("ACCEPTED") + "ATTENDEE;PARTSTAT=ACCEPTED:mailto:b@example.org\r\n"))), None);
     assert_eq!(read_reply(&reply(&from("NEEDS-ACTION"))), None);
     assert_eq!(read_reply("nothing"), None);
+}
+
+fn starts(s: &Series) -> Vec<String> {
+    let (from, to) = ("2026-06-01T00:00:00Z".parse().unwrap(), "2026-06-30T00:00:00Z".parse().unwrap());
+    s.occurrences(from, to, &jiff::tz::TimeZone::UTC).unwrap().iter().map(|o| o.id.to_string()[5..10].to_string()).collect()
+}
+
+fn on(day: &str) -> tiny_ical::OccurrenceId {
+    format!("2026-06-{day}T09:00:00").parse().unwrap()
+}
+
+#[test]
+fn a_guest_comes_to_some_occurrences() {
+    let series = Series::parse(EVENT).unwrap();
+    let most = series.without(&[on("08"), on("09")]).unwrap().unwrap();
+    assert_eq!(starts(&most), ["06-01", "06-15", "06-22", "06-29"]);
+    let few = series.only(&[on("08"), on("22"), on("09")], now()).unwrap().unwrap();
+    assert_eq!((starts(&few), few.uid(), few.is_repeating()), (vec!["06-08".to_string(), "06-22".into()], "u1", true));
+    assert!(series.only(&[on("09")], now()).unwrap().is_none());
+    assert!(few.without(&[on("08"), on("22")]).unwrap().is_none());
+    assert_eq!(starts(&Series::parse(&few.to_ics()).unwrap()), starts(&few));
+
+    // What a phone took out, and nothing else it did.
+    assert_eq!(series.taken_out(&most).unwrap(), [on("08")]);
+    assert_eq!(few.taken_out(&few.without(&[on("22")]).unwrap().unwrap()).unwrap(), [on("22")]);
+    assert_eq!(series.taken_out(&series).unwrap(), []);
+    let later = most.to_ics().replace("20260601T100000", "20260601T110000");
+    assert_eq!(series.taken_out(&Series::parse(&later).unwrap()).unwrap(), []);
+    // Alarms are on every occurrence that stands by itself.
+    let text = few.for_guests().with_alarms_of(&series).to_ics();
+    assert_eq!(text.matches("BEGIN:VALARM").count(), 2, "{text}");
+}
+
+#[test]
+fn a_mail_says_what_was_answered_for_an_occurrence() {
+    let (from, to) = (party("Mara", "office@example.com"), party("Anna", "anna@example.org"));
+    let single = [(on("08"), Answer::Declined)];
+    let series = Series::parse(EVENT).unwrap();
+    let text = series.invitation(Method::Request, &from, &to, Answer::Accepted, &single, 7, now()).unwrap().replace("\r\n ", "");
+    assert_eq!((text.matches("PARTSTAT=ACCEPTED").count(), text.matches("PARTSTAT=DECLINED").count()), (1, 1), "{text}");
+    assert_eq!(starts(&Series::parse(&text).unwrap()).len(), 5);
 }

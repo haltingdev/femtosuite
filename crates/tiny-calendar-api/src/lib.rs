@@ -386,8 +386,12 @@ pub struct Guest {
     pub email: Option<String>,
     /// Empty when it isn't known.
     pub name: String,
-    /// `open`, `accepted`, `maybe` or `declined`.
+    /// `open`, `accepted`, `maybe` or `declined`. Asked for one occurrence,
+    /// the answer to that one.
     pub answer: String,
+    /// Occurrences they answered differently, by date.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub dates: Vec<DateAnswer>,
     /// `sent`, `waiting` (goes out within a minute or two), `failed`, or
     /// `not_sent`: there is no mailbox for it, so whoever invites passes on
     /// the file or the address of the answer page.
@@ -395,6 +399,14 @@ pub struct Guest {
     /// Where someone outside answers, only for who may change the event.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub answer_url: Option<String>,
+}
+
+/// An answer to one occurrence of a series.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema, PartialEq, Eq)]
+pub struct DateAnswer {
+    /// As in [`Target`].
+    pub occurrence: String,
+    pub answer: String,
 }
 
 pub const MAIL_SENT: &str = "sent";
@@ -452,6 +464,7 @@ pub fn is_plausible_email(email: &str) -> bool {
 pub struct OwnInvitation {
     /// Of the [`Invitation`].
     pub id: i64,
+    /// Asked for one occurrence, the answer to that one.
     pub answer: String,
     pub invited_by: i64,
 }
@@ -473,13 +486,36 @@ pub struct Invitation {
     pub ends_at: String,
     /// The event in the person's own calendar, once they said yes or maybe.
     pub event_id: Option<i64>,
+    /// The next occurrences of a series, each with the answer that holds
+    /// for it. Only when one invitation is asked for.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub dates: Vec<InvitationDate>,
 }
+
+/// One occurrence of a series someone is invited to.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema, PartialEq, Eq)]
+pub struct InvitationDate {
+    /// To answer for this one only.
+    pub occurrence: String,
+    pub starts_at: String,
+    pub ends_at: String,
+    pub answer: String,
+}
+
+/// Most occurrences in [`Invitation::dates`].
+pub const MAX_DATES: usize = 60;
+/// Most occurrences of a series one guest can answer apart from the rest.
+pub const MAX_DATE_ANSWERS: usize = 200;
 
 /// `PUT /api/v1/invitations/{id}`.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema, PartialEq, Eq)]
 pub struct InvitationAnswer {
     /// `accepted`, `maybe` or `declined`.
     pub answer: String,
+    /// Answers for this occurrence of a series only. Without it the answer
+    /// is for all of it and replaces those for single ones.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub occurrence: Option<String>,
 }
 
 /// `POST /api/v1/invitations/reply`, for the stack's apps only: an answer

@@ -579,10 +579,13 @@ pub struct GuestRow {
     pub failed: bool,
     pub tell: bool,
     pub removed: bool,
+    /// Their calendar has the event but for the dates they declined, or
+    /// else only the dates they accepted.
+    pub whole: bool,
 }
 
 const GUEST: &str = "SELECT g.id, g.event_id, g.person_id, g.email, g.name, g.answer, g.answered_at, g.asked_seq, g.invited_by, g.copy_id,
-    g.token, g.pending, g.tries, g.mailed_at, g.failed, g.tell, g.removed FROM event_guests g";
+    g.token, g.pending, g.tries, g.mailed_at, g.failed, g.tell, g.removed, g.whole FROM event_guests g";
 
 /// A new guest. `pending`: whether a mail goes out.
 pub struct NewGuest<'a> {
@@ -593,6 +596,7 @@ pub struct NewGuest<'a> {
     pub answer: &'a str,
     pub invited_by: i64,
     pub pending: bool,
+    pub whole: bool,
 }
 
 /// Those no longer invited included, as long as they wait for their mail.
@@ -635,8 +639,8 @@ pub async fn invitations_of(tx: &mut SqliteConnection, person: i64) -> Result<Ve
 /// Nothing happens if they are invited already.
 pub async fn insert_guest(tx: &mut SqliteConnection, g: &NewGuest<'_>, now: &str) -> Result<Option<i64>, sqlx::Error> {
     sqlx::query_scalar(
-        "INSERT INTO event_guests (event_id, person_id, email, token, answer, invited_by, created_at, pending, next_at, asked_seq)
-         SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, CASE WHEN ?8 THEN 'invite' END, ?7, invite_seq FROM events WHERE id = ?1
+        "INSERT INTO event_guests (event_id, person_id, email, token, answer, invited_by, created_at, pending, next_at, asked_seq, whole)
+         SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, CASE WHEN ?8 THEN 'invite' END, ?7, invite_seq, ?9 FROM events WHERE id = ?1
          ON CONFLICT DO NOTHING RETURNING id",
     )
     .bind(g.event)
@@ -647,6 +651,7 @@ pub async fn insert_guest(tx: &mut SqliteConnection, g: &NewGuest<'_>, now: &str
     .bind(g.invited_by)
     .bind(now)
     .bind(g.pending)
+    .bind(g.whole)
     .fetch_optional(tx)
     .await
 }
@@ -655,7 +660,8 @@ pub async fn insert_guest(tx: &mut SqliteConnection, g: &NewGuest<'_>, now: &str
 /// invited anew.
 pub async fn invite_again(tx: &mut SqliteConnection, id: i64, by: i64, pending: bool, now: &str) -> Result<(), sqlx::Error> {
     sqlx::query(
-        "UPDATE event_guests SET answer = CASE WHEN removed THEN 'open' ELSE answer END, removed = 0, invited_by = ?2, failed = 0,
+        "UPDATE event_guests SET answer = CASE WHEN removed THEN 'open' ELSE answer END,
+         whole = CASE WHEN removed THEN 0 ELSE whole END, removed = 0, invited_by = ?2, failed = 0,
          tries = 0, pending = CASE WHEN ?3 THEN 'invite' END, next_at = ?4 WHERE id = ?1",
     )
     .bind(id)
@@ -674,17 +680,33 @@ pub async fn delete_guest(tx: &mut SqliteConnection, id: i64) -> Result<(), sqlx
 
 /// Whoever answers in the suite has seen the event as it is, so mail that
 /// still waits to tell them of it stays unsent.
-pub async fn set_answer(tx: &mut SqliteConnection, id: i64, answer: &str, at: &str, tell: bool, now: &str) -> Result<(), sqlx::Error> {
+async fn has_seen(tx: &mut SqliteConnection, id: i64, now: &str) -> Result<(), sqlx::Error> {
     sqlx::query(
         "UPDATE event_guests SET pending = NULL, mailed_at = COALESCE(mailed_at, ?2)
          WHERE id = ?1 AND person_id IS NOT NULL AND pending <> 'cancel'",
     )
     .bind(id)
     .bind(now)
-    .execute(&mut *tx)
+    .execute(tx)
     .await?;
+    Ok(())
+}
+
+/// The answer for all of an event. `whole` as in [`GuestRow`].
+pub async fn set_answer(
+    tx: &mut SqliteConnection,
+    id: i64,
+    answer: &str,
+    whole: bool,
+    at: &str,
+    tell: bool,
+    now: &str,
+) -> Result<(), sqlx::Error> {
+    has_seen(tx, id, now).await?;
+    // An older answer that arrives late leaves newer ones for dates.
+    sqlx::query("DELETE FROM guest_dates WHERE guest_id = ?1 AND answered_at <= ?2").bind(id).bind(at).execute(&mut *tx).await?;
     sqlx::query(
-        "UPDATE event_guests SET answer = ?2, answered_at = ?3, tell = ?4,
+        "UPDATE event_guests SET answer = ?2, whole = ?6, answered_at = ?3, tell = ?4,
          next_at = CASE WHEN ?4 AND pending IS NULL THEN ?5 ELSE next_at END, tries = CASE WHEN pending IS NULL THEN 0 ELSE tries END
          WHERE id = ?1",
     )
@@ -693,7 +715,98 @@ pub async fn set_answer(tx: &mut SqliteConnection, id: i64, answer: &str, at: &s
     .bind(at)
     .bind(tell)
     .bind(now)
+    .bind(whole)
     .execute(tx)
+    .await?;
+    Ok(())
+}
+
+pub async fn set_whole(tx: &mut SqliteConnection, id: i64, whole: bool) -> Result<(), sqlx::Error> {
+    sqlx::query("UPDATE event_guests SET whole = ?2 WHERE id = ?1").bind(id).bind(whole).execute(tx).await?;
+    Ok(())
+}
+
+/// An answer to one date of a series.
+#[derive(Debug, Clone, FromRow)]
+pub struct DateRow {
+    pub guest_id: i64,
+    pub occurrence: String,
+    pub answer: String,
+    pub answered_at: String,
+    pub tell: bool,
+    pub next_at: String,
+    pub tries: i64,
+}
+
+const DATE: &str = "SELECT d.guest_id, d.occurrence, d.answer, d.answered_at, d.tell, d.next_at, d.tries FROM guest_dates d";
+
+pub async fn guest_dates(tx: &mut SqliteConnection, guest: i64) -> Result<Vec<DateRow>, sqlx::Error> {
+    sqlx::query_as(sqlx::AssertSqlSafe(format!("{DATE} WHERE d.guest_id = ?1 ORDER BY d.occurrence"))).bind(guest).fetch_all(tx).await
+}
+
+/// Those of everyone invited to an event.
+pub async fn event_dates(tx: &mut SqliteConnection, event: i64) -> Result<Vec<DateRow>, sqlx::Error> {
+    sqlx::query_as(sqlx::AssertSqlSafe(format!(
+        "{DATE} JOIN event_guests g ON g.id = d.guest_id WHERE g.event_id = ?1 ORDER BY d.guest_id, d.occurrence"
+    )))
+    .bind(event)
+    .fetch_all(tx)
+    .await
+}
+
+pub async fn set_date(tx: &mut SqliteConnection, d: &DateRow, now: &str) -> Result<(), sqlx::Error> {
+    has_seen(tx, d.guest_id, now).await?;
+    sqlx::query(
+        "INSERT OR REPLACE INTO guest_dates (guest_id, occurrence, answer, answered_at, tell, next_at, tries)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+    )
+    .bind(d.guest_id)
+    .bind(&d.occurrence)
+    .bind(&d.answer)
+    .bind(&d.answered_at)
+    .bind(d.tell)
+    .bind(&d.next_at)
+    .bind(d.tries)
+    .execute(tx)
+    .await?;
+    Ok(())
+}
+
+pub async fn delete_date(tx: &mut SqliteConnection, guest: i64, occurrence: &str) -> Result<(), sqlx::Error> {
+    let sql = "DELETE FROM guest_dates WHERE guest_id = ?1 AND occurrence = ?2";
+    sqlx::query(sql).bind(guest).bind(occurrence).execute(tx).await?;
+    Ok(())
+}
+
+/// Guests whose answers to dates whoever invited them is to hear of now.
+pub async fn dates_due(pool: &SqlitePool, now: &str) -> Result<Vec<i64>, sqlx::Error> {
+    let sql = "SELECT DISTINCT guest_id FROM guest_dates WHERE tell = 1 AND next_at <= ?1 ORDER BY guest_id";
+    sqlx::query_scalar(sql).bind(now).fetch_all(pool).await
+}
+
+/// Takes the mail about them on; all that wait go into the one.
+pub async fn claim_dates(pool: &SqlitePool, guest: i64) -> Result<Vec<DateRow>, sqlx::Error> {
+    let mut claimed: Vec<DateRow> = sqlx::query_as(
+        "UPDATE guest_dates SET tell = 0 WHERE guest_id = ?1 AND tell = 1
+         RETURNING guest_id, occurrence, answer, answered_at, tell, next_at, tries",
+    )
+    .bind(guest)
+    .fetch_all(pool)
+    .await?;
+    claimed.sort_by(|a, b| a.occurrence.cmp(&b.occurrence));
+    Ok(claimed)
+}
+
+/// Back to before the claim, where the answer is still the same.
+pub async fn retry_date(pool: &SqlitePool, d: &DateRow, next: &str) -> Result<(), sqlx::Error> {
+    sqlx::query(
+        "UPDATE guest_dates SET tell = 1, tries = tries + 1, next_at = ?4 WHERE guest_id = ?1 AND occurrence = ?2 AND answer = ?3 AND tell = 0",
+    )
+    .bind(d.guest_id)
+    .bind(&d.occurrence)
+    .bind(&d.answer)
+    .bind(next)
+    .execute(pool)
     .await?;
     Ok(())
 }
@@ -719,13 +832,14 @@ pub async fn invite_seq(tx: &mut SqliteConnection, event: i64) -> Result<i64, sq
 }
 
 /// The guests are to hear of a change. `ask`: they have to answer again.
-/// Whoever declined hears only of a new time.
+/// Whoever declined all of it hears only of a new time.
 pub async fn guests_hear(tx: &mut SqliteConnection, event: i64, ask: bool, at: &str) -> Result<(), sqlx::Error> {
     sqlx::query(
         "UPDATE event_guests SET pending = COALESCE(pending, 'update'), next_at = ?3, tries = 0, failed = 0,
          answer = CASE WHEN ?2 THEN 'open' ELSE answer END, tell = CASE WHEN ?2 THEN 0 ELSE tell END,
          asked_seq = CASE WHEN ?2 THEN (SELECT invite_seq FROM events WHERE id = ?1) ELSE asked_seq END
-         WHERE event_id = ?1 AND removed = 0 AND (?2 OR answer <> 'declined')
+         WHERE event_id = ?1 AND removed = 0
+         AND (?2 OR answer <> 'declined' OR EXISTS (SELECT 1 FROM guest_dates d WHERE d.guest_id = event_guests.id AND d.answer <> 'declined'))
          AND (person_id IS NOT NULL OR mailed_at IS NOT NULL OR pending IS NOT NULL)",
     )
     .bind(event)

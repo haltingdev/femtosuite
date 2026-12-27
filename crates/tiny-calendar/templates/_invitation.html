@@ -14,3 +14,15 @@
   <button type="submit" name="answer" value="declined" class="button {% if now == "declined" %}is-link{% else %}is-light{% endif %}" aria-pressed="{{ now == "declined" }}">{{ tr.t("answer-say-declined") }}</button>
 </div>
 {% endmacro %}
+{% macro dates(i) %}
+<h2 class="title is-6 mb-2">{{ tr.t("answer-date") }}</h2>
+{% if !i.date_state.is_empty() %}<p role="status">{{ i.date_state }}</p>{% endif %}
+<div class="field">
+  <label class="label" for="occurrence">{{ tr.t("field-date") }}</label>
+  <div class="control"><div class="select"><select id="occurrence" name="occurrence" aria-describedby="occurrence-help">
+    {% for d in i.dates %}<option value="{{ d.occurrence }}"{% if d.selected %} selected{% endif %}>{{ d.label }}</option>{% endfor %}
+  </select></div></div>
+  <p class="help" id="occurrence-help">{{ tr.t("answer-date-help") }}</p>
+</div>
+{% call buttons("") %}
+{% endmacro %}

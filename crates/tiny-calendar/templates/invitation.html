@@ -13,5 +13,8 @@
     <p role="status">{{ i.state }}{% if let Some(event) = i.event_id %} <a href="/events/{{ event }}">{{ tr.t("invitation-to-event") }}</a>{% endif %}</p>
     {% call parts::buttons(i.answer) %}
   </form>
+  {% if !i.dates.is_empty() %}
+  <form method="post" action="/invitations/{{ i.id }}" class="suite-panel-body cal-respond">{% call parts::dates(i) %}</form>
+  {% endif %}
 </section>
 {% endblock %}

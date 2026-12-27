@@ -288,6 +288,152 @@ async fn a_phone_sets_alarms_on_a_copy_and_nothing_else() {
     assert_eq!(w.answers(MARA, event.id).await, ["User 3 declined"]);
 }
 
+const TEAM: [&str; 4] = ["Team 2030-03-04T09:00:00", "Team 2030-03-11T09:00:00", "Team 2030-03-18T09:00:00", "Team 2030-03-25T09:00:00"];
+
+fn team() -> EventFields {
+    weekly("Team", "2030-03-04T09:00", "2030-03-04T10:00")
+}
+
+fn on(day: u8) -> String {
+    format!("2030-03-{day:02}T09:00:00")
+}
+
+fn just(day: u8) -> Target {
+    Target { scope: Some("one".into()), occurrence: Some(on(day)), etag: None }
+}
+
+#[tokio::test]
+async fn single_dates_are_answered_apart_from_the_series() {
+    let w = World::start("dates-colleague").await;
+    let (mara, ole) = (w.client(MARA), w.client(OLE));
+    let event = mara.create_event(&own(team())).await.unwrap();
+    mara.invite(event.id, &people(&[3])).await.unwrap();
+    w.round(0).await;
+
+    // Only one date of a series they haven't answered.
+    let shown = ole.answer_invitation_date(1, &on(11), "accepted").await.unwrap();
+    assert_eq!((shown.answer.as_str(), shown.dates[0].answer.as_str(), shown.dates[1].answer.as_str()), ("open", "open", "accepted"));
+    assert_eq!(w.titles(OLE).await, [TEAM[1]]);
+    ole.answer_invitation_date(1, &on(25), "maybe").await.unwrap();
+    assert_eq!(w.titles(OLE).await, [TEAM[1], TEAM[3]]);
+    assert_eq!(w.round(5).await, NONE, "a yes shows on the event");
+
+    // An answer for all of it replaces them; then all but one.
+    let copy = ole.answer_invitation(1, "accepted").await.unwrap().event_id.unwrap();
+    assert_eq!(w.titles(OLE).await, TEAM);
+    ole.answer_invitation_date(1, &on(11), "declined").await.unwrap();
+    assert_eq!(w.titles(OLE).await, [TEAM[0], TEAM[2], TEAM[3]]);
+    let at = async |day: u8| mara.get_occurrence(event.id, &on(day)).await.unwrap().guests[0].answer.clone();
+    assert_eq!((at(11).await.as_str(), at(18).await.as_str()), ("declined", "accepted"));
+    let all = mara.get_event(event.id).await.unwrap().guests.remove(0);
+    assert_eq!((all.answer.as_str(), all.dates), ("accepted", vec![DateAnswer { occurrence: on(11), answer: "declined".into() }]));
+
+    // Deleting a date from the copy declines it too. The organiser hears of
+    // both in one mail, after a moment.
+    ole.delete_event(copy, &just(18)).await.unwrap();
+    refused(ole.delete_event(copy, &Target { scope: Some("following".into()), ..just(25) }).await, 400, "event-is-invitation");
+    assert_eq!(w.titles(OLE).await, [TEAM[0], TEAM[3]]);
+    assert_eq!(w.round(0).await, NONE);
+    assert_eq!(w.round(2).await, ["2 User 3 hat für einzelne Termine geantwortet: Team"]);
+    let text = w.post.lock().unwrap().mails[0].2.clone();
+    assert_eq!(text.matches(": Abgesagt").count(), 2, "{text}");
+    assert_eq!(w.round(5).await, NONE);
+
+    // Free again at that time, and for the others still taken.
+    let copy = ole.invitations().await.unwrap()[0].event_id.unwrap();
+    assert_eq!(ole.get_occurrence(copy, &on(25)).await.unwrap().invitation.unwrap().answer, "accepted");
+    // Changing one's mind is news as well.
+    ole.answer_invitation_date(1, &on(11), "accepted").await.unwrap();
+    assert_eq!(w.titles(OLE).await, [TEAM[0], TEAM[1], TEAM[3]]);
+    assert_eq!(w.round(2).await.len(), 1);
+
+    refused(ole.answer_invitation_date(1, &on(12), "accepted").await, 404, "occurrence not found");
+    refused(ole.answer_invitation_date(1, "soon", "accepted").await, 404, "occurrence not found");
+    // Declining all of it goes for every date.
+    ole.answer_invitation(1, "declined").await.unwrap();
+    assert_eq!(w.titles(OLE).await, NONE);
+    assert_eq!(w.answers(MARA, event.id).await, ["User 3 declined"]);
+    // And one date after that; deleting that copy declines only the date.
+    ole.answer_invitation_date(1, &on(18), "accepted").await.unwrap();
+    let copy = ole.invitations().await.unwrap()[0].event_id.unwrap();
+    assert_eq!(w.titles(OLE).await, [TEAM[2]]);
+    ole.delete_event(copy, &Target::default()).await.unwrap();
+    assert_eq!(w.titles(OLE).await, NONE);
+    let single = mara.create_event(&own(talk())).await.unwrap();
+    mara.invite(single.id, &people(&[3])).await.unwrap();
+    refused(ole.answer_invitation_date(2, &on(4), "accepted").await, 400, "ical-not-repeating");
+}
+
+#[tokio::test]
+async fn answers_to_dates_follow_the_series() {
+    let w = World::start("dates-changes").await;
+    let (mara, ole) = (w.client(MARA), w.client(OLE));
+    let event = mara.create_event(&own(team())).await.unwrap();
+    mara.invite(event.id, &people(&[3])).await.unwrap();
+    ole.answer_invitation(1, "accepted").await.unwrap();
+    ole.answer_invitation_date(1, &on(11), "declined").await.unwrap();
+    ole.answer_invitation_date(1, &on(25), "declined").await.unwrap();
+
+    // A new title, the trash and back: the declined dates stay out.
+    let named = EventFields { title: "Crew".into(), ..team() };
+    mara.update_event(event.id, &change("all", None, named)).await.unwrap();
+    let left = ["Crew 2030-03-04T09:00:00", "Crew 2030-03-18T09:00:00"];
+    assert_eq!(w.titles(OLE).await, left);
+    mara.delete_event(event.id, &Target::default()).await.unwrap();
+    mara.restore_event(event.id).await.unwrap();
+    assert_eq!(w.titles(OLE).await, left);
+
+    // Cut in two at the same time: both parts keep their answers.
+    let rest = EventFields { title: "Late crew".into(), ..weekly("", "2030-03-18T09:00", "2030-03-18T10:00") };
+    let after = mara.update_event(event.id, &change("following", Some(&on(18)), rest)).await.unwrap();
+    assert_eq!(w.titles(OLE).await, ["Crew 2030-03-04T09:00:00", "Late crew 2030-03-18T09:00:00"]);
+    let dates = async |id: i64| -> Vec<String> {
+        mara.get_event(id).await.unwrap().guests.remove(0).dates.into_iter().map(|d| d.occurrence).collect()
+    };
+    assert_eq!((dates(event.id).await, dates(after.id).await), (vec![on(11)], vec![on(25)]));
+
+    // A date that moves is another date, so the no to it is void.
+    let moved = fields("Crew", "2030-03-12T09:00", "2030-03-12T10:00");
+    mara.update_event(event.id, &change("one", Some(&on(11)), moved)).await.unwrap();
+    assert_eq!(w.titles(OLE).await[1], "Crew 2030-03-12T09:00:00");
+    // A new time for all asks again.
+    let later = weekly("Late crew", "2030-03-18T15:00", "2030-03-18T16:00");
+    mara.update_event(after.id, &change("all", None, later)).await.unwrap();
+    assert_eq!((dates(after.id).await.len(), w.answers(MARA, after.id).await), (0, vec!["User 3 open".to_string()]));
+    assert_eq!(w.titles(OLE).await.len(), 4, "until they answer, it stays in the calendar");
+}
+
+#[tokio::test]
+async fn a_phone_declines_a_date() {
+    let w = World::start("dates-phone").await;
+    let (mara, ole) = (w.client(MARA), w.client(OLE));
+    let event = mara.create_event(&own(team())).await.unwrap();
+    mara.invite(event.id, &people(&[3])).await.unwrap();
+    let copy = ole.answer_invitation(1, "accepted").await.unwrap().event_id.unwrap();
+    let made = reqwest::Client::new();
+    let made = made.post(format!("{}/devices", w.base)).bearer_auth(OLE).form(&[("name", "Phone")]).send().await.unwrap();
+    assert!(made.status().is_success());
+    let password = w.post.lock().unwrap().passwords[0].1.password.clone();
+    let calendar = ole.get_event(copy).await.unwrap().calendar_id;
+    let url = format!("{}/dav/calendars/{calendar}/{}.ics", w.base, event.uid);
+    let ics = async || w.page(OLE, &format!("/api/v1/events/{copy}/ics")).await.1;
+    let put = async |body: String| {
+        let put = reqwest::Client::new().put(&url).basic_auth("u3@example.com", Some(&password)).body(body).send().await.unwrap();
+        assert!(put.status().is_success(), "{}", put.status());
+    };
+    let start = ics().await.lines().find(|l| l.starts_with("DTSTART;TZID")).unwrap().to_string();
+    let without = start.replace("DTSTART", "EXDATE").replace("20300304", "20300311");
+    let alarm = "BEGIN:VALARM\r\nACTION:DISPLAY\r\nTRIGGER:-PT10M\r\nDESCRIPTION:x\r\nEND:VALARM\r\nEND:VEVENT";
+    put(ics().await.replace("SUMMARY:", &format!("{without}\r\nSUMMARY:")).replace("END:VEVENT", alarm)).await;
+    assert_eq!(w.titles(OLE).await, [TEAM[0], TEAM[2], TEAM[3]]);
+    assert_eq!(mara.get_occurrence(event.id, &on(11)).await.unwrap().guests[0].answer, "declined");
+    assert!(ics().await.contains("TRIGGER:-PT10M"));
+    // Ending the series there isn't theirs to do.
+    let ended = ics().await.replace("FREQ=WEEKLY", "FREQ=WEEKLY;UNTIL=20300312T000000Z");
+    put(ended).await;
+    assert_eq!(w.titles(OLE).await, [TEAM[0], TEAM[2], TEAM[3]]);
+}
+
 // ---- People outside ----
 
 async fn with_crm(name: &str) -> (World, Crm) {
@@ -389,6 +535,47 @@ async fn an_answer_by_mail_counts_only_for_who_sent_it() {
 }
 
 #[tokio::test]
+async fn someone_outside_answers_for_single_dates() {
+    let (w, crm) = with_crm("dates-outside").await;
+    let mara = w.client(MARA);
+    let event = mara.create_event(&own(team())).await.unwrap();
+    mara.invite(event.id, &outside("anna@example.org")).await.unwrap();
+    w.round(0).await;
+    let path = path_in(&crm.lock().unwrap().mails.remove(0).2);
+    let (http, url) = (http(), format!("{}{path}", w.base));
+    let post = async |form: &[(&str, &str)]| {
+        let sent = http.post(&url).form(form).send().await.unwrap();
+        (sent.status().as_u16(), sent.headers().get("location").map(|l| l.to_str().unwrap().to_string()))
+    };
+    let day = on(11);
+    assert_eq!(post(&[("answer", "accepted")]).await.0, 303);
+    let (status, to) = post(&[("answer", "declined"), ("occurrence", &day)]).await;
+    assert_eq!((status, to.unwrap()), (303, format!("{path}?done=1&occurrence={day}")));
+    assert_eq!(post(&[("answer", "declined"), ("occurrence", "2030-03-12T09:00:00")]).await.0, 404);
+    let page = http.get(format!("{url}?done=1&occurrence={day}")).send().await.unwrap().text().await.unwrap();
+    assert!(page.contains(&format!("value=\"{day}\" selected")) && page.contains("You declined for"), "{page}");
+    let at = async |day: u8| mara.get_occurrence(event.id, &on(day)).await.unwrap().guests[0].answer.clone();
+    assert_eq!((at(4).await.as_str(), at(11).await.as_str()), ("accepted", "declined"));
+
+    // By mail, with the time as another program writes it.
+    let stack = w.client(STACK);
+    let taken = async |more: &str| {
+        let calendar = answer_mail(&event.uid, "DECLINED", 0, more);
+        stack.reply_by_mail(&InvitationReply { from: "anna@example.org".into(), calendar }).await.unwrap().taken
+    };
+    assert!(taken("RECURRENCE-ID:20300318T080000Z\r\n").await);
+    assert!(!taken("RECURRENCE-ID:20300319T080000Z\r\n").await, "no such date, so people read it");
+    assert_eq!((at(18).await.as_str(), at(25).await.as_str()), ("declined", "accepted"));
+    assert_eq!(w.round(2).await.len(), 2, "one for the series, one for the dates");
+
+    // The next mail tells their program what they answered.
+    mara.update_event(event.id, &change("all", None, EventFields { title: "Crew".into(), ..team() })).await.unwrap();
+    w.round(2).await;
+    let ics = crm.lock().unwrap().mails.pop().unwrap().4;
+    assert_eq!((ics.matches("PARTSTAT=ACCEPTED").count(), ics.matches("PARTSTAT=DECLINED").count()), (1, 2), "{ics}");
+}
+
+#[tokio::test]
 async fn a_mail_that_fails_is_tried_again_and_then_shown() {
     let (w, crm) = with_crm("invite-fails").await;
     let mara = w.client(MARA);
@@ -457,6 +644,24 @@ async fn the_pages_invite_answer_and_compare() {
     assert_eq!(w.send(MARA, "/events/1/guests", &[]).await.0, 422);
     assert_eq!(w.send(MARA, "/events/1/guests", &[("remove", "2")]).await.0, 303);
     assert!(!w.page(MARA, "/events/1").await.1.contains("anna@example.org"));
+
+    // A series: one date on the invitation's page, or on the date's own.
+    let event = w.client(MARA).create_event(&own(weekly("Weekly", "2030-04-01T09:00", "2030-04-01T10:00"))).await.unwrap();
+    let guest = w.client(MARA).invite(event.id, &people(&[3])).await.unwrap().guests[0].id;
+    let page = format!("/invitations/{guest}");
+    assert!(w.page(OLE, &page).await.1.contains("<option value=\"2030-04-08T09:00:00\">"));
+    let day = ("occurrence", "2030-04-08T09:00:00");
+    let there = format!("{page}?occurrence=2030-04-08T09:00:00");
+    assert_eq!(w.send(OLE, &page, &[("answer", "accepted"), day]).await, (303, there.clone()));
+    let text = w.page(OLE, &there).await.1;
+    assert!(text.contains("You accepted for") && text.contains("(Accepted)") && text.contains("Only the dates you accepted"), "{text}");
+    let copy = w.client(OLE).invitations().await.unwrap().iter().find(|i| i.id == guest).unwrap().event_id.unwrap();
+    let text = w.page(OLE, &format!("/events/{copy}?occurrence=2030-04-08T09:00:00")).await.1;
+    assert!(text.contains("name=\"scope\" value=\"one\" checked"), "{text}");
+    let whole = [("answer", "accepted"), day, ("scope", "all")];
+    assert_eq!(w.send(OLE, &page, &whole).await, (303, page.clone()));
+    assert_eq!(w.send(OLE, &page, &[("answer", "declined"), day, ("scope", "one")]).await, (303, there));
+    assert!(w.page(MARA, &format!("/events/{}", event.id)).await.1.contains("(Declined)"));
 
     // Side by side: Ole's calendar shows only that he is busy.
     let free = w.page(ADMIN, "/free?date=2030-03-04&with_2=1&with_3=1&length=60").await.1;

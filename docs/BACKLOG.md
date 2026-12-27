@@ -436,8 +436,9 @@ ADR 57, have shipped).
   sync, both ways (ADR 92), and invitations with free times side by side
   (ADR 93); next are other calendars as busy time (step 6).
   - Send invitations to Gmail, Outlook and Apple Mail, and answer them
-    there. Only fakes have been tried.
-  - Answers for one occurrence of a series; now an answer is for all of it.
+    there, for a series and for one date of it. Only fakes have been tried.
+  - A guest who hasn't answered yet reads "changed the time" in the mail
+    about any change, a new title too.
   - Recognise invitations from others in tiny-mail (step 5 of the plan
     covers only our own), and send ours from a person's own account.
   - Try the sync with real devices: an iPhone that signs in with an app

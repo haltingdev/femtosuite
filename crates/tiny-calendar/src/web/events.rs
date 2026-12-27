@@ -7,13 +7,14 @@ use axum::extract::{Form, Path, Query, State};
 use axum::http::HeaderMap;
 use axum::response::{IntoResponse, Redirect, Response};
 use jiff::tz::TimeZone;
-use jiff::ToSpan;
+use jiff::{Timestamp, ToSpan};
 use serde::Deserialize;
 use tiny_calendar_api::*;
 use tiny_core::error::{AppError, AppResult};
 use tiny_core::fmt::display_tz;
 use tiny_core::i18n::Tr;
 use tiny_core::web::{session_token, urlencode};
+use tiny_ical::Series;
 
 use super::form::{invited, EventForm, KEEP, REPEATS};
 use super::{calendar_label, form_error, form_status, is_member, reader, text, view, view_name, HtmlTemplate};
@@ -78,11 +79,16 @@ struct GuestView {
     name: String,
     answer: String,
     answer_label: String,
+    /// What they answered for single dates, where all of a series is shown.
+    dates: String,
     /// Why whoever invites has to do something; empty if all is well.
     note: String,
     /// Where to answer, to pass on by hand.
     url: String,
 }
+
+/// Dates listed beside a guest; the rest shows on each date.
+const SHOWN_DATES: usize = 5;
 
 pub struct PersonChoice {
     pub id: i64,
@@ -103,7 +109,31 @@ pub(super) fn answer_label(tr: &Tr, answer: &str) -> String {
     tr.t(&format!("answer-{answer}"))
 }
 
-fn guest_view(tr: &Tr, g: Guest) -> GuestView {
+/// The next dates a guest answered apart from the rest, in a sentence.
+fn dates_text(tr: &Tr, g: &Guest, series: &Series, zone: &TimeZone) -> String {
+    let now = Timestamp::now();
+    let mut said = Vec::new();
+    for d in &g.dates {
+        let Some(date) = d.occurrence.parse().ok().and_then(|at| series.occurrence(at).ok()) else { continue };
+        let Ok((start, end)) = date.when.instants(zone) else { continue };
+        if end < now {
+            continue;
+        }
+        if said.len() == SHOWN_DATES {
+            said.push("…".to_string());
+            break;
+        }
+        let day = text::day_long(tr, zone.to_datetime(start).date());
+        said.push(format!("{day} ({})", answer_label(tr, &d.answer)));
+    }
+    if said.is_empty() {
+        String::new()
+    } else {
+        tr.t_var("guest-dates", "dates", said.join(", "))
+    }
+}
+
+fn guest_view(tr: &Tr, g: Guest, dates: String) -> GuestView {
     let by_hand = g.mail == MAIL_NOT_SENT || g.mail == MAIL_FAILED;
     let note = match (g.mail.as_str(), &g.answer_url) {
         (MAIL_FAILED, Some(_)) => tr.t("guest-mail-failed"),
@@ -113,7 +143,7 @@ fn guest_view(tr: &Tr, g: Guest) -> GuestView {
     };
     let name = Some(g.name).filter(|n| !n.is_empty()).or(g.email).unwrap_or_else(|| tr.t("calendar-colleague"));
     let url = g.answer_url.filter(|_| by_hand).unwrap_or_default();
-    GuestView { id: g.id, name, answer_label: answer_label(tr, &g.answer), answer: g.answer, note, url }
+    GuestView { id: g.id, name, answer_label: answer_label(tr, &g.answer), answer: g.answer, dates, note, url }
 }
 
 pub async fn show(
@@ -161,6 +191,11 @@ async fn page(state: &AppState, c: &CallerExt, headers: &HeaderMap, id: i64, q: 
         let zones = e.time.end_zone.as_ref().map_or(name.to_string(), |end| format!("{name}, {end}"));
         (!same).then(|| format!("{own} ({zones})"))
     };
+    let view_of = |g: Guest| {
+        let dates = if known.is_none() { dates_text(&tr, &g, &series, &zone) } else { String::new() };
+        guest_view(&tr, g, dates)
+    };
+    let guests: Vec<_> = event.guests.into_iter().map(view_of).collect();
     let status = form_status(&error);
     let token = session_token(headers);
     let records: Vec<Record> = event.links.iter().filter_map(|l| Record::parse(l).ok()).collect();
@@ -176,7 +211,7 @@ async fn page(state: &AppState, c: &CallerExt, headers: &HeaderMap, id: i64, q: 
     Ok((
         status,
         HtmlTemplate(EventTemplate {
-            guests: event.guests.into_iter().map(|g| guest_view(&tr, g)).collect(),
+            guests,
             people,
             may_invite,
             invitation: event.invitation,

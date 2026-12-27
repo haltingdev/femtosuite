@@ -27,8 +27,16 @@ suite, invitations travel by mail as iCalendar (iMIP).
   own calendar, under the same uid, which follows the event.
 - **The copy isn't theirs to change.** They set their own reminders and
   alarms, also on a phone. Deleting it, there too, declines.
-- **An answer is for the whole series.** Single occurrences are open
-  (backlog).
+- **An answer is for the whole series or for one date of it.** Those for
+  single dates are rows of their own beside the one for the series:
+  - The copy is made anew from the series and all answers each time. It is
+    the series without the dates that were declined or, while the series
+    itself is open or declined, only the dates that were accepted.
+  - A new answer for the series replaces them, a new time for all clears
+    them, and moving one date clears the answers to that date.
+  - Deleting a date from the copy, on a phone too, declines that date.
+  - At most 200 per guest, since someone outside could write them without
+    end.
 - **Only members invite**, on events they may change, at most 50 guests.
   Whoever types a colleague's address invites the colleague. Inviting
   oneself, from a team calendar, is a yes. MCP invites nobody (K12).
@@ -43,7 +51,8 @@ suite, invitations travel by mail as iCalendar (iMIP).
   get it.
 - Deleting cancels, restoring tells again. Past events send nothing.
 - **The organiser hears** when a colleague declines and of each answer
-  from outside; the rest shows on the event.
+  from outside; the rest shows on the event. Answers to single dates wait
+  a minute and go out in one mail.
 - Mail that is refused is tried three times. If it may have gone out, it
   isn't sent again; the event shows that it failed.
 
@@ -58,8 +67,13 @@ suite, invitations travel by mail as iCalendar (iMIP).
   invitation.
 - **tiny-crm hands answers to tiny-calendar** before it looks for noise.
   They count if the sender is the guest, tiny-crm's mail server doesn't
-  object to the sender (DMARC), and the answer is to the latest time. Any
+  object to the sender (DMARC), and the answer is to the latest time. One
+  for a single date names it by its `RECURRENCE-ID`; for a date the series
+  doesn't have, or for "this and all following", people read the mail. Any
   other mail becomes a ticket as before.
+- **Mails to them carry their answers**, each changed date with its own
+  `PARTSTAT`, so that their program doesn't show a declined date as
+  accepted again.
 - **Without a mailbox** the organiser copies the address and sends it
   themself.
 - Colleagues' addresses aren't in these mails, only the organiser's name.
@@ -79,6 +93,10 @@ page, so whoever shares only taken times shows no more here.
   calendar can't read them until tiny-mail passes them on. It can be added.
 - **CalDAV scheduling:** programs would send the mails themselves, each in
   its own way.
+
+- **`EXDATE` in the copy as the only record** of a declined date: the
+  organiser wouldn't see it, and the next change of the series would have
+  to tell it from dates the organiser deleted.
 
 ## Consequences
 

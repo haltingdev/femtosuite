@@ -44,7 +44,17 @@
       {% if let Some(own) = invitation %}
       <div><dt>{{ tr.t("field-invitation") }}</dt><dd>
         <p class="mb-2">{{ tr.t_var("invitation-from", "name", invited_by.as_str()) }}</p>
-        <form method="post" action="/invitations/{{ own.id }}">{% call parts::buttons(own.answer) %}</form>
+        <form method="post" action="/invitations/{{ own.id }}">
+          {% if !occurrence.is_empty() %}
+          <input type="hidden" name="occurrence" value="{{ occurrence }}">
+          <fieldset class="cal-answer-for mb-2">
+            <legend class="is-sr-only">{{ tr.t("answer-for") }}</legend>
+            <label class="radio"><input type="radio" name="scope" value="one" checked> {{ tr.t("scope-one") }}</label>
+            <label class="radio"><input type="radio" name="scope" value="all"> {{ tr.t("scope-all") }}</label>
+          </fieldset>
+          {% endif %}
+          {% call parts::buttons(own.answer) %}
+        </form>
         <p class="help">{{ tr.t("invitation-event-help") }}</p>
       </dd></div>
       {% endif %}
@@ -63,6 +73,7 @@
             {% if !g.note.is_empty() %}<p class="help cal-guest-note">{{ g.note }}</p>{% endif %}
             {% if !g.url.is_empty() %}<div class="cal-feed-url cal-guest-note"><input class="input is-small" value="{{ g.url }}" readonly spellcheck="false" aria-label="{{ tr.t_var("guest-url", "name", g.name.as_str()) }}" data-select><button type="button" class="button is-small is-light" hidden data-copy="{{ g.url }}" data-copied="{{ tr.t("feed-copied") }}">{{ tr.t("feed-copy") }}</button></div>{% endif %}
             {% endif %}
+            {% if !g.dates.is_empty() %}<p class="help cal-guest-note">{{ g.dates }}</p>{% endif %}
           </li>
           {% endfor %}
         </ul>

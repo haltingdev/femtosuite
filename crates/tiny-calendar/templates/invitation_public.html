@@ -25,6 +25,9 @@
           <p>{{ i.state }}</p>
           {% call parts::buttons(i.answer) %}
         </form>
+        {% if !i.dates.is_empty() %}
+        <form method="post" action="/invitation/{{ token }}" class="suite-panel-body cal-respond">{% call parts::dates(i) %}</form>
+        {% endif %}
         {% endif %}
         <footer class="suite-panel-foot"><a href="/invitation/{{ token }}/event.ics" download>{{ tr.t("public-file") }}</a></footer>
       </section>

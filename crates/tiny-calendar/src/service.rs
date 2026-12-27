@@ -200,20 +200,21 @@ fn event_of(row: &EventRow, series: &Series, can_edit: bool) -> AppResult<Event>
 
 pub async fn event(r: &Reader, id: i64) -> AppResult<Event> {
     let (row, can_edit) = r.event(id).await?;
-    with_own(r, event_of(&row, &series_of(&row)?, can_edit)?).await
+    with_own(r, event_of(&row, &series_of(&row)?, can_edit)?, None).await
 }
 
 /// What is kept next to the event: the person's reminder, links, guests,
 /// and their answer if it is an invitation.
-async fn with_own(r: &Reader, mut event: Event) -> AppResult<Event> {
+async fn with_own(r: &Reader, mut event: Event, at: Option<OccurrenceId>) -> AppResult<Event> {
     let id = event.id;
     event.reminder_minutes = r.reminder(id).await?;
     event.links = r.links(id).await?.iter().map(Record::to_string).collect();
-    event.guests = invitations::guests(r, id, event.can_edit).await?;
+    event.guests = invitations::guests(r, id, event.can_edit, at).await?;
     if let Some(g) = r.invitation_of(id).await? {
         event.can_edit = false;
         if g.person_id == r.person() {
-            event.invitation = Some(OwnInvitation { id: g.id, answer: g.answer, invited_by: g.invited_by });
+            let answer = invitations::answer_at(&g, &r.guest_dates(g.event_id).await?, at);
+            event.invitation = Some(OwnInvitation { id: g.id, answer, invited_by: g.invited_by });
         }
     }
     Ok(event)
@@ -224,7 +225,7 @@ pub async fn occurrence(r: &Reader, id: i64, occurrence: &str) -> AppResult<Even
     let (row, can_edit) = r.event(id).await?;
     let series = series_of(&row)?;
     let one = series.occurrence(occurrence_id(Some(occurrence))?).map_err(ical_err)?;
-    let mut event = with_own(r, event_of(&row, &series, can_edit)?).await?;
+    let mut event = with_own(r, event_of(&row, &series, can_edit)?, Some(one.id)).await?;
     event.event = EventFields { repeat: event.event.repeat, ..fields_of(&one.details, &one.when, None) };
     Ok(event)
 }
@@ -234,7 +235,7 @@ pub async fn source(r: &Reader, id: i64) -> AppResult<String> {
     Ok(r.event(id).await?.0.source)
 }
 
-fn occurrence_id(text: Option<&str>) -> AppResult<OccurrenceId> {
+pub(crate) fn occurrence_id(text: Option<&str>) -> AppResult<OccurrenceId> {
     let text = text.ok_or_else(|| validation_err(ValidationError::new("event-occurrence-required")))?;
     text.parse().map_err(ical_err)
 }
@@ -504,10 +505,15 @@ pub async fn delete_event(state: &AppState, r: &Reader, id: i64, target: &Target
     let (row, mut series) = open(r, &mut tx, id, target).await?;
     if let Some(guest) = db::guest_of_copy(&mut tx, id).await? {
         // Whoever else may write in this calendar can't answer for them.
-        if guest.person_id != r.person() || target.scope.as_deref().unwrap_or(SCOPE_ALL) != SCOPE_ALL {
-            return Err(validation_err(ValidationError::new("event-is-invitation")));
+        match target.scope.as_deref().unwrap_or(SCOPE_ALL) {
+            _ if guest.person_id != r.person() => return Err(validation_err(ValidationError::new("event-is-invitation"))),
+            SCOPE_ALL => invitations::copy_deleted(&mut tx, &guest, &row, now).await?,
+            SCOPE_ONE => {
+                let at = occurrence_id(target.occurrence.as_deref())?;
+                invitations::copy_date_deleted(&mut tx, &guest, &series, at, now).await?;
+            }
+            _ => return Err(validation_err(ValidationError::new("event-is-invitation"))),
         }
-        invitations::copy_deleted(&mut tx, &guest, &row, now).await?;
         return Ok(tx.commit().await?);
     }
     let at = || occurrence_id(target.occurrence.as_deref());
@@ -595,7 +601,7 @@ pub async fn put_source(state: &AppState, r: &Reader, calendar: i64, name: &str,
         Some((row, true)) if row.uid != series.uid() => return Ok(Put::UidAt(name.to_string())),
         Some((row, true)) => {
             match db::guest_of_copy(&mut tx, row.id).await? {
-                Some(_) => invitations::copy_written(&mut tx, &row, &series, now).await?,
+                Some(guest) => invitations::copy_written(&mut tx, &guest, &row, &series, now).await?,
                 None => save(&mut tx, r, &row, &series, now).await?,
             }
             Put::Changed
