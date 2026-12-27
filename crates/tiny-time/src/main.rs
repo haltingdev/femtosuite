@@ -32,7 +32,11 @@ async fn main() -> anyhow::Result<()> {
     let projects = tiny_core::config::service_url("TINY_PROJECTS_URL", "http://127.0.0.1:3001");
     let crm = tiny_core::config::service_url("TINY_CRM_URL", "http://127.0.0.1:3000");
     let orders = tiny_core::config::service_url("TINY_ORDERS_URL", "http://127.0.0.1:3002");
-    let app = tiny_time::app(tiny_time::AppState::new(pool, projects).with_crm(crm).with_orders(orders));
+    let state = tiny_time::AppState { auth: tiny_auth_client::AuthClient::from_env(), ..tiny_time::AppState::new(pool, projects) }
+        .with_crm(crm)
+        .with_orders(orders);
+    tiny_time::roster::spawn_notices(state.clone());
+    let app = tiny_time::app(state);
 
     let listener = tokio::net::TcpListener::bind(&addr).await?;
     tracing::info!("tiny-time listening on http://{addr}");

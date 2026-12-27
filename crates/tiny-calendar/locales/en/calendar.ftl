@@ -283,10 +283,12 @@ reminder-why = You can change this reminder or switch it off on the event's page
 # ---- The rest of the suite ----
 layers = Also in the suite
 layer-holiday = Public holidays
+layer-shift = My shifts
 layer-absence = Who is away
 layer-task = Tasks due
 layer-invoice = Invoices due
 layer-holiday-one = Public holiday
+layer-shift-one = My shift
 layer-absence-one = Absence
 layer-task-one = Task due
 layer-invoice-one = Invoice due

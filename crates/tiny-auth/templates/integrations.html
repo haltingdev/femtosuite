@@ -21,19 +21,19 @@
       {% for i in integrations %}
       <tr>
         <td><strong>{{ i.name }}</strong><span class="admin-about">{{ i.about }}</span></td>
-        <td>{% if i.state == "attention" %}<span class="tag is-invalid">{{ tr.t("integrations-attention") }}</span>{% else if i.state == "setup" %}<span class="tag is-warning is-light">{{ tr.t("integrations-setup-open") }}</span>{% else if i.enabled %}<span class="tag is-success is-light">{{ tr.t("integrations-on") }}</span>{% else %}<span class="tag is-light">{{ tr.t("integrations-off") }}</span>{% endif %}</td>
         <td><div class="admin-actions">
-          {% if !i.setup_url.is_empty() %}<p><a class="button is-small is-link" href="{{ i.setup_url }}" aria-label="{{ tr.t_var("integrations-set-up-named", "name", i.name) }}">{{ tr.t("integrations-set-up") }}</a></p>{% endif %}
           <form method="post" action="/admin/integrations/{{ i.id }}">
             {% if i.enabled %}
             <input type="hidden" name="enabled" value="false">
-            <button class="button is-small is-light" type="submit" aria-label="{{ tr.t_var("integrations-switch-off-named", "name", i.name) }}">{{ tr.t("integrations-switch-off") }}</button>
+            <button class="suite-toggle is-on" type="submit" aria-label="{{ tr.t_var("integrations-switch-off-named", "name", i.name) }}" title="{{ tr.t_var("integrations-switch-off-named", "name", i.name) }}"></button>
             {% else %}
             <input type="hidden" name="enabled" value="true">
-            <button class="button is-small is-link" type="submit" aria-label="{{ tr.t_var("integrations-switch-on-named", "name", i.name) }}">{{ tr.t("integrations-switch-on") }}</button>
+            <button class="suite-toggle" type="submit" aria-label="{{ tr.t_var("integrations-switch-on-named", "name", i.name) }}" title="{{ tr.t_var("integrations-switch-on-named", "name", i.name) }}"></button>
             {% endif %}
           </form>
+          {% if i.state == "attention" %}<span class="tag is-invalid">{{ tr.t("integrations-attention") }}</span>{% else if i.state == "setup" %}<span class="tag is-warning is-light">{{ tr.t("integrations-setup-open") }}</span>{% endif %}
         </div></td>
+        <td>{% if !i.setup_url.is_empty() %}<a class="button is-small is-link" href="{{ i.setup_url }}" aria-label="{{ tr.t_var("integrations-set-up-named", "name", i.name) }}">{{ tr.t("integrations-set-up") }}</a>{% endif %}</td>
       </tr>
       {% endfor %}
     </tbody>

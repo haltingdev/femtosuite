@@ -2435,6 +2435,69 @@ p.books-facts-line.suite-record-meta { margin: 0.25rem 0 1rem; max-width: none; 
   .time-days tr.is-off td { background: none; }
   .time-statement { break-inside: auto; }
 }
+/* tiny-time shift roster (ADR 99): a grid, and a list by day where the
+   grid doesn't fit or there is only one person to show. */
+.roster-bar { border-top: 0; border-bottom: 1px solid var(--suite-divider); }
+.roster-state { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.75rem; }
+.roster-buttons { margin: 0 !important; }
+.roster-buttons .button { margin-bottom: 0 !important; }
+.roster-grid { table-layout: fixed; min-width: 60rem; }
+.roster-grid th:first-child { width: 9rem; min-width: 0; }
+.roster-grid th:last-child.time-num { width: 5.5rem; }
+.roster-grid th, .roster-grid td { vertical-align: top; }
+.roster-cell { padding: 0.25rem !important; border-left: 1px solid var(--suite-divider) !important; }
+.roster-open-row > * { background: var(--suite-subtle); }
+.roster-own-row > th { font-weight: 600; }
+.roster-shift { display: block; padding: 0.25rem 0.375rem; margin-bottom: 0.25rem; border: 1px solid var(--suite-control-soft); border-radius: var(--suite-radius); background: var(--suite-surface); color: var(--suite-text); font-size: 0.8125rem; line-height: 1.35; overflow-wrap: anywhere; }
+a.roster-shift:hover { border-color: var(--suite-slate); color: var(--suite-strong); }
+.roster-shift.is-open { border-style: dashed; }
+.roster-shift.is-own { border-color: var(--suite-slate); }
+.roster-shift.is-gone { color: var(--suite-muted); background: transparent; }
+.roster-shift.is-gone .roster-times { text-decoration: line-through; }
+.roster-who, .roster-times { display: block; font-weight: 500; font-variant-numeric: tabular-nums; }
+.roster-details, .roster-mark, .roster-note { display: block; font-size: 0.75rem; font-weight: 400; color: var(--suite-muted); }
+.roster-mark { color: var(--suite-signal-ink); }
+.roster-note { white-space: normal; padding: 0.0625rem 0.25rem; }
+.roster-add { display: flex; align-items: center; justify-content: center; min-height: 1.75rem; border-radius: var(--suite-radius); color: var(--suite-muted); }
+.roster-shift + .roster-add { min-height: 1.5rem; }
+.roster-add:hover { background: var(--suite-subtle); color: var(--suite-strong); }
+.roster-days { list-style: none; margin: 0; }
+.roster-days > li { padding: 0.625rem 1rem; border-top: 1px solid var(--suite-divider); }
+.roster-days > li:first-child { border-top: 0; }
+.roster-days > li.is-today { box-shadow: inset 2px 0 0 var(--suite-signal); }
+.roster-day-head { display: flex; align-items: center; gap: 0.75rem; min-height: 2rem; }
+.roster-day-head h2 { font-size: 0.875rem; font-weight: 600; color: var(--suite-strong); }
+.roster-day-head h2 .time-date { font-weight: 400; color: var(--suite-muted); }
+.roster-day-head .roster-add { margin-left: auto; min-width: 2.75rem; min-height: 2.75rem; font-size: 1.125rem; }
+.roster-days .roster-shift { padding: 0.5rem 0.625rem; font-size: 0.875rem; max-width: 32rem; }
+.roster-positions li { display: flex; gap: 0.5rem; padding: 0.5rem 1rem; border-top: 1px solid var(--suite-divider); }
+.roster-positions form:first-child { display: flex; flex: 1 1 auto; gap: 0.5rem; }
+.roster-warn { display: block; padding: 0.0625rem 0.25rem; font-size: 0.75rem; font-weight: 500; color: var(--suite-signal-ink); }
+.roster-contract { display: block; font-size: 0.75rem; color: var(--suite-muted); }
+.roster-left-out { margin: 0.25rem 0 0 1.25rem; list-style: disc; }
+.roster-hours { padding: 0.625rem 1rem; border-top: 1px solid var(--suite-divider); }
+.roster-hours h2, .roster-past h2 { font-size: 0.875rem; font-weight: 600; color: var(--suite-strong); }
+.roster-hours dl > div { display: flex; justify-content: space-between; gap: 1rem; padding: 0.25rem 0; }
+.roster-hours dd { font-variant-numeric: tabular-nums; }
+.roster-hours .roster-contract { display: inline; }
+.roster-past { padding: 0.75rem 1rem; border-bottom: 1px solid var(--suite-divider); }
+.roster-past li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.25rem 1rem; padding: 0.375rem 0; }
+.roster-narrow { display: none; }
+@media screen and (max-width: 768px) {
+  .roster-wide { display: none; }
+  .roster-narrow { display: block; }
+}
+/* For the notice board: who works when. Hours, warnings and who is away
+   stay with the planner. */
+@page roster { size: A4 landscape; margin: 1cm; }
+@media print {
+  .roster-panel { page: roster; }
+  .roster-buttons, .roster-panel .time-hint, .roster-panel .notification, .roster-add, .roster-warn, .roster-mark, .roster-shift.is-gone,
+  .roster-cell .roster-note, .roster-days > li > .roster-note, .roster-grid .time-num, .roster-hours { display: none !important; }
+  .roster-grid { min-width: 0; }
+  .roster-grid tr, .roster-days > li { break-inside: avoid; }
+  .roster-shift { border-color: currentcolor; }
+}
 /* tiny-time working time (ADR 38, step 3). */
 .time-person-pick .label { margin: 0; }
 .time-worktime tr.is-warn td { background: color-mix(in srgb, var(--suite-lamp-amber) 9%, var(--suite-surface)); }
@@ -2618,6 +2681,29 @@ form:has(input[name="contact"]:not([value="link"]):checked) .inbox-if-link { dis
 /* An integration's actions stand together, on a phone too. */
 .admin-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
 .admin-actions > p { margin: 0; }
+/* A switch: green with its knob at the end is on, red with it at the start
+   is off, so it doesn't depend on colour. Both are quieter than the lamps,
+   since a page can be full of them, and >= 3:1 on white. The element is the button or
+   link that changes it, and its aria-label says what it does. */
+.suite-toggle {
+  position: relative; display: inline-block; flex: none; vertical-align: middle;
+  width: 2rem; height: 1.125rem; padding: 0; border: 1px solid transparent; border-radius: 1.125rem;
+  background: #b0645a; cursor: pointer; transition: background-color 0.12s ease;
+}
+.suite-toggle.is-on { background: #4f8767; }
+.suite-toggle:hover { filter: brightness(0.9); }
+.suite-toggle::after {
+  content: ""; position: absolute; top: 50%; inset-inline-start: 0.125rem; width: 0.75rem; height: 0.75rem;
+  border: 1px solid transparent; border-radius: 50%; background: #fff; transform: translateY(-50%);
+}
+.suite-toggle.is-on::after { inset-inline-start: auto; inset-inline-end: 0.125rem; }
+/* Easier to hit than it looks. */
+.suite-toggle::before { content: ""; position: absolute; inset: -0.75rem -0.5rem; }
+.table.suite-cards.is-carded td:has(.suite-toggle) { align-items: center; }
+@media (forced-colors: active) {
+  .suite-toggle { border-color: ButtonText; }
+  .suite-toggle::after { background: ButtonText; }
+}
 /* Two columns fit a phone: the fields stay a table there. */
 .brevo-fields td { vertical-align: middle; }
 .brevo-fields label { font-weight: 600; }

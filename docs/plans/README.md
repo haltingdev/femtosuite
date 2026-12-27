@@ -89,3 +89,4 @@ Keep this table in step with the frontmatter.
 | [tiny-calendar: appointments, the team's dates, and phones in sync](calendar.md) | in-progress | 78, 79, 89, 90, 91, 92, 93, 94 |
 | [Receipts, in a bookkeeping app of their own (tiny-books)](receipts.md) | in-progress | 85, 86, 87, 88, 98 |
 | [Switch apps and areas on and off (per org)](switch-apps.md) | in-progress | 97 (amends 11) |
+| [Shift rosters in tiny-time (who works when)](shift-roster.md) | in-progress | 99 |

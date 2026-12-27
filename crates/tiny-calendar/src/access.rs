@@ -213,7 +213,10 @@ impl Reader {
     /// apps behind them only tiny-projects lets guests in (ADR 37).
     pub fn open_layers(&self) -> impl Iterator<Item = (&'static str, &'static str)> + use<> {
         let guest = matches!(self.viewer, Viewer::Guest { .. });
-        crate::suite::LAYERS.into_iter().filter(move |(_, app)| !guest || *app == "projects")
+        // Without the roster nobody has shifts (ADR 99).
+        let roster = tiny_core::features::on("time.roster");
+        let there = move |kind: &str| kind != tiny_core::dates::SHIFT || roster;
+        crate::suite::LAYERS.into_iter().filter(move |(kind, app)| there(kind) && (!guest || *app == "projects"))
     }
 
     /// Those of them the person sees: all until they switch one off.

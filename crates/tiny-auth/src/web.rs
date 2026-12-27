@@ -1219,7 +1219,7 @@ struct AppRow {
     running: bool,
     /// Switching it on changes others as well, so that is asked first.
     asks: bool,
-    action: String,
+    /// What the switch does, for those who can't see it.
     action_named: String,
 }
 
@@ -1270,7 +1270,6 @@ async fn apps_page(State(state): State<AppState>, headers: HeaderMap, Query(q): 
             enabled,
             running,
             asks: !crate::org::related(id, true, &off).is_empty(),
-            action: tr.t(action),
             action_named: tr.t_var(&format!("{action}-named"), "name", name.as_str()),
             name,
             area,

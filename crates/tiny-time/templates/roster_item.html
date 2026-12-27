@@ -1,0 +1,13 @@
+{% macro shift(s, editing, named, tr) %}
+{% if s.gone %}<div class="roster-shift is-gone">
+{% else if editing %}<a class="roster-shift{% if s.open %} is-open{% endif %}{% if s.new %} is-new{% endif %}" href="{{ s.href }}">
+{% else %}<div class="roster-shift{% if s.open %} is-open{% else if s.own %} is-own{% endif %}">{% endif %}
+  {% if named %}<span class="roster-who">{{ s.person }}</span>{% endif %}
+  <span class="roster-times">{{ s.times }}</span>
+  {% if !s.details.is_empty() %}<span class="roster-details">{{ s.details }}</span>{% endif %}
+  {% if s.new %}<span class="roster-mark">{{ tr.t("roster-mark-new") }}</span>{% else if s.gone %}<span class="roster-mark">{{ tr.t("roster-mark-gone") }}</span>{% endif %}
+{% if editing && !s.gone %}</a>{% else %}</div>{% endif %}
+{% endmacro %}
+{% macro hours(r, tr) %}
+{{ r.total }}{% if !r.contracted.is_empty() %} <span class="roster-contract">{{ tr.t_var("roster-of-hours", "hours", r.contracted.as_str()) }}</span>{% if !r.difference.is_empty() %} <span class="roster-contract">{{ r.difference }}</span>{% endif %}{% endif %}
+{% endmacro %}

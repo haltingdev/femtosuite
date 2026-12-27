@@ -37,58 +37,100 @@ fn clock_of(minutes: i64) -> String {
     format!("{:02}:{:02}", minutes / 60, minutes % 60)
 }
 
-/// The timed intervals of a day's entries, in minutes from midnight; an
-/// end before the start runs past midnight. Start and end in the same
-/// minute (a timer stopped right away) last the entry's minutes.
-fn intervals(entries: &[&Entry]) -> Vec<(i64, i64)> {
-    let mut v: Vec<(i64, i64)> = entries
-        .iter()
-        .filter_map(|e| {
-            let s = minutes_of(e.start_time.as_deref()?)?;
-            let mut end = minutes_of(e.end_time.as_deref()?)?;
-            if end < s {
-                end += 24 * 60;
-            } else if end == s {
-                end = s + e.minutes;
-            }
-            Some((s, end))
-        })
-        .collect();
-    v.sort();
-    v
+/// A stretch of work, in minutes from the day's midnight.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Span {
+    pub from: i64,
+    /// Past midnight it goes on counting.
+    pub to: i64,
+    /// A break somewhere within it (a planned shift says only how long).
+    pub pause: i64,
 }
 
-/// One day, given its entries, the previous day's last end (minutes from
-/// that day's midnight) and its holiday.
-pub fn day(date: Date, entries: &[&Entry], previous_end: Option<i64>, holiday: Option<&str>) -> WorkDay {
+impl Span {
+    /// An end before the start is on the next day.
+    pub fn of(start: &str, end: &str, pause: i64) -> Option<Span> {
+        let (from, to) = (minutes_of(start)?, minutes_of(end)?);
+        Some(Span { from, to: if to < from { to + 24 * 60 } else { to }, pause })
+    }
+
+    pub fn overlaps(&self, other: &Span) -> bool {
+        self.from < other.to && other.from < self.to
+    }
+}
+
+/// What someone works on a day, recorded or planned.
+#[derive(Debug, Clone, Default)]
+pub struct Work {
+    /// Sorted.
+    pub spans: Vec<Span>,
+    pub minutes: i64,
+    /// Of these, without a time of day.
+    pub untimed: i64,
+}
+
+impl Work {
+    /// Start and end in the same minute (a timer stopped right away) last
+    /// the entry's minutes.
+    pub fn of_entries(entries: &[&Entry]) -> Work {
+        let span = |e: &&Entry| {
+            let s = Span::of(e.start_time.as_deref()?, e.end_time.as_deref()?, 0)?;
+            Some(Span { to: if s.to == s.from { s.from + e.minutes } else { s.to }, ..s })
+        };
+        let mut spans: Vec<Span> = entries.iter().filter_map(span).collect();
+        spans.sort();
+        let untimed = entries.iter().filter(|e| e.start_time.is_none() || e.end_time.is_none()).map(|e| e.minutes).sum();
+        Work { spans, minutes: entries.iter().map(|e| e.minutes).sum(), untimed }
+    }
+
+    pub fn of_shifts(shifts: &[&Shift]) -> Work {
+        let mut spans: Vec<Span> = shifts.iter().filter_map(|s| Span::of(&s.start_time, &s.end_time, s.break_minutes)).collect();
+        spans.sort();
+        Work { spans, minutes: shifts.iter().map(|s| s.minutes()).sum(), untimed: 0 }
+    }
+
+    pub fn last_end(&self) -> Option<i64> {
+        self.spans.iter().map(|s| s.to).max()
+    }
+}
+
+/// One day, given what is worked, the previous day's last end (minutes
+/// from that day's midnight) and its holiday.
+pub fn day(date: Date, work: &Work, previous_end: Option<i64>, holiday: Option<&str>) -> WorkDay {
     let mut d = WorkDay { date: date.to_string(), holiday: holiday.map(str::to_string), ..Default::default() };
-    let spans = intervals(entries);
-    d.worked_minutes = entries.iter().map(|e| e.minutes).sum();
-    d.untimed_minutes = entries.iter().filter(|e| e.start_time.is_none() || e.end_time.is_none()).map(|e| e.minutes).sum();
+    let spans = &work.spans;
+    d.worked_minutes = work.minutes;
+    d.untimed_minutes = work.untimed;
     if d.worked_minutes == 0 {
         return d;
     }
     let mut w = Vec::new();
-    if let (Some(first), Some(last)) = (spans.first(), spans.iter().map(|s| s.1).max()) {
-        d.start = Some(clock_of(first.0));
+    if let (Some(first), Some(last)) = (spans.first(), work.last_end()) {
+        d.start = Some(clock_of(first.from));
         d.end = Some(clock_of(last));
         // Walk the intervals: overlaps, breaks, the longest stretch.
-        let (mut run_start, mut run_end) = *first;
+        let counted = |pause: i64| if pause >= MIN_BREAK { pause } else { 0 };
+        let mut run = Span { pause: counted(first.pause), ..*first };
+        // Where a planned break lies isn't known, so it may split the run.
+        let straight = |run: &Span| if run.pause > 0 { 0 } else { run.to - run.from };
         let mut longest = 0;
         let mut overlap = false;
-        for &(s, e) in &spans[1..] {
-            if s < run_end {
+        d.break_minutes = run.pause;
+        for s in &spans[1..] {
+            if s.from < run.to {
                 overlap = true;
             }
-            let gap = s - run_end;
+            let gap = s.from - run.to;
             if gap >= MIN_BREAK {
                 d.break_minutes += gap;
-                longest = longest.max(run_end - run_start);
-                run_start = s;
+                longest = longest.max(straight(&run));
+                run = Span { from: s.from, to: run.to, pause: 0 };
             }
-            run_end = run_end.max(e);
+            run.to = run.to.max(s.to);
+            run.pause += counted(s.pause);
+            d.break_minutes += counted(s.pause);
         }
-        longest = longest.max(run_end - run_start);
+        longest = longest.max(straight(&run));
         if overlap {
             w.push("wt-overlap");
         }
@@ -96,7 +138,7 @@ pub fn day(date: Date, entries: &[&Entry], previous_end: Option<i64>, holiday: O
             w.push("wt-over-6h-straight");
         }
         if let Some(prev) = previous_end {
-            let rest = first.0 + 24 * 60 - prev;
+            let rest = first.from + 24 * 60 - prev;
             d.rest_minutes = Some(rest);
             if rest < MIN_REST {
                 w.push("wt-rest-11h");
@@ -135,7 +177,7 @@ pub fn sheet(user: i64, user_name: String, month: &str, first: Date, last: Date,
     let mut ws = WorkSheet { user_id: user, user_name, month: month.to_string(), ..Default::default() };
     let last_end = |date: &str| {
         let todays: Vec<&Entry> = entries.iter().filter(|e| e.date == date).collect();
-        intervals(&todays).iter().map(|s| s.1).max()
+        Work::of_entries(&todays).last_end()
     };
     let mut previous_end = first.yesterday().ok().and_then(|d| last_end(&d.to_string()));
     let mut date = first;
@@ -143,7 +185,7 @@ pub fn sheet(user: i64, user_name: String, month: &str, first: Date, last: Date,
         let key = date.to_string();
         let todays: Vec<&Entry> = entries.iter().filter(|e| e.date == key).collect();
         let state = pay::model_on(models, &key).map(|m| m.state.as_str()).unwrap_or("");
-        let d = day(date, &todays, previous_end, holidays::on(date, state));
+        let d = day(date, &Work::of_entries(&todays), previous_end, holidays::on(date, state));
         // Rest is measured from the last working day only if it was yesterday.
         previous_end = last_end(&key);
         ws.worked_minutes += d.worked_minutes;
@@ -185,6 +227,30 @@ mod tests {
             status: "open".into(),
             ..Default::default()
         }
+    }
+
+    fn day(date: Date, entries: &[&Entry], previous_end: Option<i64>, holiday: Option<&str>) -> WorkDay {
+        super::day(date, &Work::of_entries(entries), previous_end, holiday)
+    }
+
+    #[test]
+    fn a_planned_break_counts_without_its_time() {
+        let shift = |start: &str, end: &str, pause| Shift {
+            start_time: start.into(),
+            end_time: end.into(),
+            break_minutes: pause,
+            ..Default::default()
+        };
+        let check = |shifts: &[&Shift]| super::day(date(2026, 12, 14), &Work::of_shifts(shifts), None, None);
+        let d = check(&[&shift("08:00", "16:30", 30)]);
+        assert_eq!((d.worked_minutes, d.break_minutes, codes(&d)), (480, 30, vec![]));
+        assert_eq!(codes(&check(&[&shift("08:00", "16:30", 10)])), ["wt-over-6h-straight", "wt-break-30"]);
+        assert_eq!(codes(&check(&[&shift("21:00", "07:00", 30)])), ["wt-break-45"]);
+        assert_eq!(codes(&check(&[&shift("08:00", "14:00", 0)])), [""; 0]);
+        // Two shifts: the time between them is a break too.
+        let d = check(&[&shift("08:00", "13:00", 0), &shift("17:00", "21:30", 0)]);
+        assert_eq!((d.worked_minutes, d.break_minutes, codes(&d)), (570, 240, vec![]));
+        assert_eq!(codes(&check(&[&shift("08:00", "12:00", 0), &shift("11:00", "13:00", 0)])), ["wt-overlap"]);
     }
 
     fn codes(d: &WorkDay) -> Vec<&str> {

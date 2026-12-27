@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block title %}{{ tr.t("nav-roster") }} {{ week }} · Tiny Time{% endblock %}
+{% block content %}
+{% if !error.is_empty() %}<div class="notification is-danger is-light" role="alert">{{ error }}</div>{% endif %}
+<section class="suite-panel time-panel roster-panel" aria-labelledby="roster-heading">
+  <header class="suite-panel-head time-head">
+    <h1 class="suite-panel-title" id="roster-heading">{{ tr.t("nav-roster") }} <span class="time-range">{{ range }}</span></h1>
+    <nav class="time-weeknav" aria-label="{{ tr.t("week-nav-label") }}">
+      <a class="button is-small is-light" href="/roster?week={{ prev }}{{ view }}" aria-label="{{ tr.t("week-prev") }}" title="{{ tr.t("week-prev") }}">‹</a>
+      {% if week != this_week %}<a class="button is-small is-light" href="/roster?week={{ this_week }}{{ view }}">{{ tr.t("week-this") }}</a>{% endif %}
+      <a class="button is-small is-light" href="/roster?week={{ next }}{{ view }}" aria-label="{{ tr.t("week-next") }}" title="{{ tr.t("week-next") }}">›</a>
+      {% if !grid.empty %}
+      <a class="button is-small is-white" href="/api/v1/roster/weeks/{{ week }}/csv{% if editing %}?draft=true{% endif %}">{{ tr.t("statement-csv") }}</a>
+      <button type="button" class="button is-small is-white" data-print>{{ tr.t("statement-print") }}</button>
+      {% endif %}
+    </nav>
+  </header>
+
+  <div class="time-actions roster-bar">
+    <p class="roster-state">
+      {% if published.is_empty() %}<span class="tag is-draft">{{ tr.t("roster-unpublished") }}</span>
+      {% else if publish.is_some() %}<span class="tag is-pending">{{ tr.t("roster-changed") }}</span>
+      {% else %}<span class="tag is-done">{{ tr.t("roster-published") }}</span>{% endif %}
+      {% if !published.is_empty() %}<span class="time-muted">{{ tr.t_var("roster-published-at", "time", published.as_str()) }}</span>{% endif %}
+      {% if !grid.everyone && !total.is_empty() %}<span class="time-muted">{{ tr.t_var("roster-own-hours", "hours", total.as_str()) }}</span>{% endif %}
+    </p>
+    {% if plans %}
+    <div class="buttons roster-buttons">
+      {% if editing %}
+      <a class="button is-small is-light" href="/roster/fill?week={{ week }}">{{ tr.t("roster-fill") }}</a>
+      <a class="button is-small is-light" href="/roster/usual">{{ tr.t("roster-usual") }}</a>
+      <a class="button is-small is-light" href="/roster/positions">{{ tr.t("roster-positions") }}</a>
+      {% if !published.is_empty() %}<a class="button is-small is-light" href="/roster?week={{ week }}&amp;view=published">{{ tr.t("roster-show-published") }}</a>{% endif %}
+      {% if let Some(revision) = publish %}
+      <form method="post" action="/roster/publish">
+        <input type="hidden" name="week" value="{{ week }}">
+        <input type="hidden" name="revision" value="{{ revision }}">
+        <button type="submit" class="button is-small is-link" aria-describedby="roster-tell">{{ tr.t("roster-publish") }}</button>
+      </form>
+      {% endif %}
+      {% else %}
+      <a class="button is-small is-light" href="/roster?week={{ week }}">{{ tr.t("roster-show-draft") }}</a>
+      {% endif %}
+    </div>
+    {% endif %}
+  </div>
+  {% if let Some(f) = filled %}
+  <div class="notification is-light time-note" role="status">
+    <p>{{ f.text }}</p>
+    {% if !f.left_out.is_empty() %}
+    <p>{{ tr.t("roster-left-out") }}</p>
+    <ul class="roster-left-out">{% for l in f.left_out %}<li>{{ l }}</li>{% endfor %}</ul>
+    {% endif %}
+  </div>
+  {% endif %}
+  {% if warnings > 0 %}<p class="time-hint time-hint-top">{{ tr.t_var("roster-warnings", "count", warnings) }}</p>{% endif %}
+  {% if publish.is_some() %}<p class="time-hint time-hint-top" id="roster-tell">{{ tr.t_var("roster-tell", "count", to_tell) }}</p>{% endif %}
+  {% if names_missing %}<p class="time-hint time-hint-top">{{ tr.t("roster-names-missing") }}</p>{% endif %}
+  {% if grid.empty && editing %}<p class="time-hint time-hint-top">{{ tr.t("roster-empty-draft") }}</p>
+  {% else if published.is_empty() && !editing %}<p class="time-empty">{{ tr.t("roster-not-yet") }}</p>
+  {% else if grid.empty %}<p class="time-empty">{% if grid.everyone %}{{ tr.t("roster-empty") }}{% else %}{{ tr.t("roster-mail-none") }}{% endif %}</p>{% endif %}
+
+  {% include "_roster_grid.html" %}
+  {% if editing && !grid.empty %}<p class="time-hint">{{ tr.t("roster-check-hint") }}</p>{% endif %}
+</section>
+{% endblock %}

@@ -22,6 +22,9 @@ pub const ABSENCE: &str = "absence";
 /// A public holiday (tiny-time).
 pub const HOLIDAY: &str = "holiday";
 
+/// A published shift of the person who asks (tiny-time).
+pub const SHIFT: &str = "shift";
+
 /// Query parameters of `GET /api/v1/dates`.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema)]
 pub struct DatesParams {
@@ -69,12 +72,12 @@ pub struct DaysOff {
 /// Something that belongs to a day.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct SuiteDate {
-    /// `task`, `invoice`, `absence` or `holiday`.
+    /// `task`, `invoice`, `absence`, `holiday` or `shift`.
     pub kind: String,
     /// `YYYY-MM-DD`.
     pub date: String,
-    /// The task, the invoice's number and customer, the person's name, or
-    /// the holiday.
+    /// The task, the invoice's number and customer, the person's name, the
+    /// holiday, or the times of the shift.
     pub title: String,
     /// Only half of the day (an absence).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]

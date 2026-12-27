@@ -21,6 +21,7 @@ const FULL_LIST: &[(&str, &str)] = &[
     ("tiny-files/src/web.rs", "allowed origins"),
     ("tiny-mail/src/addresses.rs", "its own address"),
     ("tiny-mail/src/service.rs", "its own address"),
+    ("tiny-time/src/roster.rs", "its own address, for the link in a mail"),
     ("tiny-ui/src/commands.rs", "a unit test"),
     ("tiny-ui/src/features.rs", "the app's name and the address of tiny-auth"),
     ("tiny-ui/src/lang.rs", "allowed origins and the address of tiny-auth"),

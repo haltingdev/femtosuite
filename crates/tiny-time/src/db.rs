@@ -72,12 +72,12 @@ pub async fn any_project_entries(pool: &SqlitePool) -> Result<bool, sqlx::Error>
     sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM entries WHERE project_id IS NOT NULL)").fetch_one(pool).await
 }
 
-pub async fn insert_entry(pool: &SqlitePool, e: NewEntry<'_>) -> Result<Entry, sqlx::Error> {
+pub async fn insert_entry<'e>(db: impl sqlx::Executor<'e, Database = sqlx::Sqlite>, e: NewEntry<'_>) -> Result<Entry, sqlx::Error> {
     let i = e.input;
-    let id = sqlx::query(
+    sqlx::query_as(
         "INSERT INTO entries (user_id, date, minutes, start_time, end_time, description, project_id, task_id,
                               crm_company_id, crm_contact_id, billable, service_id)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING *",
     )
     .bind(e.user_id)
     .bind(&i.date)
@@ -91,10 +91,8 @@ pub async fn insert_entry(pool: &SqlitePool, e: NewEntry<'_>) -> Result<Entry, s
     .bind(i.crm_contact_id)
     .bind(i.billable)
     .bind(i.service_id)
-    .execute(pool)
-    .await?
-    .last_insert_rowid();
-    get_entry(pool, id).await
+    .fetch_one(db)
+    .await
 }
 
 /// Changes an entry while it is still open (the status check is part of
@@ -188,13 +186,18 @@ pub async fn settings(pool: &SqlitePool) -> Result<Settings, sqlx::Error> {
     Ok(Settings {
         approval_required: saved.flag("approval_required", d.approval_required),
         rounding_minutes: saved.number("rounding_minutes", d.rounding_minutes),
+        roster_for_everyone: saved.flag("roster_for_everyone", d.roster_for_everyone),
     })
 }
 
 /// Saves the switches; logs a `settings.changed` audit event per
 /// changed key.
 pub async fn save_settings(pool: &SqlitePool, s: &Settings, by: &str) -> Result<(), sqlx::Error> {
-    let values = [("approval_required", s.approval_required.to_string()), ("rounding_minutes", s.rounding_minutes.to_string())];
+    let values = [
+        ("approval_required", s.approval_required.to_string()),
+        ("rounding_minutes", s.rounding_minutes.to_string()),
+        ("roster_for_everyone", s.roster_for_everyone.to_string()),
+    ];
     tiny_core::settings::save(pool, "time", &values, by).await?;
     Ok(())
 }

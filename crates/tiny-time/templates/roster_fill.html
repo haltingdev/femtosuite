@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}{{ tr.t("roster-fill") }} · Tiny Time{% endblock %}
+{% block content %}
+<p class="time-crumbs"><a href="/roster?week={{ week }}">{{ tr.t("nav-roster") }}</a><span aria-hidden="true">›</span>{{ tr.t("roster-fill") }}</p>
+<section class="suite-panel time-panel time-form-panel" aria-labelledby="fill-heading">
+  <header class="suite-panel-head"><h1 class="suite-panel-title" id="fill-heading">{{ tr.t("roster-fill") }} <span class="time-range">{{ range }}</span></h1></header>
+  {% if sources.is_empty() %}
+  <p class="time-empty">{{ tr.t("fill-nothing") }} <a href="/roster/usual">{{ tr.t("fill-usual-link") }}</a></p>
+  {% else %}
+  <form method="post" action="/roster/fill" class="time-form">
+    <input type="hidden" name="week" value="{{ week }}">
+    <div class="field"><label class="label" for="f-from">{{ tr.t("fill-from") }}</label><div class="select is-fullwidth"><select id="f-from" name="from" aria-describedby="f-help">
+      {% for o in sources %}<option value="{{ o.value }}">{{ o.label }}</option>{% endfor %}
+    </select></div><p class="help" id="f-help">{{ tr.t("fill-help") }}{% if !has_usual %} {{ tr.t("fill-no-usual") }} <a href="/roster/usual">{{ tr.t("fill-usual-link") }}</a>{% endif %}</p></div>
+    <div class="buttons">
+      <button type="submit" class="button is-link">{{ tr.t("fill-do") }}</button>
+      <a class="button is-white" href="/roster?week={{ week }}">{{ tr.t("cancel") }}</a>
+    </div>
+  </form>
+  {% endif %}
+</section>
+{% endblock %}

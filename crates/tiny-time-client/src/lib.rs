@@ -139,4 +139,33 @@ impl TinyTimeClient {
     pub async fn unbill(&self, u: &Unbill) -> Result<BillingResult, ApiError> {
         self.send(self.http.post(self.url("/api/v1/entries/unbill")).json(u)).await
     }
+
+    // ---- Shift roster (ADR 99) ----
+
+    /// A published week; with `draft` the one being planned.
+    pub async fn roster(&self, week: &str, draft: bool) -> Result<Roster, ApiError> {
+        self.send(self.http.get(self.url(&format!("/api/v1/roster/weeks/{week}"))).query(&[("draft", draft)])).await
+    }
+
+    pub async fn create_shift(&self, input: &ShiftInput) -> Result<Shift, ApiError> {
+        self.send(self.http.post(self.url("/api/v1/roster/shifts")).json(input)).await
+    }
+
+    /// Plans the shifts of the usual week, or of another one, in `week`.
+    pub async fn fill_roster(&self, week: &str, input: &FillRoster) -> Result<FilledRoster, ApiError> {
+        self.send(self.http.post(self.url(&format!("/api/v1/roster/weeks/{week}/fill"))).json(input)).await
+    }
+
+    pub async fn usual_shifts(&self) -> Result<Vec<UsualShift>, ApiError> {
+        self.send(self.http.get(self.url("/api/v1/roster/usual"))).await
+    }
+
+    pub async fn create_usual_shift(&self, input: &UsualShiftInput) -> Result<UsualShift, ApiError> {
+        self.send(self.http.post(self.url("/api/v1/roster/usual")).json(input)).await
+    }
+
+    /// Publishes the draft as it was read (409 if it changed since).
+    pub async fn publish_roster(&self, week: &str, input: &PublishRoster) -> Result<Roster, ApiError> {
+        self.send(self.http.post(self.url(&format!("/api/v1/roster/weeks/{week}/publish"))).json(input)).await
+    }
 }

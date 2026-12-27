@@ -46,6 +46,14 @@
     {% endmatch %}
   </div>
 
+  {% if !shifts.is_empty() %}
+  <section class="roster-past" aria-labelledby="week-shifts">
+    <h2 id="week-shifts">{{ tr.t("week-shifts") }}</h2>
+    <p class="time-muted">{{ tr.t("week-shifts-help") }}</p>
+    <ul>{% for s in shifts %}<li><span><strong>{{ s.day }}</strong> {{ s.text }}</span> <a class="button is-small is-light" href="{{ s.href }}" aria-label="{{ s.label }}">{{ tr.t("week-shift-take") }}</a></li>{% endfor %}</ul>
+  </section>
+  {% endif %}
+
   <div id="week-area">
     {% if !return_note.is_empty() %}
     <div class="notification is-warning is-light time-note" role="status"><strong>{{ tr.t("week-returned") }}</strong> {{ return_note }}</div>

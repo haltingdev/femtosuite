@@ -66,7 +66,8 @@ async fn admins_switch_integrations_and_people_enter_their_link() {
     assert!(org.get("integrations").is_none(), "{org}");
     assert!(!get("/settings", &member).await.text().await.unwrap().contains("name=\"meeting_url\""));
     let html = get("/admin/integrations", &admin).await.text().await.unwrap();
-    assert!(html.contains("Meeting links (Zoom, Teams, Google Meet)") && html.contains("Switch on</button>"), "{html}");
+    assert!(html.contains("Meeting links (Zoom, Teams, Google Meet)") && html.contains("aria-label=\"Switch on Meeting links"), "{html}");
+    assert!(html.contains("suite-toggle\"") && !html.contains("suite-toggle is-on"), "{html}");
     assert!(!get("/admin/integrations", &member).await.status().is_success(), "admins only");
 
     // Only an admin session switches one, and only known ones.
@@ -79,6 +80,8 @@ async fn admins_switch_integrations_and_people_enter_their_link() {
     assert_eq!(res.headers()["location"], "/admin/integrations?done=on");
     let org: Value = http.get(format!("{base}/api/v1/org")).send().await.unwrap().json().await.unwrap();
     assert_eq!(org["integrations"], json!(["meeting_links"]));
+    let html = get("/admin/integrations", &admin).await.text().await.unwrap();
+    assert_eq!(html.matches("suite-toggle is-on").count(), 1, "{html}");
 
     // Brevo is set up in the CRM: the overview links there once it is on.
     let setup = "http://127.0.0.1:3000/settings/brevo";

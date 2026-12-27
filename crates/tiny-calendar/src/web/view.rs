@@ -185,6 +185,7 @@ fn layer_icon(layer: &str) -> &'static str {
     match layer {
         dates::HOLIDAY => "i-flag",
         dates::ABSENCE => "i-user-x",
+        dates::SHIFT => "i-clock",
         dates::TASK => "i-check",
         _ => "i-file",
     }
@@ -282,7 +283,8 @@ impl Page {
         let day = day.to_string();
         let mut on: Vec<&SuiteDate> = dates.dates.iter().filter(|d| d.date == day).collect();
         on.sort_by_key(|d| suite::LAYERS.iter().position(|l| l.0 == d.kind));
-        let (above, due): (Vec<_>, Vec<_>) = on.into_iter().partition(|d| [dates::HOLIDAY, dates::ABSENCE].contains(&d.kind.as_str()));
+        let (above, due): (Vec<_>, Vec<_>) =
+            on.into_iter().partition(|d| [dates::HOLIDAY, dates::SHIFT, dates::ABSENCE].contains(&d.kind.as_str()));
         (above.into_iter().map(|d| self.date_chip(d)).collect(), due.into_iter().map(|d| self.date_chip(d)).collect())
     }
 

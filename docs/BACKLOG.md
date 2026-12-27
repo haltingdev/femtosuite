@@ -209,20 +209,10 @@ fixed at once and are in
   - time entries in the suite-wide search;
   - CRM company/contact pickers on entries (the fields exist in the
     API).
-- [ ] **Shift rosters in tiny-time**: plan who works when, next to the
-  hours people record. Needs a plan first.
-  - Starting point: a template per person and weekday, weeks that stay a
-    draft until they are published, and people see their own shifts.
-  - Build on what tiny-time has (ADR 38): absences and public holidays
-    show in the roster, contracted hours are compared with the planned
-    ones, and the working-time checks (rest, breaks, daily maximum) warn
-    while planning.
-  - Published shifts appear in tiny-calendar, like absences do.
-  - The roster is an area with a switch of its own (ADR 97), since not
-    every team works in shifts.
-  - Open questions: who may plan (a new capability), shifts without a
-    person yet, swaps between colleagues, several places or teams, and
-    whether a shift can prefill the time entry.
+- [ ] **Shift rosters in tiny-time**
+  ([plans/shift-roster.md](plans/shift-roster.md), ADR 99): steps 1 to 5
+  are done. Open is step 6, if wanted: people take open shifts and swap
+  with each other, with the planner's consent.
 - [ ] tiny-crm company page (ADR 49 follow-ups): it shows contacts,
   tickets, deals and hours; orders and invoices per company are still
   missing (tiny-orders needs a lookup by CRM company).

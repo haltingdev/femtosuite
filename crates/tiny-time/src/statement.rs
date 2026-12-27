@@ -145,6 +145,43 @@ pub fn worktime_csv(ws: &tiny_time_api::WorkSheet, tr: &Tr, german: bool) -> Str
     out
 }
 
+/// A week of the roster as CSV: one row per shift.
+pub fn roster_csv(r: &tiny_time_api::Roster, tr: &Tr, german: bool) -> String {
+    let sep = if german { ';' } else { ',' };
+    let mut out = String::new();
+    let mut row = |cells: &[Cell]| {
+        out.push_str(&cells.iter().map(|c| field(c, sep)).collect::<Vec<_>>().join(&sep.to_string()));
+        out.push_str("\r\n");
+    };
+    let label = |key: &str| Cell::Text(tr.t(key));
+    row(&[
+        label("field-date"),
+        label("csv-weekday"),
+        label("field-person"),
+        label("wt-start"),
+        label("wt-end"),
+        label("csv-break-minutes"),
+        label("csv-hours"),
+        label("shift-position"),
+        label("shift-note"),
+    ]);
+    for s in &r.shifts {
+        let weekday = crate::clock::parse_date(&s.shift.date).map(|d| crate::roster::weekday(tr, d)).unwrap_or_default();
+        row(&[
+            s.shift.date.clone().into(),
+            weekday.into(),
+            s.user_name.clone().unwrap_or_else(|| tr.t("roster-open")).into(),
+            s.shift.start_time.clone().into(),
+            s.shift.end_time.clone().into(),
+            num(s.shift.break_minutes.to_string()),
+            num(hours(s.minutes, german)),
+            s.position_name.clone().unwrap_or_default().into(),
+            s.shift.note.clone().into(),
+        ]);
+    }
+    out
+}
+
 /// A report as CSV: one row per group, with hours, billable hours and
 /// the billable share.
 pub fn report_csv(r: &tiny_time_api::Report, tr: &Tr, german: bool) -> String {

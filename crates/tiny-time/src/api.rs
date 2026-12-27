@@ -13,7 +13,7 @@ use crate::access::Me;
 use crate::names::{Names, Sight};
 use axum::response::IntoResponse;
 
-use crate::{caller, clock, holidays, pay, service, AppState, CallerExt};
+use crate::{caller, clock, holidays, pay, roster, service, AppState, CallerExt};
 
 pub fn router() -> Router<AppState> {
     Router::new()
@@ -55,6 +55,16 @@ pub fn router() -> Router<AppState> {
         .route("/holidays", get(list_holidays))
         .route("/dates", get(dates))
         .route("/days-off/{user}", get(days_off))
+        .route("/roster/weeks/{week}", get(roster_week))
+        .route("/roster/weeks/{week}/publish", post(publish_roster))
+        .route("/roster/weeks/{week}/fill", post(fill_roster))
+        .route("/roster/weeks/{week}/csv", get(roster_csv))
+        .route("/roster/usual", get(list_usual).post(create_usual))
+        .route("/roster/usual/{id}", axum::routing::put(update_usual).delete(delete_usual))
+        .route("/roster/shifts", post(create_shift))
+        .route("/roster/shifts/{id}", get(get_shift).put(update_shift).delete(delete_shift))
+        .route("/roster/positions", get(list_positions).post(create_position))
+        .route("/roster/positions/{id}", axum::routing::put(rename_position).delete(delete_position))
 }
 
 fn me(c: &CallerExt) -> AppResult<Me> {
@@ -73,6 +83,7 @@ async fn commands(c: CallerExt, Query(params): Query<tiny_core::commands::Comman
         specs.push(C::go("go.month", "/month", "nav-month"));
         specs.push(C::go("go.worktime", "/worktime", "nav-worktime"));
         specs.push(C::go("go.absences", "/absences", "person-absences"));
+        specs.push(C::go("go.roster", "/roster", "nav-roster"));
         specs.push(C::go("go.reports", "/reports", "nav-reports"));
         if me.approves {
             specs.push(C::go("go.approvals", "/approvals", "nav-approvals"));
@@ -507,4 +518,149 @@ async fn list_holidays(c: CallerExt, Query(q): Query<HolidayQuery>) -> AppResult
             .map(|(d, id)| Holiday { date: d.to_string(), id, name: tr.t(&format!("holiday-{id}")) })
             .collect(),
     ))
+}
+
+// ---- Shift roster (ADR 99) ----
+
+#[derive(serde::Deserialize)]
+struct RosterQuery {
+    /// What is being planned, for planners; else what is published.
+    #[serde(default)]
+    draft: bool,
+}
+
+async fn load_roster(state: &AppState, me: &Me, week: &str, draft: bool) -> AppResult<Roster> {
+    let found = match draft {
+        true => roster::draft(&state.pool, me, week).await?,
+        false => roster::published(&state.pool, me, week).await?,
+    };
+    roster::view(state, week, found).await
+}
+
+async fn roster_week(
+    State(state): State<AppState>,
+    c: CallerExt,
+    Path(week): Path<String>,
+    Query(q): Query<RosterQuery>,
+) -> AppResult<Json<Roster>> {
+    Ok(Json(load_roster(&state, &me(&c)?, &week, q.draft).await?))
+}
+
+/// The same shifts as the week shows the caller.
+async fn roster_csv(
+    State(state): State<AppState>,
+    c: CallerExt,
+    headers: HeaderMap,
+    Path(week): Path<String>,
+    Query(q): Query<RosterQuery>,
+) -> AppResult<axum::response::Response> {
+    let found = load_roster(&state, &me(&c)?, &week, q.draft).await?;
+    let tr = crate::i18n::tr(&headers);
+    let csv = crate::statement::roster_csv(&found, &tr, tr.lang() == "de");
+    Ok((
+        [
+            (axum::http::header::CONTENT_TYPE, "text/csv; charset=utf-8".to_string()),
+            (axum::http::header::CONTENT_DISPOSITION, format!("attachment; filename=\"roster-{}.csv\"", found.week)),
+        ],
+        csv,
+    )
+        .into_response())
+}
+
+async fn fill_roster(
+    State(state): State<AppState>,
+    c: CallerExt,
+    Path(week): Path<String>,
+    Json(f): Json<FillRoster>,
+) -> AppResult<Json<FilledRoster>> {
+    Ok(Json(roster::usual::fill(&state, &me(&c)?, &week, f.from.as_deref()).await?))
+}
+
+async fn list_usual(State(state): State<AppState>, c: CallerExt) -> AppResult<Json<Vec<UsualShift>>> {
+    Ok(Json(roster::usual::list(&state.pool, &me(&c)?).await?))
+}
+
+async fn create_usual(
+    State(state): State<AppState>,
+    c: CallerExt,
+    Json(input): Json<UsualShiftInput>,
+) -> AppResult<(StatusCode, Json<UsualShift>)> {
+    let mut added = roster::usual::add(&state, &me(&c)?, &input, &[input.weekday]).await?;
+    Ok((StatusCode::CREATED, Json(added.remove(0))))
+}
+
+async fn update_usual(
+    State(state): State<AppState>,
+    c: CallerExt,
+    Path(id): Path<i64>,
+    Json(input): Json<UsualShiftInput>,
+) -> AppResult<Json<UsualShift>> {
+    Ok(Json(roster::usual::update(&state, &me(&c)?, id, &input).await?))
+}
+
+async fn delete_usual(State(state): State<AppState>, c: CallerExt, Path(id): Path<i64>) -> AppResult<StatusCode> {
+    roster::usual::delete(&state.pool, &me(&c)?, id).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+async fn publish_roster(
+    State(state): State<AppState>,
+    c: CallerExt,
+    Path(week): Path<String>,
+    Json(p): Json<PublishRoster>,
+) -> AppResult<Json<Roster>> {
+    let me = me(&c)?;
+    roster::publish(&state.pool, &me, &week, p.revision).await?;
+    let published = roster::published(&state.pool, &me, &week).await?;
+    Ok(Json(roster::view(&state, &week, published).await?))
+}
+
+async fn create_shift(State(state): State<AppState>, c: CallerExt, Json(input): Json<ShiftInput>) -> AppResult<(StatusCode, Json<Shift>)> {
+    let mut added = roster::add_shifts(&state, &me(&c)?, &input, std::slice::from_ref(&input.date)).await?;
+    Ok((StatusCode::CREATED, Json(added.remove(0))))
+}
+
+async fn get_shift(State(state): State<AppState>, c: CallerExt, Path(id): Path<i64>) -> AppResult<Json<Shift>> {
+    Ok(Json(roster::shift(&state.pool, &me(&c)?, id).await?))
+}
+
+async fn update_shift(
+    State(state): State<AppState>,
+    c: CallerExt,
+    Path(id): Path<i64>,
+    Json(input): Json<ShiftInput>,
+) -> AppResult<Json<Shift>> {
+    Ok(Json(roster::update_shift(&state, &me(&c)?, id, &input).await?))
+}
+
+async fn delete_shift(State(state): State<AppState>, c: CallerExt, Path(id): Path<i64>) -> AppResult<StatusCode> {
+    roster::delete_shift(&state.pool, &me(&c)?, id).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+async fn list_positions(State(state): State<AppState>, c: CallerExt) -> AppResult<Json<Vec<Position>>> {
+    me(&c)?.require_planner()?;
+    Ok(Json(roster::positions(&state.pool).await?))
+}
+
+async fn create_position(
+    State(state): State<AppState>,
+    c: CallerExt,
+    Json(input): Json<PositionInput>,
+) -> AppResult<(StatusCode, Json<Position>)> {
+    Ok((StatusCode::CREATED, Json(roster::add_position(&state.pool, &me(&c)?, &input).await?)))
+}
+
+async fn rename_position(
+    State(state): State<AppState>,
+    c: CallerExt,
+    Path(id): Path<i64>,
+    Json(input): Json<PositionInput>,
+) -> AppResult<Json<Position>> {
+    Ok(Json(roster::rename_position(&state.pool, &me(&c)?, id, &input).await?))
+}
+
+async fn delete_position(State(state): State<AppState>, c: CallerExt, Path(id): Path<i64>) -> AppResult<StatusCode> {
+    roster::delete_position(&state.pool, &me(&c)?, id).await?;
+    Ok(StatusCode::NO_CONTENT)
 }

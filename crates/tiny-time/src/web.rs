@@ -21,6 +21,8 @@ use crate::i18n::tr;
 use crate::names::{Names, Sight};
 use crate::{caller, clock, db, service, AppState, CallerExt};
 
+mod roster;
+
 pub fn router() -> Router<AppState> {
     Router::new()
         .route("/", get(|| async { Redirect::to("/week") }))
@@ -54,6 +56,19 @@ pub fn router() -> Router<AppState> {
         .route("/team/{user}/{month}", get(team_statement))
         .route("/team/{user}/{month}/close", post(close_month_web))
         .route("/team/{user}/{month}/reopen", post(reopen_month_web))
+        .route("/roster", get(roster::page))
+        .route("/roster/publish", post(roster::publish))
+        .route("/roster/shifts/new", get(roster::new_shift).post(roster::create_shift))
+        .route("/roster/shifts/{id}/edit", get(roster::edit_shift).post(roster::save_shift))
+        .route("/roster/shifts/{id}/delete", post(roster::delete_shift))
+        .route("/roster/fill", get(roster::fill_page).post(roster::fill))
+        .route("/roster/usual", get(roster::usual_page))
+        .route("/roster/usual/new", get(roster::new_usual).post(roster::create_usual))
+        .route("/roster/usual/{id}/edit", get(roster::edit_usual).post(roster::save_usual))
+        .route("/roster/usual/{id}/delete", post(roster::delete_usual))
+        .route("/roster/positions", get(roster::positions).post(roster::add_position))
+        .route("/roster/positions/{id}", post(roster::rename_position))
+        .route("/roster/positions/{id}/delete", post(roster::delete_position))
         .route("/static/time.js", get(time_js))
 }
 
@@ -76,6 +91,8 @@ pub struct Nav {
     /// pay at all (ADR 97).
     pub team: bool,
     pub pay: bool,
+    /// The org plans shifts (ADR 99).
+    pub roster: bool,
     /// The settings gear (`time.settings.manage`).
     pub settings: bool,
 }
@@ -83,7 +100,14 @@ pub struct Nav {
 impl Nav {
     fn of(me: &Me, current: &'static str) -> Nav {
         let pay = tiny_core::features::on("time.pay");
-        Nav { current, approves: me.approves, team: pay && me.pay_read, pay, settings: me.settings }
+        Nav {
+            current,
+            approves: me.approves,
+            team: pay && me.pay_read,
+            pay,
+            roster: tiny_core::features::on("time.roster"),
+            settings: me.settings,
+        }
     }
 }
 
@@ -234,6 +258,16 @@ pub struct WeekTemplate {
     pub approval_required: bool,
     pub error: String,
     pub projects_up: bool,
+    /// Past shifts of the roster without hours.
+    pub shifts: Vec<PastShift>,
+}
+
+/// A shift to take over into one's hours (ADR 99).
+pub struct PastShift {
+    pub href: String,
+    pub label: String,
+    pub day: String,
+    pub text: String,
 }
 
 /// The autosave answer: parts of [`WeekTemplate`], out of band.
@@ -391,6 +425,10 @@ async fn render_week(
             }
         }
     }
+    let shifts = match tiny_core::features::on("time.roster") {
+        true => past_shifts(state, &me, &tr, &fmt, (monday, sunday), &entries).await?,
+        false => Vec::new(),
+    };
     let settings = db::settings(&state.pool).await?;
     // The start form's service picker; the autosave answer (HTMX) does
     // not show the timer, so it skips the call to tiny-orders.
@@ -442,9 +480,38 @@ async fn render_week(
         error,
         // Switched off isn't a fault to report (ADR 97).
         projects_up: names.projects_up || !tiny_core::features::on("projects"),
+        shifts,
         week,
         tr,
     })
+}
+
+async fn past_shifts(
+    state: &AppState,
+    me: &Me,
+    tr: &Tr,
+    fmt: &Fmt,
+    window: (jiff::civil::Date, jiff::civil::Date),
+    entries: &[Entry],
+) -> AppResult<Vec<PastShift>> {
+    let shifts = crate::roster::own_shifts(&state.pool, me, window).await?;
+    if shifts.is_empty() {
+        return Ok(Vec::new());
+    }
+    let now = tiny_core::fmt::tz().to_datetime(jiff::Timestamp::now());
+    let positions = crate::roster::position_names(&state.pool).await?;
+    let view = |s: Shift| {
+        let weekday = clock::parse_date(&s.date).map(|d| crate::roster::weekday(tr, d)).unwrap_or_default();
+        let details = crate::roster::details(tr, &s, &positions);
+        let day = format!("{weekday}, {}", fmt.date(&s.date));
+        PastShift {
+            href: format!("/entries/new?shift={}&on={}", s.id, s.date),
+            label: tr.t_var("week-shift-take-label", "day", day.as_str()),
+            day,
+            text: [crate::roster::times(tr, &s), details].into_iter().filter(|t| !t.is_empty()).collect::<Vec<_>>().join(" · "),
+        }
+    };
+    Ok(crate::roster::to_take_over(shifts, entries, now).into_iter().map(view).collect())
 }
 
 /// Saves the typed cells: a new value creates, changes or (empty, 0)
@@ -762,6 +829,10 @@ pub struct EntryFormTemplate {
     pub end_time: String,
     pub description: String,
     pub billable: bool,
+    /// The week to go back to when a shift is taken over, else empty.
+    pub shift_week: String,
+    pub break_start: String,
+    pub break_end: String,
     pub work_options: Vec<SelectOption>,
     /// Customer picker (tiny-crm companies), for hours without a project.
     pub customer_options: Vec<SelectOption>,
@@ -771,7 +842,7 @@ pub struct EntryFormTemplate {
     pub delete_action: String,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Default)]
 pub struct EntryForm {
     #[serde(default)]
     date: String,
@@ -795,9 +866,23 @@ pub struct EntryForm {
     service: Option<String>,
     #[serde(default)]
     billable: Option<String>,
+    /// A shift is taken over (ADR 99): the form asks for its break and has
+    /// no duration.
+    #[serde(default)]
+    from_shift: Option<String>,
+    #[serde(default)]
+    break_start: String,
+    #[serde(default)]
+    break_end: String,
 }
 
 impl EntryForm {
+    /// The week of a shift that is taken over.
+    fn shift_week(&self) -> Option<String> {
+        self.from_shift.as_ref()?;
+        Some(clock::parse_date(&self.date).map(clock::week_of).unwrap_or_default())
+    }
+
     fn input(&self) -> EntryInput {
         let (project_id, task_id) = parse_row_key(&self.work).unwrap_or((None, None));
         EntryInput {
@@ -868,6 +953,9 @@ async fn entry_form(
         end_time: form.end_time.clone(),
         description: form.description.clone(),
         billable: form.billable.is_some(),
+        shift_week: form.shift_week().unwrap_or_default(),
+        break_start: form.break_start.clone(),
+        break_end: form.break_end.clone(),
         error,
         delete_action,
         tr,
@@ -890,35 +978,71 @@ fn message(headers: &HeaderMap, e: &AppError) -> Option<String> {
 pub struct NewEntryQuery {
     #[serde(default)]
     date: Option<String>,
+    /// One of the caller's published shifts.
+    #[serde(default)]
+    shift: Option<i64>,
+    /// Its day: a shift can stand in two weeks until both are published.
+    #[serde(default)]
+    on: Option<String>,
+}
+
+/// The form filled with a shift, for the hours really worked.
+async fn shift_form(state: &AppState, me: &Me, id: i64, on: Option<&str>) -> AppResult<EntryForm> {
+    let missing = || AppError::NotFound("no such shift".into());
+    let day = on.and_then(clock::parse_date).filter(|_| tiny_core::features::on("time.roster")).ok_or_else(missing)?;
+    let shifts = crate::roster::own_shifts(&state.pool, me, (day, day)).await?;
+    let shift = shifts.into_iter().find(|s| s.id == id).ok_or_else(missing)?;
+    let (break_start, break_end) = crate::roster::likely_break(&shift).unwrap_or_default();
+    let position = match shift.position_id {
+        Some(p) => crate::roster::position_names(&state.pool).await?.remove(&p).unwrap_or_default(),
+        None => String::new(),
+    };
+    Ok(EntryForm {
+        date: shift.date,
+        start_time: shift.start_time,
+        end_time: shift.end_time,
+        break_start,
+        break_end,
+        description: position,
+        work: row_key(None, None),
+        from_shift: Some("on".into()),
+        ..Default::default()
+    })
 }
 
 async fn new_entry(State(state): State<AppState>, c: CallerExt, headers: HeaderMap, Query(q): Query<NewEntryQuery>) -> AppResult<Response> {
     let me = Me::of(caller(&c))?;
     me.own()?;
     let today = clock::today(&clock::zone(caller(&c))).to_string();
-    let form = EntryForm {
-        date: q.date.filter(|d| check_date(d).is_ok()).unwrap_or(today),
-        duration: String::new(),
-        start_time: String::new(),
-        end_time: String::new(),
-        description: String::new(),
-        work: row_key(None, None),
-        customer: None,
-        service: None,
-        billable: Some("on".into()),
+    let form = match q.shift {
+        Some(id) => shift_form(&state, &me, id, q.on.as_deref()).await?,
+        None => EntryForm {
+            date: q.date.filter(|d| check_date(d).is_ok()).unwrap_or(today),
+            work: row_key(None, None),
+            billable: Some("on".into()),
+            ..Default::default()
+        },
     };
-    let heading = tr(&headers).t("entry-new");
+    let heading = tr(&headers).t(if form.from_shift.is_some() { "entry-from-shift" } else { "entry-new" });
     Ok(HtmlTemplate(entry_form(&state, &me, &headers, "/entries/new".into(), heading, &form, String::new(), String::new()).await)
         .into_response())
 }
 
 async fn create_entry(State(state): State<AppState>, c: CallerExt, headers: HeaderMap, Form(form): Form<EntryForm>) -> AppResult<Response> {
     let me = Me::of(caller(&c))?;
-    match service::create(&state.pool, &me, &sight(&state, &headers), &form.input()).await {
-        Ok(e) => Ok(Redirect::to(&format!("/entries?from={0}&to={0}", e.date)).into_response()),
+    let sight = sight(&state, &headers);
+    let created = match form.shift_week() {
+        Some(week) => {
+            let pause = (form.break_start.as_str(), form.break_end.as_str());
+            service::create_around_break(&state.pool, &me, &sight, &form.input(), pause).await.map(|_| format!("/week?week={week}"))
+        }
+        None => service::create(&state.pool, &me, &sight, &form.input()).await.map(|e| format!("/entries?from={0}&to={0}", e.date)),
+    };
+    match created {
+        Ok(to) => Ok(Redirect::to(&to).into_response()),
         Err(e) => match message(&headers, &e) {
             Some(msg) => {
-                let heading = tr(&headers).t("entry-new");
+                let heading = tr(&headers).t(if form.from_shift.is_some() { "entry-from-shift" } else { "entry-new" });
                 let page = entry_form(&state, &me, &headers, "/entries/new".into(), heading, &form, msg, String::new()).await;
                 Ok((StatusCode::UNPROCESSABLE_ENTITY, HtmlTemplate(page)).into_response())
             }
@@ -966,6 +1090,7 @@ async fn edit_entry(State(state): State<AppState>, c: CallerExt, headers: Header
         customer: Some(e.crm_company_id.map(|c| c.to_string()).unwrap_or_default()),
         service: Some(e.service_id.map(|s| s.to_string()).unwrap_or_default()),
         billable: e.billable.then(|| "on".to_string()),
+        ..Default::default()
     };
     let heading = tr(&headers).t("entry-edit");
     Ok(HtmlTemplate(
@@ -1152,6 +1277,7 @@ pub struct SettingsTemplate {
     pub nav: Nav,
     pub approval_required: bool,
     pub rounding: Vec<SelectOption>,
+    pub roster_for_everyone: bool,
     /// The shared settings head (`tiny_ui::settings_head`).
     pub head: String,
 }
@@ -1180,20 +1306,38 @@ async fn settings_page(
             selected: s.rounding_minutes == *m,
         })
         .collect();
-    let head = tiny_ui::settings_head(&tr, &[tiny_ui::SettingsSection::new(tr.t("settings-weeks"), "#weeks")], q.saved.is_some(), false);
-    Ok(HtmlTemplate(SettingsTemplate { nav: Nav::of(&me, "settings"), approval_required: s.approval_required, rounding, head, tr })
-        .into_response())
+    let nav = Nav::of(&me, "settings");
+    let mut sections = vec![tiny_ui::SettingsSection::new(tr.t("settings-weeks"), "#weeks")];
+    if nav.roster {
+        sections.push(tiny_ui::SettingsSection::new(tr.t("nav-roster"), "#roster"));
+    }
+    let head = tiny_ui::settings_head(&tr, &sections, q.saved.is_some(), false);
+    let page =
+        SettingsTemplate { nav, approval_required: s.approval_required, rounding, roster_for_everyone: s.roster_for_everyone, head, tr };
+    Ok(HtmlTemplate(page).into_response())
 }
 
 #[derive(Deserialize)]
 pub struct SettingsForm {
+    /// The part that was sent; the others stay as they are.
+    #[serde(default)]
+    part: String,
     #[serde(default)]
     approval_required: Option<String>,
-    rounding_minutes: i64,
+    #[serde(default)]
+    rounding_minutes: Option<i64>,
+    #[serde(default)]
+    roster_for_everyone: Option<String>,
 }
 
 async fn save_settings(State(state): State<AppState>, c: CallerExt, Form(f): Form<SettingsForm>) -> AppResult<Redirect> {
-    let s = Settings { approval_required: f.approval_required.is_some(), rounding_minutes: f.rounding_minutes };
+    let mut s = db::settings(&state.pool).await?;
+    if f.part == "roster" {
+        s.roster_for_everyone = f.roster_for_everyone.is_some();
+    } else {
+        s.approval_required = f.approval_required.is_some();
+        s.rounding_minutes = f.rounding_minutes.unwrap_or(s.rounding_minutes);
+    }
     service::save_settings(&state.pool, &Me::of(caller(&c))?, &s).await?;
     Ok(Redirect::to("/settings?saved=1"))
 }
