@@ -757,7 +757,13 @@ async fn render_receipt(state: &AppState, who: &Person, headers: &HeaderMap, id:
         .map(|p| {
             let (date, amount) = (fmt.date(&p.paid_on), money(p.amount_cents));
             let args = [("amount".to_string(), amount.clone()), ("date".to_string(), date.clone())];
-            PaymentView { id: p.id, from_bank: who.manages && p.from_bank, label: tr.t_code("payment-remove", &args), date, amount }
+            PaymentView {
+                id: p.id,
+                from_bank: who.manages && p.from_bank && tiny_core::features::on("books.bank"),
+                label: tr.t_code("payment-remove", &args),
+                date,
+                amount,
+            }
         })
         .collect();
     let payment_state = r.payment_state();

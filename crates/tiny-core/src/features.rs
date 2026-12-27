@@ -75,6 +75,8 @@ pub const AREAS: &[Area] = &[
     Area { id: "time.pay", app: "time", paths: &["/month", "/team", "/pay-models", "/overtime", "/statements"], kinds: &[] },
     // `/book` is what people outside see.
     Area { id: "calendar.booking", app: "calendar", paths: &["/booking", "/book", "/booking-page"], kinds: &[] },
+    // Receipts can still be marked as paid by hand.
+    Area { id: "books.bank", app: "books", paths: &["/bank"], kinds: &[] },
 ];
 
 /// The areas of an app.
@@ -236,6 +238,8 @@ mod tests {
             ("calendar", "/book/anna", Some("calendar.booking")),
             ("calendar", "/api/v1/booking-page", Some("calendar.booking")),
             ("calendar", "/month", None),
+            ("books", "/api/v1/bank/transactions/3/matches", Some("books.bank")),
+            ("books", "/receipts/3", None),
         ] {
             assert_eq!(area_of_path(app, path).map(|a| a.id), id, "{path}");
         }

@@ -17,9 +17,10 @@ const TIMEOUT: Duration = Duration::from_secs(60);
 
 /// tiny-books as the person who imports; `None` when they don't manage
 /// receipts there. Then nothing leaves this app: salaries and private
-/// spending are among the payments.
+/// spending are among the payments. The same while the org doesn't use
+/// tiny-books or its bank matching (ADR 97), which is no fault to report.
 pub fn of(state: &AppState, caller: &CallerExt, headers: &HeaderMap) -> Option<TinyBooksClient> {
-    let caller = caller.as_ref().map(|c| &c.0).filter(|c| c.can("books.receipts.manage"))?;
+    let caller = caller.as_ref().map(|c| &c.0).filter(|c| c.can("books.receipts.manage") && tiny_core::features::on("books.bank"))?;
     let client = TinyBooksClient::new(&state.books_url).with_timeout(TIMEOUT);
     Some(match Reader::of(Some(caller), headers).user_token() {
         Some(token) => client.with_token(token),

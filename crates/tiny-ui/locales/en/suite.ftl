@@ -225,4 +225,5 @@ area-orders-recurring = Recurring invoices
 area-orders-bank = Bank matching
 area-time-pay = Pay and monthly statements
 area-calendar-booking = Booking pages
+area-books-bank = Bank matching
 switched-off-apps = To the list of apps (for admins)

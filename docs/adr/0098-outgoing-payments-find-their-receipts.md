@@ -4,7 +4,8 @@
 - Date: 2026-12-27
 - Plan: [receipts.md](../plans/receipts.md), step 4
 - Amends: [ADR 63](0063-bank-matching.md) (outgoing transactions are no longer dropped)
-- Extends: [ADR 85](0085-tiny-books-receipts.md)
+- Extends: [ADR 85](0085-tiny-books-receipts.md),
+  [ADR 97](0097-switching-apps-off.md)
 
 ## Context
 
@@ -52,6 +53,9 @@ spending, which most people who may read invoices should not see.
   person who handed a receipt in sees that it is paid. The tax adviser
   sees the payment without a word about the bank. MCP has no bank tools.
   Logs and the receipt's history hold no payee and no text.
+- **It has a switch of its own,** `books.bank`. While it is off, or all of
+  tiny-books, tiny-orders passes nothing on and reports no failure. With
+  only `orders.bank` off, the list stays and no longer links to imports.
 
 ## Consequences
 

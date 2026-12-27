@@ -127,6 +127,7 @@ it, it has its own menu entry, and the rest works without it.
 | `orders.bank` | `/bank` | Payments by hand stay. |
 | `time.pay` | pay models, overtime, monthly statements | Absences must stay, because the calendar and booking pages use them, but today they are entered on the same page (`/team`). Closed months stay locked. |
 | `calendar.booking` | `/booking`, `/book/…` | Needs tiny-crm. |
+| `books.bank` | `/bank` | Added with ADR 98. Payments by hand stay. |
 
 Not areas: time's approval (a setting already), outside calendars and
 Brevo (integrations already), contacts and invoices (their app makes no

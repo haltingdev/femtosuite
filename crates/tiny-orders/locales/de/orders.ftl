@@ -659,7 +659,8 @@ bank-action = Bank
 bank-through = Bankdaten bis { $date }
 bank-import-heading = Kontoauszug einlesen
 bank-file = Auszugsdateien
-bank-file-help = Aus deinem Online-Banking: CAMT-Dateien (.xml), je bis { $max } MB, oder eine CSV-Datei. Nimm CAMT, wenn deine Bank es anbietet. Gespeichert werden hier nur Zahlungseingänge und Erstattungen, die du noch schuldest. Andere Ausgaben werden an Tiny Books weitergegeben, damit sich dort die Belege dazu finden lassen, vorausgesetzt, du verwaltest dort Belege. Die Datei selbst wird nicht aufbewahrt. Dieselben Tage zweimal einzulesen fügt nichts hinzu.
+bank-file-help = Aus deinem Online-Banking: CAMT-Dateien (.xml), je bis { $max } MB, oder eine CSV-Datei. Nimm CAMT, wenn deine Bank es anbietet. Gespeichert werden hier nur Zahlungseingänge und Erstattungen, die du noch schuldest. Die Datei selbst wird nicht aufbewahrt. Dieselben Tage zweimal einzulesen fügt nichts hinzu.
+bank-file-books-help = Andere Ausgaben werden an Tiny Books weitergegeben, damit sich dort die Belege dazu finden lassen, vorausgesetzt, du verwaltest dort Belege.
 bank-import = Einlesen
 bank-imported = { $count ->
     [0] Nichts Neues in diesem Auszug.

@@ -21,7 +21,7 @@
 
 {% if view == "open" %}
 {% if sure.is_empty() && likely.is_empty() && rows.is_empty() %}
-<section class="suite-panel"><p class="suite-empty">{% if first %}{{ tr.t("bank-empty-first") }}{% else %}{{ tr.t("bank-empty-open") }}{% endif %}</p></section>
+<section class="suite-panel"><p class="suite-empty">{% if first && !tiny_core::features::on("orders.bank") %}{{ tr.t("bank-empty-no-import") }}{% else if first %}{{ tr.t("bank-empty-first") }}{% else %}{{ tr.t("bank-empty-open") }}{% endif %}</p></section>
 {% endif %}
 {% if !sure.is_empty() %}
 <section class="suite-panel" aria-labelledby="sure-heading">

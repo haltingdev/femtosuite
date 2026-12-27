@@ -1193,8 +1193,8 @@ stacks.
   programs and shops 503), disappears from the other apps within a minute
   and keeps its data. Areas have a switch of their own: `crm.deals`,
   `crm.tickets` (without them no mail is fetched), `orders.sources`,
-  `orders.quotes`, `orders.recurring`, `orders.bank`, `time.pay` and
-  `calendar.booking`. `TINY_SWITCHED_OFF` is what a new org starts without.
+  `orders.quotes`, `orders.recurring`, `orders.bank`, `time.pay`,
+  `calendar.booking` and `books.bank`. `TINY_SWITCHED_OFF` is what a new org starts without.
 - **Invite-only**: the initial admin comes from `TINY_ADMIN_EMAIL`;
   everyone else is invited from the admin page (`/admin` on tiny-auth)
   or `POST /api/v1/admin/invites`, with the role the account gets

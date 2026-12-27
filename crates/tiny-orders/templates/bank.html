@@ -20,7 +20,7 @@
     <div class="field"><button class="button is-link" type="submit">{{ tr.t("bank-import") }}</button></div>
     {% if offer_similar %}<div class="field bank-upload-similar"><label class="checkbox"><input type="checkbox" name="take_similar" value="1"> {{ tr.t("bank-take-similar") }}</label></div>{% endif %}
   </form>
-  <p class="help" id="bank-file-help">{{ tr.t_var("bank-file-help", "max", max_mb) }}</p>
+  <p class="help" id="bank-file-help">{{ tr.t_var("bank-file-help", "max", max_mb) }}{% if tiny_core::features::on("books.bank") %} {{ tr.t("bank-file-books-help") }}{% endif %}</p>
 </div>
 </section>
 

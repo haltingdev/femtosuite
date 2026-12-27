@@ -659,7 +659,8 @@ bank-action = Bank
 bank-through = Bank data up to { $date }
 bank-import-heading = Import a statement
 bank-file = Statement files
-bank-file-help = From your online banking: CAMT files (.xml), up to { $max } MB each, or one CSV file. Use CAMT if your bank has it. Only incoming payments and refunds you owe are stored here. Other outgoing payments are passed on to Tiny Books to find their receipts, provided that you manage receipts there. The file itself is not kept. Importing the same days twice adds nothing.
+bank-file-help = From your online banking: CAMT files (.xml), up to { $max } MB each, or one CSV file. Use CAMT if your bank has it. Only incoming payments and refunds you owe are stored here, and the file itself is not kept. Importing the same days twice adds nothing.
+bank-file-books-help = Other outgoing payments are passed on to Tiny Books to find their receipts, provided that you manage receipts there.
 bank-import = Import
 bank-imported = { $count ->
     [0] Nothing new in this statement.

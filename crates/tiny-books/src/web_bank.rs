@@ -204,7 +204,7 @@ async fn render(
         rows.truncate(SHOWN);
         more = tr.t_var("bank-more", "count", SHOWN);
     }
-    let orders = tiny_core::config::suite_apps().into_iter().find(|a| a.id == "orders");
+    let orders = tiny_core::config::visible_apps().into_iter().find(|a| a.id == "orders" && tiny_core::features::on("orders.bank"));
     let import_url = match orders {
         Some(a) if tiny_core::availability::is_available(&a.url).await => format!("{}/bank", a.public_url),
         _ => String::new(),

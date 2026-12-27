@@ -96,8 +96,18 @@ fn camt(text: &str) -> String {
     )
 }
 
+/// The switches of ADR 97 are one value per process.
+static SWITCHES: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
+fn switch_off(ids: &[&str]) {
+    let org = tiny_core::org::OrgDefaults::default().with_switched_off(ids.iter().map(|id| id.to_string()).collect());
+    tiny_core::org::set(Some(org));
+}
+
 #[tokio::test]
 async fn outgoing_payments_go_to_tiny_books_as_the_person() {
+    let _alone = SWITCHES.lock().await;
+    switch_off(&[]);
     let w = World::boot("pass").await;
     // Someone without a say over receipts: as before, nothing leaves.
     let done = w.import(BILLING, "", &camt("Server")).await;
@@ -131,6 +141,8 @@ async fn outgoing_payments_go_to_tiny_books_as_the_person() {
 
 #[tokio::test]
 async fn without_tiny_books_the_import_works_and_says_what_is_missing() {
+    let _alone = SWITCHES.lock().await;
+    switch_off(&[]);
     let w = World::boot("down").await;
     w.server.abort();
     let _ = w.server.await;
@@ -139,4 +151,21 @@ async fn without_tiny_books_the_import_works_and_says_what_is_missing() {
     assert_eq!((done.added, done.outgoing, done.books), (1, 2, Some(PassedOn { failed: true, ..Default::default() })));
     let html = w.upload(BOTH, &camt("Server")).await;
     assert!(html.contains("1 was already there") && html.contains("could not all be passed on"), "{html}");
+}
+
+#[tokio::test]
+async fn an_org_without_it_is_not_told_that_something_failed() {
+    let _alone = SWITCHES.lock().await;
+    switch_off(&[]);
+    let w = World::boot("off").await;
+    for off in ["books", "books.bank"] {
+        switch_off(&[off]);
+        let done = w.import(BOTH, "", &camt("Server")).await;
+        assert_eq!((done.outgoing, done.books), (2, None), "{off}");
+        let html = w.upload(BOTH, &camt("Server")).await;
+        assert!(html.contains("2 outgoing payments were not stored") && !html.contains("passed on"), "{off}: {html}");
+    }
+    assert!(w.payees().await.is_empty());
+    switch_off(&[]);
+    assert_eq!(w.import(BOTH, "", &camt("Server")).await.books.unwrap().added, 2, "back again");
 }

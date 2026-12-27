@@ -323,6 +323,7 @@ bank-take-back = Put back
 bank-undo = Undo the match
 bank-undo-confirm = Undo the match? Payments that were recorded on the receipt by matching are removed again. What had been entered by hand before stays.
 bank-empty-first = This is where every payment that still lacks a receipt will be listed. Import a bank statement in Tiny Orders to begin, because the outgoing payments in it are passed on to this page when you manage receipts.
+bank-empty-no-import = This is where every payment that still lacks a receipt will be listed. The payments come from bank statements imported in Tiny Orders, and your organisation has switched that area off at the moment.
 bank-empty-open = Every payment imported so far has a receipt or needs none.
 bank-empty-matched = No payment has been matched with a receipt yet.
 bank-empty-set_aside = No payment has been taken off the list so far.

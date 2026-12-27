@@ -220,4 +220,5 @@ area-orders-recurring = Serienrechnungen
 area-orders-bank = Bankabgleich
 area-time-pay = Gehalt und Monatsabrechnung
 area-calendar-booking = Buchungsseiten
+area-books-bank = Bankabgleich
 switched-off-apps = Zur Liste der Apps (für Admins)

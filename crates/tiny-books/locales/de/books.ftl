@@ -323,6 +323,7 @@ bank-take-back = Zurückholen
 bank-undo = Zuordnung lösen
 bank-undo-confirm = Zuordnung lösen? Zahlungen, die dabei am Beleg eingetragen wurden, werden wieder entfernt. Was vorher schon von Hand eingetragen war, bleibt stehen.
 bank-empty-first = Hier stehen später alle Zahlungen, zu denen noch ein Beleg fehlt. Lies dafür in Tiny Orders einen Kontoauszug ein, denn die Ausgaben daraus werden hierher weitergegeben, wenn du Belege verwaltest.
+bank-empty-no-import = Hier stehen später alle Zahlungen, zu denen noch ein Beleg fehlt. Sie kommen aus Kontoauszügen, die in Tiny Orders eingelesen werden, und deine Organisation hat diesen Bereich zurzeit ausgeschaltet.
 bank-empty-open = Zu jeder Zahlung, die bisher eingelesen wurde, gibt es einen Beleg, oder sie braucht keinen.
 bank-empty-matched = Es wurde noch keine Zahlung einem Beleg zugeordnet.
 bank-empty-set_aside = Bisher wurde keine Zahlung aus der Liste genommen.

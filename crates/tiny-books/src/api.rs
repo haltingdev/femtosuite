@@ -68,6 +68,7 @@ async fn commands(
     if who.require_handovers().is_ok() {
         specs.push(C::go("go.handover", "/handovers", "nav-handovers"));
     }
+    specs.retain(|s| tiny_core::features::area_of_path("books", s.path()).is_none_or(|a| tiny_core::features::on(a.id)));
     Json(tiny_ui::command_list(
         "books",
         &[("en", crate::i18n::BOOKS_FTL_EN), ("de", crate::i18n::BOOKS_FTL_DE)],
