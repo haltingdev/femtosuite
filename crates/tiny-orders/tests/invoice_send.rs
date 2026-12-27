@@ -114,7 +114,7 @@ async fn invoices_go_out_through_a_crm_mailbox() {
     let (s, v) = call(reqwest::Method::POST, &format!("/invoices/{id}/send"), json!({})).await;
     assert_eq!((s, v["code"].as_str()), (400, Some("invoice-send-no-mailbox")));
     let page = http.get(format!("{base}/invoices/{id}")).send().await.unwrap().text().await.unwrap();
-    assert!(page.contains("No mailbox is set for sending yet"), "the page says why");
+    assert!(page.contains("no mailbox has been chosen for them"), "the page says why");
 
     // The settings page lists the CRM's mailboxes.
     let page = http.get(format!("{base}/settings")).send().await.unwrap().text().await.unwrap();

@@ -4,11 +4,11 @@
 {% if account.is_empty() %}
 <p class="mb-4"><a href="/settings" class="has-text-grey">&larr; {{ tr.t("settings-heading") }}</a></p>
 <h1 class="title is-4">{{ tr.t("brevo-title") }}</h1>
-<p class="mb-4">{{ tr.t("brevo-intro") }}</p>
+<p class="suite-intro">{{ tr.t("brevo-intro") }}</p>
 {% else %}
 <p class="mb-4"><a href="/settings/brevo" class="has-text-grey">&larr; {{ tr.t("brevo-title") }}</a></p>
 <h1 class="title is-4">{{ tr.t("brevo-key-change") }}</h1>
-<p class="mb-4">{{ tr.t_var("brevo-key-change-hint", "account", account.as_str()) }}</p>
+<p class="suite-intro">{{ tr.t_var("brevo-key-change-hint", "account", account.as_str()) }}</p>
 {% endif %}
 <section class="suite-panel" aria-labelledby="brevo-key-title">
   <header class="suite-panel-head">

@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}{{ tr.t("invoices-title") }} · Tiny Orders{% endblock %}
 {% block content %}
-<div class="ticket-header{% if !tiny_core::features::on("orders.sources") %} mb-3{% endif %}">
+<div class="ticket-header mb-4">
   <h1 class="title is-4">{{ tr.t("invoices-title") }}</h1>
   <div class="buttons">
     <a class="button is-light is-small" href="/reminders">{{ tr.t("reminders-action") }}{% if overdue > 0 %} <span class="tag is-rounded is-danger is-light ml-1">{{ overdue }}</span>{% endif %}</a>
@@ -11,11 +11,9 @@
     <a class="button is-link is-small" href="/invoices/new">{{ tr.t("invoice-new-action") }}</a>{% endif %}
   </div>
 </div>
-{% if tiny_core::features::on("orders.sources") %}<p class="has-text-grey is-size-7 mb-3">{{ tr.t("invoices-intro-1") }} <a href="/orders">{{ tr.t("orders-page-link") }}</a>.</p>{% endif %}
-
 {% if has_invoices %}
 {% include "_invoice_table.html" %}
 {% else %}
-{% if tiny_core::features::on("orders.sources") %}<p class="has-text-grey">{{ tr.t("invoices-empty-1") }} <a href="/orders">{{ tr.t("orders-page-link") }}</a>.</p>{% else %}<p class="has-text-grey">{{ tr.t("invoices-empty") }}</p>{% endif %}
+<section class="suite-panel"><p class="suite-empty">{% if !can_issue %}{{ tr.t("invoices-empty") }}{% else if tiny_core::features::on("orders.sources") %}{{ tr.t("invoices-empty-orders") }} <a href="/orders">{{ tr.t("invoices-empty-orders-link") }}</a>{% else %}{{ tr.t("invoices-empty-new") }}{% endif %}</p></section>
 {% endif %}
 {% endblock %}

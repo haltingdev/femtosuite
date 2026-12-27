@@ -9,7 +9,7 @@
     </div>
   </form>
   {% if too_short %}
-  <p class="suite-empty">{{ tr.t("search-too-short") }}</p>
+  <p class="suite-search-summary">{{ tr.t("search-too-short") }}</p>
   {% else %}
   <p class="suite-search-summary" role="status">{{ tr.t_var("search-summary", "count", total) }}</p>
   {% if !missing.is_empty() %}<div class="notification is-warning is-light">{{ tr.t_var("search-not-reached", "apps", missing.join(", ")) }}</div>{% endif %}

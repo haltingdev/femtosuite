@@ -2,7 +2,7 @@
 {% block title %}{{ tr.t("nav-calendars") }} · Tiny Calendar{% endblock %}
 {% block content %}
 <h1 class="title is-4">{{ tr.t("nav-calendars") }}</h1>
-<p class="has-text-grey mb-2">{{ tr.t("calendars-intro") }}</p>
+<p class="suite-intro">{{ tr.t("calendars-intro") }}</p>
 <ul class="cal-pages mb-4"><li><a href="/devices">{{ tr.t("devices-link") }}</a></li>{% if can_add %}<li><a href="/outside">{{ tr.t("outside-link") }}</a></li>{% if tiny_core::features::on("calendar.booking") %}<li><a href="/booking">{{ tr.t("booking-link") }}</a></li>{% endif %}{% endif %}</ul>
 <section class="suite-panel" aria-labelledby="list-title">
   <header class="suite-panel-head">

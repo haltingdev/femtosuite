@@ -3,13 +3,13 @@
 {% block content %}
 <p class="mb-4"><a href="/invoices" class="has-text-grey">&larr; {{ tr.t("nav-invoices") }}</a></p>
 <h1 class="title is-4">{{ tr.t("reminders-title") }}</h1>
-<p class="has-text-grey mb-3">{{ tr.t("reminders-intro") }}</p>
+<p class="suite-intro">{{ tr.t("reminders-intro") }}</p>
 {% if !bank_through.is_empty() %}<p class="mb-3">{% if can_record %}<a href="/bank">{{ bank_through }}</a>{% else %}{{ bank_through }}{% endif %}</p>{% endif %}
 {% if !notice.is_empty() %}<p class="notification is-success is-light" role="status">{{ notice }}</p>{% endif %}
 {% if !error.is_empty() %}<p class="notification is-danger is-light" role="alert">{{ error }}</p>{% endif %}
-{% if can_issue && !has_mailbox %}<p class="has-text-grey mb-3">{{ tr.t("invoice-send-no-mailbox-hint") }} <a href="/settings#sending">{{ tr.t("nav-settings") }}</a></p>{% endif %}
+{% if can_issue && !has_mailbox %}<p class="has-text-grey mb-3">{{ tr.t("invoice-send-no-mailbox-hint") }} <a href="/settings#sending">{{ tr.t("invoice-send-settings-link") }}</a></p>{% endif %}
 {% if rows.is_empty() %}
-<p class="suite-empty">{{ tr.t("reminders-empty") }}</p>
+<section class="suite-panel"><p class="suite-empty">{{ tr.t("reminders-empty") }}</p></section>
 {% else %}
 <div class="table-container">
   <table class="table is-fullwidth is-striped suite-cards">

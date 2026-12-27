@@ -2,10 +2,14 @@
 {% block title %}{{ tr.t("settings-title") }} · Tiny CRM{% endblock %}
 {% block content %}
 <h1 class="title is-4">{{ tr.t("settings-heading") }}</h1>
-<p class="mb-4"><a href="/mailboxes"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-chevron-right"/></svg>{{ tr.t("nav-mailboxes") }}</a> <span class="has-text-grey">· {% if tiny_core::features::on("crm.tickets") %}{{ tr.t("settings-mailboxes-help") }}{% else %}{{ tr.t("settings-mailboxes-help-sending") }}{% endif %}</span></p>
-{% for i in integrations %}<p class="mb-4"><a href="{{ i.path }}"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-chevron-right"/></svg>{{ tr.t(i.name_key) }}</a> <span class="has-text-grey">· {{ tr.t(i.help_key) }}</span></p>{% endfor %}
+<section class="suite-panel" aria-label="{{ tr.t("settings-more") }}">
+  <ul class="suite-links">
+    <li><a href="/mailboxes">{{ tr.t("nav-mailboxes") }}</a><p>{% if tiny_core::features::on("crm.tickets") %}{{ tr.t("settings-mailboxes-help") }}{% else %}{{ tr.t("settings-mailboxes-help-sending") }}{% endif %}</p></li>
+    {% for i in integrations %}<li><a href="{{ i.path }}">{{ tr.t(i.name_key) }}</a><p>{{ tr.t(i.help_key) }}</p></li>{% endfor %}
+  </ul>
+</section>
 {% if !error.is_empty() %}<p class="notification is-danger is-light" role="alert">{{ error }}</p>{% endif %}
-{% if !can_manage %}<p class="has-text-grey mb-4">{{ tr.t("settings-read-only") }}</p>{% endif %}
+{% if !can_manage %}<p class="suite-intro">{{ tr.t("settings-read-only") }}</p>{% endif %}
 
 {% if tiny_core::features::on("crm.tickets") %}
 <section class="suite-panel" aria-labelledby="sec-categories">

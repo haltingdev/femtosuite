@@ -2,7 +2,7 @@
 {% block title %}{{ tr.t("nav-mailboxes") }} · Tiny CRM{% endblock %}
 {% block content %}
 <h1 class="title is-4">{{ tr.t("mailboxes-heading") }}</h1>
-<p class="has-text-grey mb-4">{% if tiny_core::features::on("crm.tickets") %}{{ tr.t("mailboxes-intro") }}{% else %}{{ tr.t("mailboxes-intro-sending") }}{% endif %}</p>
+<p class="suite-intro">{% if tiny_core::features::on("crm.tickets") %}{{ tr.t("mailboxes-intro") }}{% else %}{{ tr.t("mailboxes-intro-sending") }}{% endif %}</p>
 {% if !has_key %}
 <div class="notification is-warning is-light py-2 px-3">{{ tr.t("mailboxes-no-key") }}</div>
 {% endif %}

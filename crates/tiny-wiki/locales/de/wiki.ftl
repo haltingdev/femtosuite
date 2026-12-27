@@ -9,7 +9,8 @@ crumbs-home = Wiki
 ## Start und Listen
 home-heading = Wiki
 home-recent = Zuletzt geändert
-home-empty = Noch keine Seiten. Fang mit „Neue Seite“ an.
+home-empty = Es gibt noch keine Seiten. Die erste schreibst du mit „Neue Seite“.
+home-tree-empty = Hier stehen später alle Seiten mit ihren Unterseiten.
 home-missing = Gewünschte Seiten
 home-missing-hint = Seiten, auf die mit [[Titel]] verlinkt wird, die es aber noch nicht gibt.
 linked-from-count = { $count ->

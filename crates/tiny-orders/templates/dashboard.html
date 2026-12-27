@@ -56,7 +56,7 @@
   </table>
 </div>
 {% else %}
-<p class="has-text-grey">{{ tr.t("dashboard-empty") }}{% if can_manage_sources %} <a href="/sources">{{ tr.t("dashboard-empty-configure") }}</a> {{ tr.t("dashboard-empty-fetch-or-push") }} <a href="/orders">{{ tr.t("dashboard-empty-sync") }}</a>.{% endif %}</p>
+<p class="has-text-grey">{{ tr.t("orders-empty") }}{% if can_manage_sources %} <a href="/sources">{{ tr.t("orders-empty-link") }}</a>{% endif %}</p>
 {% endif %}
 </div>
 </section>
@@ -68,6 +68,6 @@
 </div>
 </section>
 {% else %}
-<p class="suite-empty">{{ tr.t("invoices-empty") }}</p>
+<section class="suite-panel"><p class="suite-empty">{{ tr.t("invoices-empty") }}</p></section>
 {% endif %}
 {% endblock %}

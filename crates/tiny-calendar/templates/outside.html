@@ -4,7 +4,7 @@
 <p class="mb-4"><a href="/calendars" class="has-text-grey">&larr; {{ tr.t("nav-calendars") }}</a></p>
 <h1 class="title is-4">{{ tr.t("outside-title") }}</h1>
 {% if !failed.is_empty() %}<p class="notification is-danger is-light py-2 px-3" role="alert">{{ failed }}</p>{% else if connected %}<p class="notification is-success is-light py-2 px-3" role="status">{{ tr.t("outside-connected") }}</p>{% endif %}
-<p class="has-text-grey cal-outside-intro">{{ tr.t("outside-intro") }}</p>
+<p class="suite-intro">{{ tr.t("outside-intro") }}</p>
 {% if !rows.is_empty() %}
 <section class="suite-panel" id="connected" aria-labelledby="connected-title">
   <header class="suite-panel-head"><h2 class="suite-panel-title" id="connected-title">{{ tr.t("outside-yours") }}</h2><span class="suite-panel-meta">{{ rows.len() }}</span></header>

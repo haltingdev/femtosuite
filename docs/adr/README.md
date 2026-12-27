@@ -119,3 +119,4 @@ is then marked done.
 | 96 | [Booking pages: free times and nothing else, in the person's own calendar](0096-booking-pages.md) | accepted |
 | 97 | [An admin switches off the apps the org doesn't use](0097-switching-apps-off.md) | accepted |
 | 98 | [Outgoing payments go to tiny-books and find their receipts there](0098-outgoing-payments-find-their-receipts.md) | accepted |
+| 100 | [Page intros and empty lists: one look, whole sentences, a way on](0100-page-intros-and-empty-lists.md) | accepted |

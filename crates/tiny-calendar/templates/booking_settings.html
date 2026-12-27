@@ -4,7 +4,7 @@
 <p class="mb-4"><a href="/calendars" class="has-text-grey">&larr; {{ tr.t("nav-calendars") }}</a></p>
 <h1 class="title is-4">{{ tr.t("booking-title") }}</h1>
 {% if saved %}<p class="notification is-success is-light py-2 px-3" role="status">{{ tr.t("booking-saved") }}</p>{% endif %}
-<p class="has-text-grey cal-outside-intro">{{ tr.t("booking-intro") }}</p>
+<p class="suite-intro">{{ tr.t("booking-intro") }}</p>
 <section class="suite-panel" aria-label="{{ tr.t("booking-title") }}">
   <form method="post" action="/booking" class="cal-form">
     {% if !error.is_empty() %}<p class="notification is-danger is-light py-2 px-3 mb-0" role="alert">{{ error }}</p>{% endif %}

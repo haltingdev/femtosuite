@@ -5,7 +5,7 @@
 {% if !error.is_empty() %}
 <div class="notification is-warning is-light py-3 px-4" role="alert"><p class="mail-prose">{{ error }}</p></div>
 {% else %}
-<p class="has-text-grey mb-4 mail-prose">{{ tr.t("addresses-intro") }}</p>
+<p class="suite-intro">{{ tr.t("addresses-intro") }}</p>
 {% if !offer.ends.is_empty() %}<div class="notification is-warning is-light py-3 px-4" role="note"><p class="mail-prose">{{ offer.ends }}</p></div>{% endif %}
 <section class="suite-panel" aria-labelledby="list-title">
   <header class="suite-panel-head">

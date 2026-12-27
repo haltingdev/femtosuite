@@ -2,7 +2,7 @@
 {% block title %}{{ tr.t("nav-import") }} · Tiny Calendar{% endblock %}
 {% block content %}
 <h1 class="title is-4">{{ tr.t("import-heading") }}</h1>
-<p class="has-text-grey mb-4">{{ tr.t("import-intro") }}</p>
+<p class="suite-intro">{{ tr.t("import-intro") }}</p>
 <section class="suite-panel" aria-label="{{ tr.t("import-heading") }}">
   {% if calendars.is_empty() %}
   <p class="suite-empty">{{ tr.t("import-nowhere") }}</p>

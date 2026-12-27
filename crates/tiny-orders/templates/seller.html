@@ -2,7 +2,7 @@
 {% block title %}{{ tr.t("suite-settings-heading") }} · Tiny Orders{% endblock %}
 {% block content %}
 {{ head|safe }}
-<p class="has-text-grey mb-3 invoice-note">{{ tr.t("seller-intro") }}</p>
+<p class="suite-intro invoice-note">{{ tr.t("seller-intro") }}</p>
 {% if rates_link %}<p class="mb-3"><a href="/settings/rates">{{ tr.t("rates-nav") }}</a></p>{% endif %}
 {% if has_error %}<p class="notification is-danger is-light" role="alert">{{ error }}</p>{% endif %}
 {% if editable %}

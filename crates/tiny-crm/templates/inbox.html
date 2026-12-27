@@ -2,7 +2,7 @@
 {% block title %}{{ tr.t("inbox-title") }} · Tiny CRM{% endblock %}
 {% block content %}
 <h1 class="title is-4">{{ tr.t("inbox-heading") }}</h1>
-<p class="has-text-grey mb-4">{{ tr.t("inbox-intro") }}</p>
+<p class="suite-intro">{{ tr.t("inbox-intro") }}</p>
 
 {% if !notice.is_empty() %}<p class="notification is-success is-light" role="status">{{ notice }}</p>{% endif %}
 {% if !error.is_empty() %}<p class="notification is-danger is-light" role="alert">{{ error }}</p>{% endif %}

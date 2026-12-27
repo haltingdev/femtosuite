@@ -236,7 +236,7 @@
     <div class="buttons mt-2"><button class="button is-link" type="submit">{% if sends.is_empty() %}{{ tr.t("invoice-send-button") }}{% else %}{{ tr.t("invoice-send-again") }}{% endif %}</button></div>
   </form>
   {% else %}
-  <p class="has-text-grey">{{ tr.t("invoice-send-no-mailbox-hint") }} <a href="/settings#sending">{{ tr.t("nav-settings") }}</a></p>
+  <p class="has-text-grey">{{ tr.t("invoice-send-no-mailbox-hint") }} <a href="/settings#sending">{{ tr.t("invoice-send-settings-link") }}</a></p>
   {% endif %}
   {% endif %}
   {% include "_send_log.html" %}

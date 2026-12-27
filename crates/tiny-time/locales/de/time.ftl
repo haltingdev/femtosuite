@@ -86,7 +86,7 @@ filter-everyone = Alle Personen
 
 approvals-heading = Freigaben
 approvals-empty = Keine Woche wartet auf Freigabe.
-approvals-off = Die Freigabe ist ausgeschaltet: eingereichte Wochen gelten sofort als freigegeben. Admins schalten sie in den Einstellungen ein.
+approvals-off = Die Freigabe ist ausgeschaltet, deshalb gelten eingereichte Wochen sofort als freigegeben. Admins können sie in den Einstellungen einschalten.
 approvals-approve = Freigeben
 approvals-return = Zurückgeben
 approvals-note = Hinweis für die Person
@@ -149,7 +149,7 @@ month-next = Nächster Monat
 month-open = Offen
 month-closed = Abgeschlossen
 month-closed-by = Abgeschlossen von { $by } am { $at }.
-month-open-hint = Der Monat ist noch offen: Stunden zählen, sobald ihre Woche eingereicht ist (bzw. freigegeben, wenn die Freigabe an ist), und das Soll läuft bis heute.
+month-open-hint = Der Monat ist noch offen. Stunden zählen, sobald ihre Woche eingereicht oder, falls ihr mit Freigaben arbeitet, freigegeben ist, und das Soll läuft bis heute.
 month-close = Monat abschließen
 month-close-hint = Sperrt Stunden und Abwesenheiten des Monats und bewahrt diese Abrechnung auf.
 month-close-force = Trotzdem abschließen, ohne die noch nicht zählenden Stunden

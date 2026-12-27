@@ -2,7 +2,7 @@
 {% block title %}{{ tr.t("rates-title") }} · Tiny Orders{% endblock %}
 {% block content %}
 {{ head|safe }}
-<p class="has-text-grey mb-3 invoice-note">{{ tr.t("rates-intro") }}</p>
+<p class="suite-intro invoice-note">{{ tr.t("rates-intro") }}</p>
 {% if has_error %}<p class="notification is-danger is-light" role="alert">{{ error }}</p>{% endif %}
 
 <section class="suite-panel" id="services" aria-labelledby="sec-services">

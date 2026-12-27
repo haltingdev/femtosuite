@@ -459,3 +459,15 @@ The suite's dates have no box and no colour, only an icon, so that they stay beh
 | No way back to the free times | cancelled appointment | a link to book a new one |
 
 **Added on 2026-12-27 (searching for a record to link):** the event and the new event, against a running tiny-crm and tiny-projects. `impeccable detect` (4.13.16) at 1280x800 and 390x844 found only the kept *hard-offset-shadow*. By hand: the frame of the focused field covered its label, and the edge of the list cut off the shadow of the button below it, which was also out of reach after many results. All three are fixed.
+
+**Added on 2026-12-27 (ADR 100):** the main pages of all apps without data, in German at desktop size, two of them at phone size. By hand, without `impeccable`:
+
+| Finding | Where | Fix |
+| --- | --- | --- |
+| Empty lists on the bare page, indented against the title | invoices, quotes, recurring invoices, reminders, bank matching | inside a panel |
+| The intro stuck to the buttons above it | invoices | it is part of the empty list now |
+| Intros nearer to the panel than to their title, in three sizes | all apps | one class, `.suite-intro` |
+| Sentences glued together from fragments, with "upsert" and field names | orders, order sources, dashboard of tiny-orders | written anew, links of their own |
+| "You create one on the Invoices page", on that page | invoices without order sources | says which button to use |
+| A hint stuck to the panel head | approvals | room above it |
+| A double gap between hint and empty text | ticket categories, handover, files | one gap |

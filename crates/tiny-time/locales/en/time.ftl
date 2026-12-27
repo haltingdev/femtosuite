@@ -86,7 +86,7 @@ filter-everyone = Everyone
 
 approvals-heading = Approvals
 approvals-empty = No weeks are waiting for approval.
-approvals-off = Approval is switched off: submitted weeks are approved right away. Admins switch it on in the settings.
+approvals-off = Approval is switched off, so submitted weeks count as approved right away. Admins can switch it on in the settings.
 approvals-approve = Approve
 approvals-return = Send back
 approvals-note = Note for the person
@@ -149,7 +149,7 @@ month-next = Next month
 month-open = Open
 month-closed = Closed
 month-closed-by = Closed by { $by } on { $at }.
-month-open-hint = The month is still open: hours count once their week is submitted (or approved, when approval is on), and the target runs up to today.
+month-open-hint = The month is still open. Hours count once their week is submitted or, if you use approvals, approved, and the target runs up to today.
 month-close = Close month
 month-close-hint = Locks the month's hours and absences and keeps this statement.
 month-close-force = Close anyway, without the hours that don't count yet

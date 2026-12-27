@@ -2,7 +2,7 @@
 {% block title %}{{ tr.t("trash-heading") }} · Tiny Wiki{% endblock %}
 {% block content %}
 <h1 class="title is-4">{{ tr.t("trash-heading") }}</h1>
-<p class="wiki-hint">{{ tr.t_var("trash-explained", "days", days) }}</p>
+<p class="suite-intro">{{ tr.t_var("trash-explained", "days", days) }}</p>
 <section class="suite-panel" aria-labelledby="sec-trash">
   <header class="suite-panel-head"><h2 class="suite-panel-title" id="sec-trash">{{ tr.t("trash-pages") }}</h2><span class="suite-panel-meta">{{ rows.len() }}</span></header>
   {% if rows.is_empty() %}

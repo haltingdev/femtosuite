@@ -9,7 +9,8 @@ crumbs-home = Wiki
 ## Home and lists
 home-heading = Wiki
 home-recent = Recently changed
-home-empty = No pages yet. Start with "New page".
+home-empty = There are no pages yet. You write the first one with “New page”.
+home-tree-empty = All pages will be listed here with their subpages.
 home-missing = Wanted pages
 home-missing-hint = Pages that are linked with [[Title]] but don't exist yet.
 linked-from-count = { $count ->

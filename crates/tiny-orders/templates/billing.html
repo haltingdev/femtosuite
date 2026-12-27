@@ -3,7 +3,7 @@
 {% block content %}
 <p class="mb-4"><a href="/invoices" class="has-text-grey">&larr; {{ tr.t("nav-invoices") }}</a></p>
 <h1 class="title is-4">{{ tr.t("billing-title") }}</h1>
-<p class="has-text-grey mb-3 invoice-note">{{ tr.t("billing-intro") }}</p>
+<p class="suite-intro invoice-note">{{ tr.t("billing-intro") }}</p>
 {% if has_error %}<p class="notification is-danger is-light" role="alert">{{ error }}</p>{% endif %}
 
 <section class="suite-panel" aria-labelledby="sec-run">

@@ -138,7 +138,7 @@ command-admin-groups-keywords = Gruppen, Berechtigungen, Rechte
 
 # Organisation (Plan settings.md, Schritt 2)
 admin-organization = Organisation
-org-intro = Name, Sprache, Zeitzone und Währung für die ganze Organisation. Sprache und Zeitzone kann trotzdem jede Person in ihren Einstellungen selbst wählen.
+org-intro = Name, Sprache, Zeitzone und Währung gelten für die ganze Organisation. Sprache und Zeitzone kann trotzdem jede Person in ihren Einstellungen selbst wählen.
 org-from-env = Hier ist noch nichts gespeichert: Die Werte stammen aus der Konfiguration des Servers.
 org-display-name = Name
 org-display-name-help = Steht neben dem Namen jeder App und auf der Anmeldeseite, etwa „Beispielverein e.V.“.

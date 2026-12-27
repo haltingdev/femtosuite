@@ -2,17 +2,11 @@
 {% block title %}{{ tr.t("orders-title") }} · Tiny Orders{% endblock %}
 {% block content %}
 <h1 class="title is-4">{{ tr.t("orders-title") }}</h1>
-{% if can_manage_sources %}<p class="has-text-grey is-size-7 mb-3">{{ tr.t("orders-intro-1") }} <a href="/sources">{{ tr.t("orders-intro-link") }}</a> {{ tr.t("orders-intro-2") }}</p>{% endif %}
+<p class="suite-intro">{{ tr.t("orders-intro") }}{% if can_manage_sources && has_orders %} <a href="/sources">{{ tr.t("orders-intro-link") }}</a>{% endif %}</p>
 
 {% if flash.show %}
 <div class="notification {% if flash.is_error %}is-danger is-light{% else %}is-success is-light{% endif %} py-2 px-3">
   {{ flash.message }}
-</div>
-{% endif %}
-
-{% if !has_fetch_sources && can_manage_sources %}
-<div class="notification is-warning is-light py-2 px-3">
-  {{ tr.t("orders-no-fetch-1") }} <a href="/sources">{{ tr.t("orders-no-fetch-add") }}</a> {{ tr.t("orders-no-fetch-2") }}
 </div>
 {% endif %}
 
@@ -39,7 +33,7 @@
     </table>
   </div>
   {% else %}
-  <p class="suite-empty">{{ tr.t("orders-empty") }}</p>
+  <p class="suite-empty">{{ tr.t("orders-empty") }}{% if can_manage_sources %} <a href="/sources">{{ tr.t("orders-empty-link") }}</a>{% endif %}</p>
   {% endif %}
 </section>
 {% endblock %}

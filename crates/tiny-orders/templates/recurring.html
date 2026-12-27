@@ -2,14 +2,14 @@
 {% block title %}{{ tr.t("recurring-title") }} · Tiny Orders{% endblock %}
 {% block content %}
 <p class="mb-4"><a href="/invoices" class="has-text-grey">&larr; {{ tr.t("nav-invoices") }}</a></p>
-<div class="ticket-header mb-4">
+<div class="ticket-header">
   <h1 class="title is-4">{{ tr.t("recurring-title") }}</h1>
   {% if can_issue && !rows.is_empty() %}<form method="post" action="/web/recurring/run"><button class="button is-light is-small" type="submit">{{ tr.t("recurring-run") }}</button></form>{% endif %}
 </div>
-<p class="has-text-grey mb-4">{{ tr.t("recurring-intro") }}</p>
+<p class="suite-intro">{{ tr.t("recurring-intro") }}</p>
 {% if !notice.is_empty() %}<p class="notification is-success is-light" role="status">{{ notice }}</p>{% endif %}
 {% if rows.is_empty() %}
-<p class="suite-empty">{{ tr.t("recurring-empty") }}</p>
+<section class="suite-panel"><p class="suite-empty">{{ tr.t("recurring-empty") }}</p></section>
 {% else %}
 <div class="table-container">
   <table class="table is-fullwidth is-striped is-hoverable suite-cards">

@@ -36,7 +36,6 @@ source-add = Add source
 source-edit-action = Edit source
 source-delete-action = Delete source
 order-view-action = View order
-orders-page-link = orders page
 
 # Dashboard
 dashboard-title = Dashboard
@@ -46,23 +45,16 @@ dashboard-stat-open-invoices = Open invoices
 dashboard-stat-outstanding = Outstanding
 dashboard-recent-orders = Recent orders
 dashboard-recent-invoices = Recent invoices
-dashboard-empty = No orders yet.
-dashboard-empty-configure = Configure an order source
-dashboard-empty-fetch-or-push = (fetch or push), then
-dashboard-empty-sync = sync
 
 # Orders page
 orders-title = Orders
-orders-intro-1 = Orders arrive from configured
-orders-intro-link = sources
-orders-intro-2 = — fetched from external APIs or pushed by external systems — and are read-only here; re-syncing overwrites local copies.
-orders-no-fetch-1 = No fetch sources configured —
-orders-no-fetch-add = add a source
-orders-no-fetch-2 = to pull orders from an external API, or give an external system an ingest endpoint to push orders to.
+orders-intro = Orders come from your shop or another system. You can look at them here but not change them, because the next sync overwrites the copy in this app.
+orders-intro-link = Manage the order sources
 orders-all = All orders
 orders-sync-all = Sync all fetch sources
 orders-sync-title = Pulls {$url} from every enabled fetch source
-orders-empty = No orders yet.
+orders-empty = There are no orders yet. They appear here as soon as one of your order sources delivers them.
+orders-empty-link = Set up the order sources
 
 # Order detail
 order-heading = Order {$id}
@@ -79,9 +71,10 @@ order-create-invoice = Create invoice for this order
 
 # Invoices page
 invoices-title = Invoices
-invoices-intro-1 = Start an invoice from an order with its “invoice” action on the
-invoices-empty-1 = No invoices yet. Create one from an order on the
-invoices-empty = There are no invoices yet. You create one on the “Invoices” page.
+invoices-empty = There are no invoices yet.
+invoices-empty-new = There are no invoices yet. You write one with “New invoice”, and it stays a draft until you issue it.
+invoices-empty-orders = There are no invoices yet. You start one from its order, or with “New invoice” if it doesn't belong to an order.
+invoices-empty-orders-link = Go to the orders
 
 # Invoice edit
 invoice-delete-confirm = Delete this draft invoice?
@@ -89,17 +82,9 @@ invoice-delete-draft = Delete draft invoice
 
 # Sources page
 sources-heading = Order sources
-sources-intro-a = Orders arrive from external systems in two ways:
-sources-intro-fetch = fetch
-sources-intro-fetch-desc = — this app pulls
-sources-intro-on-demand = on demand;
-sources-intro-push = push
-sources-intro-push-desc = — the external system POSTs orders to the source's ingest endpoint with its ingest token.
-sources-intro-upsert = Both upsert by
-sources-intro-match = and match customers to CRM contacts by email.
-sources-intro-readonly = Orders are read-only here.
+sources-intro = An order source is a shop or another system that your orders come from. This app either fetches them from there when you sync, or the other system sends them here itself. An order that arrives twice is updated instead of added again, and customers are matched to the contacts in the CRM by their email address.
 sources-all = All sources
-sources-empty = No sources yet. Add one to fetch orders from an external API, or to give an external system an ingest endpoint to push orders to.
+sources-empty = There are no sources yet. Add one to fetch orders from another system, or to get an address that the other system can send its orders to.
 source-enabled = enabled
 source-disabled = disabled
 source-sync-now = Sync now
@@ -272,7 +257,7 @@ line-tax-exempt = exempt
 
 # Seller settings (ADR 40)
 nav-settings = Settings
-seller-intro = What every invoice says about us. Issuing an invoice needs the name, the address, a VAT ID or tax number, the email, the phone and the IBAN.
+seller-intro = These details appear on every invoice. Before you can issue one, the name, the address, a VAT ID or tax number, the email, the phone and the IBAN have to be filled in.
 seller-company-heading = Company and address
 seller-tax-heading = Tax
 seller-bank-heading = Bank and payment
@@ -437,7 +422,8 @@ invoice-send-xml = Also attach the XRechnung XML
 invoice-send-help = The PDF always goes along; it carries the e-invoice. Public-sector buyers usually want the XML as well.
 invoice-send-button = Send by email
 invoice-send-again = Send again
-invoice-send-no-mailbox-hint = No mailbox is set for sending yet. Pick one here:
+invoice-send-no-mailbox-hint = Mails can't be sent from here yet, because no mailbox has been chosen for them.
+invoice-send-settings-link = Choose a mailbox in the settings
 invoice-send-when = When
 invoice-send-result = Result
 invoice-send-ok = sent
@@ -461,7 +447,7 @@ command-invoice-new-keywords = invoice, add invoice, bill
 rates-title = Rates
 rates-nav = Service types and rates
 rates-nav-seller = Seller and sending
-rates-intro = What customers pay per hour or unit, by kind of work. The most specific rate wins: customer and project, then customer, then service type, then the general rate. A new price is a new rate from a later date, so invoices keep the price they had.
+rates-intro = Here you set what customers pay per hour or unit, depending on the kind of work. The most specific rate always wins, so a rate for a customer and project comes first, then one for the customer, then one for the service type and finally the general rate. A new price is a new rate from a later date, which is why invoices keep the price they had.
 rates-save = Save
 services-heading = Service types
 services-none = No service types yet. Add the kinds of work you bill at different prices, such as consulting or travel time.
@@ -577,7 +563,7 @@ billing-entries-fixed = lines can't take other time entries; run a new billing f
 # Payment reminders (plan reminders-recurring.md, R1, R2)
 reminders-title = Reminders
 reminders-action = Reminders
-reminders-intro = Issued invoices past their due date with an amount still open. You send each level yourself: first the payment reminder, then the 1st and 2nd dunning notice. Each mail names the open amount and a new deadline 7 days out; the invoice PDF is attached.
+reminders-intro = This page lists the issued invoices that are past their due date and still have an amount open. You send each level yourself, starting with the payment reminder and followed by the 1st and 2nd dunning notice. Each mail names the open amount and a new deadline 7 days out, and the invoice is attached as a PDF.
 reminders-empty = No overdue invoices.
 reminders-open = Open
 reminders-last-heading = Last sent
@@ -611,7 +597,7 @@ reminder-mail-settled = If you have paid in the meantime, please disregard this 
 recurring-title = Recurring invoices
 recurring-action = Recurring
 recurring-intro = A series repeats an invoice every month, quarter or year. On the day, tiny-orders drafts it by itself; you check the draft and issue it. A series starts on an invoice's page with “Repeat as a series”.
-recurring-empty = No series yet. Open an invoice and choose “Repeat as a series”.
+recurring-empty = There are no series yet. You start the first one on the page of an invoice.
 recurring-run = Draft due invoices now
 recurring-drafted = { $count ->
     [0] Nothing due, no draft made.
@@ -688,9 +674,9 @@ bank-view-open = To do
 bank-view-matched = Assigned
 bank-view-set-aside = Set aside
 bank-more = Only { $count } payments per section are shown. The rest follow once these are done.
-bank-empty-first = Import a statement to see which invoices were paid.
-bank-empty-open = Every payment is assigned.
-bank-empty-view = Nothing here.
+bank-empty-first = No statement has been imported yet. Once you import one, you see here which invoices were paid.
+bank-empty-open = Every payment is assigned, so there is nothing left to do here.
+bank-empty-view = There are no payments in this view.
 bank-sure = Sure matches
 bank-sure-help = Invoice number and amount fit
 bank-likely = Please check
@@ -846,8 +832,9 @@ bank-field-payee = Payee (for refunds)
 
 # Quotes (ADR 64)
 nav-quotes = Quotes
-quotes-empty = No quotes yet. You write a quote with the same lines as an invoice. Once the customer says yes, it becomes the invoice draft.
-quotes-empty-view = No quotes here right now.
+quotes-empty = There are no quotes yet. You write a quote with the same lines as an invoice, and once the customer says yes, it becomes the invoice draft.
+quotes-empty-reader = There are no quotes yet.
+quotes-empty-view = There are no quotes in this view.
 quotes-open-sum = Open and still valid:
 quotes-view-current = Current
 quotes-view-draft = Drafts

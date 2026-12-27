@@ -33,7 +33,7 @@
 
 {% if view == "open" %}
 {% if sure.is_empty() && likely.is_empty() && unclear.is_empty() %}
-<p class="suite-empty">{% if through.is_empty() %}{{ tr.t("bank-empty-first") }}{% else %}{{ tr.t("bank-empty-open") }}{% endif %}</p>
+<section class="suite-panel"><p class="suite-empty">{% if through.is_empty() %}{{ tr.t("bank-empty-first") }}{% else %}{{ tr.t("bank-empty-open") }}{% endif %}</p></section>
 {% endif %}
 {% if !sure.is_empty() %}
 <section class="suite-panel" aria-labelledby="sec-sure">
@@ -84,7 +84,7 @@
 {% endif %}
 <datalist id="bank-invoices">{% for i in open_invoices %}<option value="{{ i.number }}">{{ i.label }}</option>{% endfor %}</datalist>
 {% else if rows.is_empty() %}
-<p class="suite-empty">{{ tr.t("bank-empty-view") }}</p>
+<section class="suite-panel"><p class="suite-empty">{{ tr.t("bank-empty-view") }}</p></section>
 {% else %}
 <section class="suite-panel" aria-label="{{ tr.t("bank-title") }}">
 <div class="suite-panel-body is-flush">

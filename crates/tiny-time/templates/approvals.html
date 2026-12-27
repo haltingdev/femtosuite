@@ -3,7 +3,7 @@
 {% block content %}
 <section class="suite-panel time-panel" aria-labelledby="approvals-heading">
   <header class="suite-panel-head"><h1 class="suite-panel-title" id="approvals-heading">{{ tr.t("approvals-heading") }}</h1></header>
-  {% if !approval_required %}<p class="time-hint">{{ tr.t("approvals-off") }}</p>{% endif %}
+  {% if !approval_required %}<p class="time-hint time-hint-top">{{ tr.t("approvals-off") }}</p>{% endif %}
   {% for w in pending %}
   <article class="time-week-card">
     <header><strong>{{ w.person }}</strong> <span class="time-muted">{{ w.range }}</span> <span class="time-week-total">{{ w.total }}</span></header>

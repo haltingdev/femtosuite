@@ -2,7 +2,7 @@
 {% block title %}{{ tr.t("nav-invitations") }} · Tiny Calendar{% endblock %}
 {% block content %}
 <h1 class="title is-4">{{ tr.t("nav-invitations") }}</h1>
-<p class="has-text-grey mb-4">{{ tr.t("invitations-intro") }}</p>
+<p class="suite-intro">{{ tr.t("invitations-intro") }}</p>
 <section class="suite-panel" aria-label="{{ tr.t("nav-invitations") }}">
   {% if rows.is_empty() %}
   <p class="suite-empty">{{ tr.t("invitations-empty") }}</p>

@@ -36,7 +36,6 @@ source-add = Quelle hinzufügen
 source-edit-action = Quelle bearbeiten
 source-delete-action = Quelle löschen
 order-view-action = Bestellung ansehen
-orders-page-link = Bestellübersicht
 
 # Dashboard
 dashboard-title = Dashboard
@@ -46,23 +45,16 @@ dashboard-stat-open-invoices = Offene Rechnungen
 dashboard-stat-outstanding = Ausstehend
 dashboard-recent-orders = Letzte Bestellungen
 dashboard-recent-invoices = Letzte Rechnungen
-dashboard-empty = Noch keine Bestellungen.
-dashboard-empty-configure = Bestellquelle konfigurieren
-dashboard-empty-fetch-or-push = (Abruf oder Push), dann
-dashboard-empty-sync = synchronisieren
 
 # Bestellungsseite
 orders-title = Bestellungen
-orders-intro-1 = Bestellungen kommen aus konfigurierten
-orders-intro-link = Quellen
-orders-intro-2 = — von externen APIs abgerufen oder von externen Systemen gepusht — und sind hier schreibgeschützt; erneutes Synchronisieren überschreibt lokale Kopien.
-orders-no-fetch-1 = Keine Abruf-Quellen konfiguriert —
-orders-no-fetch-add = füge eine Quelle hinzu
-orders-no-fetch-2 = um Bestellungen von einer externen API abzurufen, oder gib einem externen System einen Ingest-Endpunkt, an den es Bestellungen pushen kann.
+orders-intro = Bestellungen kommen aus deinem Shop oder einem anderen System. Du kannst sie hier ansehen, aber nicht ändern, weil der nächste Abgleich die Kopie in dieser App überschreibt.
+orders-intro-link = Bestellquellen verwalten
 orders-all = Alle Bestellungen
 orders-sync-all = Quellen synchronisieren
 orders-sync-title = Ruft {$url} von jeder aktivierten Abruf-Quelle ab
-orders-empty = Noch keine Bestellungen.
+orders-empty = Es gibt noch keine Bestellungen. Sie erscheinen hier, sobald eine deiner Bestellquellen welche liefert.
+orders-empty-link = Bestellquellen einrichten
 
 # Bestelldetail
 order-heading = Bestellung {$id}
@@ -79,9 +71,10 @@ order-create-invoice = Rechnung erstellen
 
 # Rechnungsseite
 invoices-title = Rechnungen
-invoices-intro-1 = Starte eine Rechnung aus einer Bestellung mit ihrer „Rechnung“-Aktion auf der
-invoices-empty-1 = Noch keine Rechnungen. Erstelle eine aus einer Bestellung auf der
-invoices-empty = Es gibt noch keine Rechnungen. Eine neue legst du auf der Seite „Rechnungen“ an.
+invoices-empty = Es gibt noch keine Rechnungen.
+invoices-empty-new = Es gibt noch keine Rechnungen. Du schreibst eine mit „Neue Rechnung“, und sie bleibt ein Entwurf, bis du sie stellst.
+invoices-empty-orders = Es gibt noch keine Rechnungen. Du startest eine aus ihrer Bestellung oder mit „Neue Rechnung“, wenn sie zu keiner Bestellung gehört.
+invoices-empty-orders-link = Zu den Bestellungen
 
 # Rechnungsbearbeitung
 invoice-delete-confirm = Diesen Rechnungsentwurf löschen?
@@ -89,17 +82,9 @@ invoice-delete-draft = Rechnungsentwurf löschen
 
 # Quellen-Seite
 sources-heading = Bestellquellen
-sources-intro-a = Bestellungen kommen auf zwei Wegen aus externen Systemen:
-sources-intro-fetch = Abruf
-sources-intro-fetch-desc = — diese App ruft
-sources-intro-on-demand = bei Bedarf ab;
-sources-intro-push = Push
-sources-intro-push-desc = — das externe System POSTet Bestellungen mit seinem Ingest-Token an den Ingest-Endpunkt der Quelle.
-sources-intro-upsert = Beide machen ein Upsert anhand von
-sources-intro-match = und ordnen Kunden per E-Mail CRM-Kontakten zu.
-sources-intro-readonly = Bestellungen sind hier schreibgeschützt.
+sources-intro = Eine Bestellquelle ist ein Shop oder ein anderes System, aus dem deine Bestellungen kommen. Entweder ruft diese App sie dort beim Synchronisieren ab, oder das andere System schickt sie selbst hierher. Kommt eine Bestellung zweimal an, wird sie aktualisiert und nicht doppelt angelegt, und Kunden werden über ihre E-Mail-Adresse den Kontakten im CRM zugeordnet.
 sources-all = Alle Quellen
-sources-empty = Noch keine Quellen. Füge eine hinzu, um Bestellungen von einer externen API abzurufen, oder um einem externen System einen Ingest-Endpunkt zum Pushen von Bestellungen zu geben.
+sources-empty = Es gibt noch keine Quellen. Füge eine hinzu, um Bestellungen aus einem anderen System abzurufen oder um eine Adresse zu bekommen, an die das andere System seine Bestellungen schicken kann.
 source-enabled = aktiviert
 source-disabled = deaktiviert
 source-sync-now = Jetzt synchronisieren
@@ -272,7 +257,7 @@ line-tax-exempt = steuerfrei
 
 # Rechnungssteller (ADR 40)
 nav-settings = Einstellungen
-seller-intro = Was auf jeder Rechnung über uns steht. Zum Stellen einer Rechnung braucht es Namen, Anschrift, USt-IdNr. oder Steuernummer, E-Mail, Telefon und IBAN.
+seller-intro = Diese Angaben stehen auf jeder Rechnung. Bevor du eine stellen kannst, müssen Name, Anschrift, USt-IdNr. oder Steuernummer, E-Mail, Telefon und IBAN ausgefüllt sein.
 seller-company-heading = Firma und Anschrift
 seller-tax-heading = Steuer
 seller-bank-heading = Bank und Zahlung
@@ -437,7 +422,8 @@ invoice-send-xml = XRechnung-XML zusätzlich anhängen
 invoice-send-help = Das PDF geht immer mit; es enthält die E-Rechnung. Öffentliche Auftraggeber wollen meist auch das XML.
 invoice-send-button = Per E-Mail senden
 invoice-send-again = Erneut senden
-invoice-send-no-mailbox-hint = Zum Senden ist noch kein Postfach gewählt. Das geht hier:
+invoice-send-no-mailbox-hint = Von hier lassen sich noch keine Mails senden, weil dafür kein Postfach gewählt ist.
+invoice-send-settings-link = Postfach in den Einstellungen wählen
 invoice-send-when = Wann
 invoice-send-result = Ergebnis
 invoice-send-ok = gesendet
@@ -461,7 +447,7 @@ command-invoice-new-keywords = Rechnung, Rechnung schreiben, Rechnung anlegen
 rates-title = Preise
 rates-nav = Leistungsarten und Preise
 rates-nav-seller = Absender und Versand
-rates-intro = Was Kunden pro Stunde oder Einheit zahlen, je nach Art der Arbeit. Der genaueste Preis gilt: Kunde und Projekt, dann Kunde, dann Leistungsart, dann der allgemeine Preis. Ein neuer Preis ist ein neuer Eintrag ab einem späteren Datum, so behalten Rechnungen ihren Preis.
+rates-intro = Hier legst du fest, was Kunden pro Stunde oder Einheit zahlen, je nach Art der Arbeit. Es gilt immer der genaueste Preis, also zuerst der für Kunde und Projekt, dann der für den Kunden, dann der für die Leistungsart und zuletzt der allgemeine Preis. Ein neuer Preis ist ein neuer Eintrag ab einem späteren Datum, deshalb behalten Rechnungen ihren Preis.
 rates-save = Speichern
 services-heading = Leistungsarten
 services-none = Noch keine Leistungsarten. Leg die Arten von Arbeit an, die du unterschiedlich berechnest, etwa Beratung oder Fahrzeit.
@@ -577,7 +563,7 @@ billing-entries-fixed = Positionen können keine anderen Zeiteinträge aufnehmen
 # Zahlungserinnerungen und Mahnungen (Plan reminders-recurring.md, R1, R2)
 reminders-title = Mahnungen
 reminders-action = Mahnungen
-reminders-intro = Gestellte Rechnungen, deren Fälligkeit vorbei ist und auf denen noch etwas offen ist. Jede Stufe sendest du selbst: erst die Zahlungserinnerung, dann die 1. und 2. Mahnung. Jede Mail nennt den offenen Betrag und eine neue Frist von 7 Tagen; das Rechnungs-PDF hängt an.
+reminders-intro = Hier stehen die gestellten Rechnungen, deren Fälligkeit vorbei ist und auf denen noch ein Betrag offen ist. Jede Stufe sendest du selbst, zuerst die Zahlungserinnerung und danach die 1. und die 2. Mahnung. Jede Mail nennt den offenen Betrag und eine neue Frist von 7 Tagen, und die Rechnung hängt als PDF an.
 reminders-empty = Keine überfälligen Rechnungen.
 reminders-open = Offen
 reminders-last-heading = Zuletzt gesendet
@@ -611,7 +597,7 @@ reminder-mail-settled = Falls Sie inzwischen gezahlt haben, betrachten Sie diese
 recurring-title = Serienrechnungen
 recurring-action = Serienrechnungen
 recurring-intro = Eine Serie wiederholt eine Rechnung jeden Monat, jedes Quartal oder jedes Jahr. Am Stichtag legt tiny-orders den Entwurf von selbst an; du prüfst ihn und stellst ihn aus. Eine Serie entsteht auf der Seite einer Rechnung mit „Als Serie wiederholen“.
-recurring-empty = Noch keine Serien. Öffne eine Rechnung und wähle „Als Serie wiederholen“.
+recurring-empty = Es gibt noch keine Serien. Die erste legst du auf der Seite einer Rechnung an.
 recurring-run = Fällige Entwürfe jetzt anlegen
 recurring-drafted = { $count ->
     [0] Nichts fällig, kein Entwurf angelegt.
@@ -688,9 +674,9 @@ bank-view-open = Zu erledigen
 bank-view-matched = Zugeordnet
 bank-view-set-aside = Beiseitegelegt
 bank-more = Je Abschnitt werden nur { $count } Zahlungen gezeigt. Die übrigen folgen, sobald diese erledigt sind.
-bank-empty-first = Lies einen Kontoauszug ein, um zu sehen, welche Rechnungen bezahlt sind.
-bank-empty-open = Alle Zahlungen sind zugeordnet.
-bank-empty-view = Hier ist nichts.
+bank-empty-first = Es wurde noch kein Kontoauszug eingelesen. Sobald du einen einliest, siehst du hier, welche Rechnungen bezahlt sind.
+bank-empty-open = Alle Zahlungen sind zugeordnet, hier ist also nichts mehr zu tun.
+bank-empty-view = In dieser Ansicht gibt es keine Zahlungen.
 bank-sure = Eindeutige Treffer
 bank-sure-help = Rechnungsnummer und Betrag passen
 bank-likely = Bitte prüfen
@@ -846,8 +832,9 @@ bank-field-payee = Empfänger (bei Erstattungen)
 
 # Angebote (ADR 64)
 nav-quotes = Angebote
-quotes-empty = Noch kein Angebot. Ein Angebot schreibst du mit denselben Positionen wie eine Rechnung. Sagt der Kunde zu, wird daraus der Rechnungsentwurf.
-quotes-empty-view = Hier ist gerade kein Angebot.
+quotes-empty = Es gibt noch keine Angebote. Ein Angebot schreibst du mit denselben Positionen wie eine Rechnung, und wenn der Kunde zusagt, wird daraus der Rechnungsentwurf.
+quotes-empty-reader = Es gibt noch keine Angebote.
+quotes-empty-view = In dieser Ansicht gibt es keine Angebote.
 quotes-open-sum = Offen, noch gültig:
 quotes-view-current = Aktuelle
 quotes-view-draft = Entwürfe

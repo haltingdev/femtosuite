@@ -2,12 +2,7 @@
 {% block title %}{{ tr.t("nav-sources") }} · Tiny Orders{% endblock %}
 {% block content %}
 <h1 class="title is-4">{{ tr.t("sources-heading") }}</h1>
-<p class="has-text-grey is-size-7 mb-3">
-  {{ tr.t("sources-intro-a") }} <strong>{{ tr.t("sources-intro-fetch") }}</strong> {{ tr.t("sources-intro-fetch-desc") }}
-  <code>GET {base_url}/orders</code> {{ tr.t("sources-intro-on-demand") }} <strong>{{ tr.t("sources-intro-push") }}</strong>
-  {{ tr.t("sources-intro-push-desc") }} {{ tr.t("sources-intro-upsert") }}
-  <code>external_id</code> {{ tr.t("sources-intro-match") }} {{ tr.t("sources-intro-readonly") }}
-</p>
+<p class="suite-intro">{{ tr.t("sources-intro") }}</p>
 
 {% if flash.show %}
 <div class="notification {% if flash.is_error %}is-danger is-light{% else %}is-success is-light{% endif %} py-2 px-3">

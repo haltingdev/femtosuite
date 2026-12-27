@@ -383,12 +383,13 @@ table-uses = Verwendet
 nav-settings = Einstellungen
 settings-title = Einstellungen
 settings-heading = Einstellungen
-settings-mailboxes-help-sending = die E-Mail-Konten, aus denen die Apps der Suite Mails verschicken
-settings-mailboxes-help = die E-Mail-Konten, über die Tickets eingehen und Antworten rausgehen
+settings-more = Weitere Einstellungen
+settings-mailboxes-help-sending = Das sind die E-Mail-Konten, aus denen die Apps der Suite ihre Mails verschicken.
+settings-mailboxes-help = Das sind die E-Mail-Konten, über die Tickets eingehen und Antworten hinausgehen.
 settings-read-only = Du kannst diese Listen ansehen; ändern darf sie, wer Kategorien und Schlagwörter verwalten darf.
 settings-categories = Ticket-Kategorien
 settings-categories-help = Ein Ticket hat höchstens eine Kategorie. Die Reihenfolge hier ist die Reihenfolge in der Auswahl.
-settings-categories-empty = Noch keine Kategorien.
+settings-categories-empty = Es gibt noch keine Kategorien.
 settings-company-tags = Schlagwörter für Firmen
 settings-contact-tags = Schlagwörter für Kontakte
 settings-ticket-tags = Schlagwörter für Tickets
@@ -644,7 +645,7 @@ import-consent-date = Zugestimmt am
 import-run-other = Importieren
 
 # Brevo-Einrichtung (Plan integrations.md, Schritt 3)
-settings-brevo-help = Newsletter: welche Kontakte zu Brevo gehen
+settings-brevo-help = Hier wählst du, welche Kontakte für deinen Newsletter an Brevo übertragen werden.
 brevo-title = Brevo
 brevo-intro = Kontakte, die Werbung zugestimmt haben, kommen auf eine Liste in deinem Brevo-Konto. Du wählst Liste und Felder und siehst vor dem Bestätigen, wer übertragen würde.
 brevo-off = Brevo ist für das CRM nicht eingeschaltet. Wenn es gerade erst eingeschaltet wurde, dauert es bis zu einer Minute, bis es hier ankommt.

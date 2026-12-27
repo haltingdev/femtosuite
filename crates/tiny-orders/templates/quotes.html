@@ -1,19 +1,19 @@
 {% extends "base.html" %}
 {% block title %}{{ tr.t("nav-quotes") }} · Tiny Orders{% endblock %}
 {% block content %}
-<div class="ticket-header">
+<div class="ticket-header mb-4">
   <h1 class="title is-4">{{ tr.t("nav-quotes") }}</h1>
   {% if can_manage %}<div class="buttons"><a class="button is-link is-small" href="/quotes/new">{{ tr.t("quote-new-action") }}</a></div>{% endif %}
 </div>
 {% if none_yet %}
-<p class="suite-empty">{{ tr.t("quotes-empty") }}</p>
+<section class="suite-panel"><p class="suite-empty">{% if can_manage %}{{ tr.t("quotes-empty") }}{% else %}{{ tr.t("quotes-empty-reader") }}{% endif %}</p></section>
 {% else %}
-{% if !open_sums.is_empty() %}<p class="has-text-grey is-size-7 mt-3 mb-3">{{ tr.t("quotes-open-sum") }} {% for s in open_sums %}{% if !loop.first %} · {% endif %}<strong class="suite-data">{{ s }}</strong>{% endfor %}</p>{% endif %}
-<div class="tabs is-small bank-views mt-3"><ul>
+{% if !open_sums.is_empty() %}<p class="has-text-grey is-size-7 mb-3">{{ tr.t("quotes-open-sum") }} {% for s in open_sums %}{% if !loop.first %} · {% endif %}<strong class="suite-data">{{ s }}</strong>{% endfor %}</p>{% endif %}
+<div class="tabs is-small bank-views"><ul>
   {% for t in tabs %}<li{% if t.active %} class="is-active"{% endif %}><a href="{{ t.href }}"{% if t.active %} aria-current="page"{% endif %}>{{ t.label }}</a></li>{% endfor %}
 </ul></div>
 {% if quotes.is_empty() %}
-<p class="suite-empty">{{ tr.t("quotes-empty-view") }}</p>
+<section class="suite-panel"><p class="suite-empty">{{ tr.t("quotes-empty-view") }}</p></section>
 {% else %}
 <div class="table-container">
   <table class="table is-fullwidth is-striped is-hoverable suite-cards">
