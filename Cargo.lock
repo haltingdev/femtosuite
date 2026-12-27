@@ -5402,6 +5402,7 @@ dependencies = [
  "sha2 0.10.9",
  "sqlx",
  "tiny-auth-client",
+ "tiny-calendar-client",
  "tiny-core",
  "tiny-crm-api",
  "tiny-crm-client",

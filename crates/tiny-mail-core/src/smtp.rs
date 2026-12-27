@@ -167,6 +167,9 @@ pub struct OutgoingMail {
     /// Without angle brackets, oldest first.
     pub references: Vec<String>,
     /// With any, the mail is `multipart/mixed`: the text, then the files.
+    /// A `text/calendar` file with a `method` is an invitation (RFC 6047),
+    /// so it is also there as another form of the text, which is where
+    /// mail programs look for the event to show its buttons.
     pub attachments: Vec<MailAttachment>,
 }
 
@@ -196,11 +199,20 @@ impl OutgoingMail {
         if self.attachments.is_empty() {
             return b.body(self.body.clone()).map_err(|e| MailError::Invalid(format!("build mail: {e}")));
         }
-        let mut parts = MultiPart::mixed().singlepart(SinglePart::plain(self.body.clone()));
+        let content_type = |a: &MailAttachment| {
+            ContentType::parse(&a.content_type)
+                .map_err(|e| MailError::Invalid(format!("attachment {:?}: content type {:?}: {e}", a.filename, a.content_type)))
+        };
+        let text = SinglePart::plain(self.body.clone());
+        let mut parts = match self.attachments.iter().find(|a| is_invitation(&a.content_type)) {
+            Some(a) => {
+                let event = SinglePart::builder().header(content_type(a)?).body(a.data.clone());
+                MultiPart::mixed().multipart(MultiPart::alternative().singlepart(text).singlepart(event))
+            }
+            None => MultiPart::mixed().singlepart(text),
+        };
         for a in &self.attachments {
-            let content_type = ContentType::parse(&a.content_type)
-                .map_err(|e| MailError::Invalid(format!("attachment {:?}: content type {:?}: {e}", a.filename, a.content_type)))?;
-            parts = parts.singlepart(Attachment::new(a.filename.clone()).body(a.data.clone(), content_type));
+            parts = parts.singlepart(Attachment::new(a.filename.clone()).body(a.data.clone(), content_type(a)?));
         }
         b.multipart(parts).map_err(|e| MailError::Invalid(format!("build mail: {e}")))
     }
@@ -209,6 +221,11 @@ impl OutgoingMail {
     pub fn to_bytes(&self) -> Result<Vec<u8>, MailError> {
         Ok(self.to_message()?.formatted())
     }
+}
+
+fn is_invitation(content_type: &str) -> bool {
+    let lower = content_type.to_ascii_lowercase();
+    lower.split(';').next().is_some_and(|t| t.trim() == "text/calendar") && lower.contains("method=")
 }
 
 /// Send one mail over SMTP.
@@ -308,6 +325,30 @@ mod tests {
         assert!(raw.contains("Please find the invoice attached."), "{raw}");
         let bad = OutgoingMail { attachments: vec![MailAttachment { content_type: "not a type".into(), ..Default::default() }], ..mail };
         assert!(matches!(bad.to_message(), Err(MailError::Invalid(_))));
+    }
+
+    #[test]
+    fn an_invitation_is_another_form_of_the_text_and_a_file() {
+        let mail = OutgoingMail {
+            from: "office@example.com".into(),
+            to: vec!["ann@example.org".into()],
+            subject: "Invitation".into(),
+            body: "Monday at nine".into(),
+            attachments: vec![MailAttachment {
+                filename: "invite.ics".into(),
+                content_type: "text/calendar; method=REQUEST; charset=utf-8".into(),
+                data: b"BEGIN:VCALENDAR\r\nMETHOD:REQUEST\r\nEND:VCALENDAR\r\n".to_vec(),
+            }],
+            ..Default::default()
+        };
+        let raw = mail.to_bytes().unwrap();
+        let text = String::from_utf8(raw.clone()).unwrap();
+        assert!(text.contains("multipart/mixed") && text.contains("multipart/alternative"), "{text}");
+        assert_eq!(text.matches("method=REQUEST").count(), 2, "{text}");
+        assert_eq!(text.matches("invite.ics").count(), 1, "{text}");
+        let read = crate::parse(&raw).unwrap();
+        assert_eq!(read.text, "Monday at nine");
+        assert!(read.calendar.unwrap().contains("METHOD:REQUEST"));
     }
 
     #[test]

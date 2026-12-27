@@ -4,7 +4,7 @@
 use axum::extract::{Path, Query, State};
 use axum::http::{header, HeaderMap, StatusCode};
 use axum::response::IntoResponse;
-use axum::routing::{get, post, put};
+use axum::routing::{delete, get, post, put};
 use axum::{Json, Router};
 use tiny_calendar_api::*;
 use tiny_core::error::AppResult;
@@ -13,7 +13,7 @@ use tiny_core::health::HealthResponse;
 use tiny_core::search::{SearchParams, SearchResponse};
 
 use crate::access::Reader;
-use crate::{caller, service, AppState, CallerExt};
+use crate::{caller, invitations, service, AppState, CallerExt};
 
 pub fn router() -> Router<AppState> {
     Router::new()
@@ -30,6 +30,11 @@ pub fn router() -> Router<AppState> {
         .route("/events/{id}/ics", get(source))
         .route("/events/{id}/reminder", put(set_reminder))
         .route("/events/{id}/links", post(add_link).delete(remove_link))
+        .route("/events/{id}/guests", post(invite))
+        .route("/events/{id}/guests/{guest}", delete(uninvite))
+        .route("/invitations", get(list_invitations))
+        .route("/invitations/reply", post(reply_by_mail))
+        .route("/invitations/{id}", get(show_invitation).put(answer_invitation))
         .route("/linked", get(linked))
         .route("/search", get(search))
         .route("/trash", get(trash))
@@ -143,7 +148,7 @@ async fn create_event(
 }
 
 async fn show_event(State(state): State<AppState>, c: CallerExt, Path(id): Path<i64>) -> AppResult<Json<Event>> {
-    Ok(Json(service::event(&reader(&state, &c).await?, id).await?))
+    Ok(Json(named(&state, service::event(&reader(&state, &c).await?, id).await?).await))
 }
 
 async fn show_occurrence(
@@ -251,4 +256,51 @@ async fn restore_calendar(State(state): State<AppState>, c: CallerExt, Path(id):
 
 async fn restore_event(State(state): State<AppState>, c: CallerExt, Path(id): Path<i64>) -> AppResult<Json<Event>> {
     Ok(Json(service::restore_event(&state, &reader(&state, &c).await?, id).await?))
+}
+
+// ---- Invitations (ADR 93) ----
+
+async fn named(state: &AppState, mut event: Event) -> Event {
+    invitations::name_guests(state, &mut event.guests).await;
+    event
+}
+
+async fn invite(State(state): State<AppState>, c: CallerExt, Path(id): Path<i64>, Json(input): Json<Invite>) -> AppResult<Json<Event>> {
+    let event = invitations::invite(&state, &reader(&state, &c).await?, caller(&c), id, &input).await?;
+    Ok(Json(named(&state, event).await))
+}
+
+async fn uninvite(State(state): State<AppState>, c: CallerExt, Path((id, guest)): Path<(i64, i64)>) -> AppResult<StatusCode> {
+    invitations::uninvite(&state, &reader(&state, &c).await?, caller(&c), id, guest).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+async fn list_invitations(State(state): State<AppState>, c: CallerExt, headers: HeaderMap) -> AppResult<Json<Vec<Invitation>>> {
+    Ok(Json(invitations::list(&state, &reader(&state, &c).await?, &display_tz(&headers)).await?))
+}
+
+async fn show_invitation(
+    State(state): State<AppState>,
+    c: CallerExt,
+    headers: HeaderMap,
+    Path(id): Path<i64>,
+) -> AppResult<Json<Invitation>> {
+    Ok(Json(invitations::show(&state, &reader(&state, &c).await?, id, &display_tz(&headers)).await?))
+}
+
+async fn answer_invitation(
+    State(state): State<AppState>,
+    c: CallerExt,
+    headers: HeaderMap,
+    Path(id): Path<i64>,
+    Json(input): Json<InvitationAnswer>,
+) -> AppResult<Json<Invitation>> {
+    let r = reader(&state, &c).await?;
+    invitations::answer(&state, &r, id, &input.answer).await?;
+    Ok(Json(invitations::show(&state, &r, id, &display_tz(&headers)).await?))
+}
+
+/// An answer that came by mail; the stack's apps only.
+async fn reply_by_mail(State(state): State<AppState>, c: CallerExt, Json(input): Json<InvitationReply>) -> AppResult<Json<ReplyTaken>> {
+    Ok(Json(invitations::reply(&state, caller(&c), &input).await?))
 }

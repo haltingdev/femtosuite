@@ -428,8 +428,14 @@ ADR 57, have shipped).
   In progress: [plans/calendar.md](plans/calendar.md). The library
   `tiny-ical` (ADR 78) and the app with its pages and reminders by mail
   (ADR 79, 89, 90) are built, as are the suite's dates, links with records
-  and the search (ADR 82), a feed to subscribe to (ADR 91) and phones in
-  sync, both ways (ADR 92); next are invitations (step 5).
+  and the search (ADR 82), a feed to subscribe to (ADR 91), phones in
+  sync, both ways (ADR 92), and invitations with free times side by side
+  (ADR 93); next are other calendars as busy time (step 6).
+  - Send invitations to Gmail, Outlook and Apple Mail, and answer them
+    there. Only fakes have been tried.
+  - Answers for one occurrence of a series; now an answer is for all of it.
+  - Recognise invitations from others in tiny-mail (step 5 of the plan
+    covers only our own), and send ours from a person's own account.
   - Try the sync with real devices: an iPhone that signs in with an app
     password, a Mac, DAVx⁵ on Android and Thunderbird. Only the iOS
     simulator has been tried, against a calendar without sign-in. Compare

@@ -1,7 +1,7 @@
 //! The inbound pipeline: one function, independent of where a mail
 //! came from (IMAP poll, dev simulation, a webhook later).
 //!
-//! parse → drop noise → deduplicate → thread → (blocked sender) →
+//! parse → (answer to an invitation) → drop noise → deduplicate → thread → (blocked sender) →
 //! (triage inbox) → requester/contact → store message (+ raw .eml).
 //!
 //! With triage on for the mailbox (plan mail-triage.md), a new mail
@@ -30,7 +30,8 @@ pub enum Ingested {
     Blocked { inbox_id: i64 },
     /// Already waiting (or decided) in the triage inbox.
     QueuedDuplicate { inbox_id: i64 },
-    /// Not a ticket message (auto-reply, bounce, loop, unparseable).
+    /// Not a ticket message (auto-reply, bounce, loop, unparseable, or an
+    /// answer to an invitation, which tiny-calendar took).
     Dropped { reason: &'static str },
 }
 
@@ -39,6 +40,12 @@ pub async fn ingest_mail(pool: &SqlitePool, settings: &MailSettings, mailbox: &M
     let Some(mail) = tiny_mail_core::parse(raw_mail) else {
         return Ok(dropped(mailbox, "unparseable", None, ""));
     };
+
+    // 1a. An answer to an invitation is tiny-calendar's. Before the noise,
+    // since programs answer with the marks of automatic mail.
+    if super::calendar::take_reply(settings, mailbox, &mail).await {
+        return Ok(dropped(mailbox, "calendar-reply", mail.from.as_ref(), &mail.subject));
+    }
 
     // 2. Noise: never a ticket, never a contact.
     let own: Vec<String> = sqlx::query_scalar("SELECT lower(address) FROM mailboxes").fetch_all(pool).await?;

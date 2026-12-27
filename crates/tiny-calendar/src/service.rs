@@ -16,12 +16,12 @@ use crate::access::{self, calendar_not_found, event_not_found, series_of, Level,
 use crate::convert::{details_of, fields_of, ical_err, repeat_in, stamp, when_of};
 use crate::db::{self, EventData, EventRow};
 use crate::i18n::validation_err;
-use crate::AppState;
+use crate::{invitations, AppState};
 
 // ---- Calendars ----
 
 /// Members and admins; guests use what is shared with them.
-fn member(by: Option<&Caller>) -> AppResult<&Caller> {
+pub(crate) fn member(by: Option<&Caller>) -> AppResult<&Caller> {
     match by {
         Some(c) if c.is_guest() => Err(AppError::Forbidden("not for guests".into())),
         Some(c @ (Caller::User(_) | Caller::AuthDisabled)) => Ok(c),
@@ -123,7 +123,13 @@ pub async fn delete_calendar(state: &AppState, by: Option<&Caller>, id: i64) -> 
     if r.require(id, Level::Manage)?.kind == KIND_PERSONAL {
         return Err(validation_err(ValidationError::new("calendar-personal-stays")));
     }
-    db::set_calendar_deleted(&state.pool, id, Some(&stamp(Timestamp::now()))).await?;
+    let now = Timestamp::now();
+    let mut tx = begin_write(&state.pool).await?;
+    db::set_calendar_deleted(&mut tx, id, Some(&stamp(now))).await?;
+    for row in db::events_with_guests(&mut tx, id).await? {
+        invitations::event_deleted(&mut tx, &row, now).await?;
+    }
+    tx.commit().await?;
     let label = by.map(Caller::label).unwrap_or_default();
     tracing::info!(target: "audit", log = "audit", event = "calendar.deleted", calendar_id = id, by = %label);
     Ok(())
@@ -131,7 +137,13 @@ pub async fn delete_calendar(state: &AppState, by: Option<&Caller>, id: i64) -> 
 
 pub async fn restore_calendar(state: &AppState, by: Option<&Caller>, id: i64) -> AppResult<Calendar> {
     Reader::new(&state.pool, by).await?.require_trashed(id)?;
-    db::set_calendar_deleted(&state.pool, id, None).await?;
+    let now = Timestamp::now();
+    let mut tx = begin_write(&state.pool).await?;
+    db::set_calendar_deleted(&mut tx, id, None).await?;
+    for row in db::events_with_guests(&mut tx, id).await? {
+        invitations::event_restored(&mut tx, &row, now).await?;
+    }
+    tx.commit().await?;
     let label = by.map(Caller::label).unwrap_or_default();
     tracing::info!(target: "audit", log = "audit", event = "calendar.restored", calendar_id = id, by = %label);
     Reader::new(&state.pool, by).await?.calendar(id)
@@ -181,13 +193,30 @@ fn event_of(row: &EventRow, series: &Series, can_edit: bool) -> AppResult<Event>
         updated_at: row.updated_at.clone(),
         reminder_minutes: None,
         links: Vec::new(),
+        guests: Vec::new(),
+        invitation: None,
     })
 }
 
 pub async fn event(r: &Reader, id: i64) -> AppResult<Event> {
     let (row, can_edit) = r.event(id).await?;
-    let links = r.links(id).await?.iter().map(Record::to_string).collect();
-    Ok(Event { reminder_minutes: r.reminder(id).await?, links, ..event_of(&row, &series_of(&row)?, can_edit)? })
+    with_own(r, event_of(&row, &series_of(&row)?, can_edit)?).await
+}
+
+/// What is kept next to the event: the person's reminder, links, guests,
+/// and their answer if it is an invitation.
+async fn with_own(r: &Reader, mut event: Event) -> AppResult<Event> {
+    let id = event.id;
+    event.reminder_minutes = r.reminder(id).await?;
+    event.links = r.links(id).await?.iter().map(Record::to_string).collect();
+    event.guests = invitations::guests(r, id, event.can_edit).await?;
+    if let Some(g) = r.invitation_of(id).await? {
+        event.can_edit = false;
+        if g.person_id == r.person() {
+            event.invitation = Some(OwnInvitation { id: g.id, answer: g.answer, invited_by: g.invited_by });
+        }
+    }
+    Ok(event)
 }
 
 /// One occurrence with its own details and time, as a form needs it.
@@ -195,9 +224,7 @@ pub async fn occurrence(r: &Reader, id: i64, occurrence: &str) -> AppResult<Even
     let (row, can_edit) = r.event(id).await?;
     let series = series_of(&row)?;
     let one = series.occurrence(occurrence_id(Some(occurrence))?).map_err(ical_err)?;
-    let mut event = event_of(&row, &series, can_edit)?;
-    event.reminder_minutes = r.reminder(id).await?;
-    event.links = r.links(id).await?.iter().map(Record::to_string).collect();
+    let mut event = with_own(r, event_of(&row, &series, can_edit)?).await?;
     event.event = EventFields { repeat: event.event.repeat, ..fields_of(&one.details, &one.when, None) };
     Ok(event)
 }
@@ -213,7 +240,7 @@ fn occurrence_id(text: Option<&str>) -> AppResult<OccurrenceId> {
 }
 
 /// Stores a new series in a calendar.
-async fn insert(tx: &mut SqliteConnection, calendar: i64, series: &Series, by: Option<i64>, now: Timestamp) -> AppResult<i64> {
+pub(crate) async fn insert(tx: &mut SqliteConnection, calendar: i64, series: &Series, by: Option<i64>, now: Timestamp) -> AppResult<i64> {
     insert_data(tx, calendar, data_of(series)?, by, now).await
 }
 
@@ -260,17 +287,37 @@ async fn open(r: &Reader, tx: &mut SqliteConnection, id: i64, target: &Target) -
     Ok((row, series))
 }
 
-/// Writes a changed series back.
+/// The same, for a change that isn't open to whoever accepted an
+/// invitation: the event is its organiser's.
+async fn open_own(r: &Reader, tx: &mut SqliteConnection, id: i64, target: &Target) -> AppResult<(EventRow, Series)> {
+    let opened = open(r, tx, id, target).await?;
+    match db::guest_of_copy(tx, id).await? {
+        Some(_) => Err(validation_err(ValidationError::new("event-is-invitation"))),
+        None => Ok(opened),
+    }
+}
+
+/// Writes a changed series back, and tells its guests.
 async fn save(tx: &mut SqliteConnection, r: &Reader, row: &EventRow, series: &Series, now: Timestamp) -> AppResult<()> {
     let data = data_of(series)?;
     if data.private {
         r.check_private(row.calendar_id, row.created_by)?;
     }
+    write_data(tx, row, &data, now).await?;
+    invitations::event_changed(tx, row, series, now).await
+}
+
+/// Writes a series without a look at who may, or who is invited.
+pub(crate) async fn write(tx: &mut SqliteConnection, row: &EventRow, series: &Series, now: Timestamp) -> AppResult<()> {
+    write_data(tx, row, &data_of(series)?, now).await
+}
+
+async fn write_data(tx: &mut SqliteConnection, row: &EventRow, data: &EventData, now: Timestamp) -> AppResult<()> {
     if !db::note_change(tx, row.calendar_id, &row.uid, false).await? {
         return Err(event_not_found());
     }
     db::recheck_reminders(tx, row.id).await?;
-    Ok(db::update_event(tx, row.id, &data, &random_token(), &stamp(now)).await?)
+    Ok(db::update_event(tx, row.id, data, &random_token(), &stamp(now)).await?)
 }
 
 /// Changes an event. The answer is the event that holds the change: for
@@ -279,7 +326,7 @@ pub async fn update_event(state: &AppState, r: &Reader, id: i64, change: &EventC
     change.event.validate().map_err(validation_err)?;
     let now = Timestamp::now();
     let mut tx = begin_write(&state.pool).await?;
-    let (row, mut series) = open(r, &mut tx, id, &change.target).await?;
+    let (row, mut series) = open_own(r, &mut tx, id, &change.target).await?;
     let details = details_of(&change.event);
     let repeat = change.event.repeat.as_ref().map(repeat_in).transpose()?;
     let time = &change.event.time;
@@ -298,6 +345,7 @@ pub async fn update_event(state: &AppState, r: &Reader, id: i64, change: &EventC
             let at = occurrence_id(change.target.occurrence.as_deref())?;
             let was = series.occurrence(at).map_err(ical_err)?;
             let when = when_of(time, Some(&was.when), zone)?;
+            let moved = when != was.when || repeat != series.repeat().map_err(ical_err)?;
             let after = series.update_following(at, &details, &when, repeat.as_ref(), &random_token(), now).map_err(ical_err)?;
             if let Some(after) = after {
                 if after.is_private() {
@@ -306,6 +354,7 @@ pub async fn update_event(state: &AppState, r: &Reader, id: i64, change: &EventC
                 changed = insert(&mut tx, row.calendar_id, &after, row.created_by, now).await?;
                 db::copy_reminders(&mut tx, id, changed).await?;
                 db::copy_links(&mut tx, id, changed).await?;
+                invitations::event_split(&mut tx, id, changed, &after, moved, now).await?;
             }
         }
         other => return Err(scope_invalid(other)),
@@ -370,7 +419,8 @@ async fn move_event(tx: &mut SqliteConnection, r: &Reader, row: &EventRow, priva
     if !db::note_change(tx, to, &row.uid, false).await? {
         return Err(calendar_not_found());
     }
-    Ok(db::set_event_calendar(tx, row.id, to).await?)
+    db::set_event_calendar(tx, row.id, to).await?;
+    invitations::event_moved(tx, row.id, r.owner_of(to)).await
 }
 
 /// What a form that shows one occurrence means for the whole series, or
@@ -452,6 +502,14 @@ pub async fn delete_event(state: &AppState, r: &Reader, id: i64, target: &Target
     let now = Timestamp::now();
     let mut tx = begin_write(&state.pool).await?;
     let (row, mut series) = open(r, &mut tx, id, target).await?;
+    if let Some(guest) = db::guest_of_copy(&mut tx, id).await? {
+        // Whoever else may write in this calendar can't answer for them.
+        if guest.person_id != r.person() || target.scope.as_deref().unwrap_or(SCOPE_ALL) != SCOPE_ALL {
+            return Err(validation_err(ValidationError::new("event-is-invitation")));
+        }
+        invitations::copy_deleted(&mut tx, &guest, &row, now).await?;
+        return Ok(tx.commit().await?);
+    }
     let at = || occurrence_id(target.occurrence.as_deref());
     let left = match target.scope.as_deref().unwrap_or(SCOPE_ALL) {
         SCOPE_ALL => false,
@@ -466,6 +524,7 @@ pub async fn delete_event(state: &AppState, r: &Reader, id: i64, target: &Target
             return Err(event_not_found());
         }
         db::set_event_deleted(&mut tx, id, Some(&stamp(now))).await?;
+        invitations::event_deleted(&mut tx, &row, now).await?;
     }
     tx.commit().await?;
     Ok(())
@@ -481,6 +540,7 @@ pub async fn restore_event(state: &AppState, r: &Reader, id: i64) -> AppResult<E
         return Err(event_not_found());
     }
     db::set_event_deleted(&mut tx, id, None).await?;
+    invitations::event_restored(&mut tx, &row, Timestamp::now()).await?;
     tx.commit().await?;
     event(r, id).await
 }
@@ -534,7 +594,10 @@ pub async fn put_source(state: &AppState, r: &Reader, calendar: i64, name: &str,
         Some((_, false)) => return Err(AppError::Forbidden("this event is private".into())),
         Some((row, true)) if row.uid != series.uid() => return Ok(Put::UidAt(name.to_string())),
         Some((row, true)) => {
-            save(&mut tx, r, &row, &series, now).await?;
+            match db::guest_of_copy(&mut tx, row.id).await? {
+                Some(_) => invitations::copy_written(&mut tx, &row, &series, now).await?,
+                None => save(&mut tx, r, &row, &series, now).await?,
+            }
             Put::Changed
         }
         None => {

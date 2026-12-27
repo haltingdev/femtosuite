@@ -28,7 +28,7 @@ use tiny_core::search::{self, SearchHit, SearchParams, SnippetPart};
 use tiny_ical::{Details, Moment, Series, When, Zone};
 
 use crate::convert::{ical_err, stamp, time_of};
-use crate::db::{self, CalendarRow, EventRow};
+use crate::db::{self, CalendarRow, EventRow, GuestRow};
 use crate::i18n::validation_err;
 
 /// What someone may do with a calendar; each includes the ones before.
@@ -67,6 +67,26 @@ pub fn calendar_not_found() -> AppError {
 
 pub fn event_not_found() -> AppError {
     AppError::NotFound("event not found".into())
+}
+
+pub fn invitation_not_found() -> AppError {
+    AppError::NotFound("invitation not found".into())
+}
+
+/// An event nobody asked to see, for bringing copies up to date and for
+/// the mails to those who are invited to it.
+pub async fn event_unasked(tx: &mut SqliteConnection, id: i64) -> AppResult<Option<EventRow>> {
+    Ok(db::get_event(tx, id).await?)
+}
+
+/// The invitation of someone outside, by the token in their mails.
+pub async fn invited_by_token(tx: &mut SqliteConnection, token: &str) -> AppResult<(GuestRow, EventRow)> {
+    if !tiny_core::security::is_token_shaped(token) {
+        return Err(invitation_not_found());
+    }
+    let guest = db::guest_by_token(tx, token).await?.ok_or_else(invitation_not_found)?;
+    let event = db::get_event(tx, guest.event_id).await?.ok_or_else(invitation_not_found)?;
+    Ok((guest, event))
 }
 
 pub struct Reader {
@@ -138,6 +158,11 @@ impl Reader {
     /// A deleted calendar the person may restore.
     pub fn require_trashed(&self, id: i64) -> AppResult<&CalendarRow> {
         self.row(id, true).filter(|(_, l)| *l == Level::Manage).map(|(c, _)| c).ok_or_else(calendar_not_found)
+    }
+
+    /// Whose own calendar it is, if it is someone's.
+    pub fn owner_of(&self, id: i64) -> Option<i64> {
+        self.calendars.iter().find(|c| c.id == id).and_then(|c| c.owner_id)
     }
 
     pub fn own_calendar(&self) -> Option<i64> {
@@ -239,6 +264,48 @@ impl Reader {
     pub async fn links(&self, event: i64) -> AppResult<Vec<Record>> {
         let rows = db::list_links(&self.pool, event).await?;
         Ok(rows.into_iter().map(|(app, kind, id)| Record { app, kind, id }).collect())
+    }
+
+    /// Who is invited. Only for an event from [`Reader::event`], as with
+    /// its links.
+    pub async fn guests(&self, event: i64) -> AppResult<Vec<GuestRow>> {
+        let mut conn = self.pool.acquire().await?;
+        let mut guests = db::list_guests(&mut conn, event).await?;
+        guests.retain(|g| !g.removed);
+        Ok(guests)
+    }
+
+    /// The invitation an event in a calendar came from.
+    pub async fn invitation_of(&self, event: i64) -> AppResult<Option<GuestRow>> {
+        let mut conn = self.pool.acquire().await?;
+        Ok(db::guest_of_copy(&mut conn, event).await?)
+    }
+
+    /// An invitation of this person, with the event as it is in the
+    /// calendar of whoever invites, which they may not see otherwise.
+    pub async fn invitation_in(&self, tx: &mut SqliteConnection, id: i64) -> AppResult<(GuestRow, EventRow)> {
+        let guest = db::get_guest(tx, id).await?.filter(|g| self.person.is_some() && g.person_id == self.person && !g.removed);
+        let guest = guest.ok_or_else(invitation_not_found)?;
+        let event = self.event_behind(tx, &guest).await?;
+        Ok((guest, event))
+    }
+
+    async fn event_behind(&self, tx: &mut SqliteConnection, guest: &GuestRow) -> AppResult<EventRow> {
+        let event = db::get_event(tx, guest.event_id).await?.filter(|e| e.deleted_at.is_none());
+        let live = |e: &EventRow| self.calendars.iter().any(|c| c.id == e.calendar_id && c.deleted_at.is_none());
+        event.filter(live).ok_or_else(invitation_not_found)
+    }
+
+    /// Everything this person is invited to.
+    pub async fn invitations(&self) -> AppResult<Vec<(GuestRow, EventRow)>> {
+        let Some(person) = self.person else { return Ok(Vec::new()) };
+        let mut conn = self.pool.acquire().await?;
+        let mut all = Vec::new();
+        for guest in db::invitations_of(&mut conn, person).await? {
+            let event = self.event_behind(&mut conn, &guest).await?;
+            all.push((guest, event));
+        }
+        Ok(all)
     }
 
     /// The events about a record that the person may read, the next ones
@@ -680,6 +747,8 @@ mod tests {
             "db::event_by_uid(",
             "db::changed_since(",
             "db::events_linked(",
+            "db::invitations_of(",
+            "db::guest_by_token(",
             "search::search(",
         ];
         let files = |dir: &str| -> Vec<_> { std::fs::read_dir(dir).unwrap().flatten().map(|f| f.path()).filter(|f| f.is_file()).collect() };

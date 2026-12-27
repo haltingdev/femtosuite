@@ -1,5 +1,7 @@
 //! One event: read it, add it, change it, delete it.
 
+use std::collections::HashMap;
+
 use askama::Template;
 use axum::extract::{Form, Path, Query, State};
 use axum::http::HeaderMap;
@@ -13,12 +15,12 @@ use tiny_core::fmt::display_tz;
 use tiny_core::i18n::Tr;
 use tiny_core::web::{session_token, urlencode};
 
-use super::form::{EventForm, KEEP, REPEATS};
-use super::{calendar_label, form_error, form_status, reader, text, view, view_name, HtmlTemplate};
+use super::form::{invited, EventForm, KEEP, REPEATS};
+use super::{calendar_label, form_error, form_status, is_member, reader, text, view, view_name, HtmlTemplate};
 use crate::access::Reader;
 use crate::i18n::{tr, validation_err};
 use crate::suite::{self, LinkView, OptionGroup};
-use crate::{caller, service, AppState, CallerExt};
+use crate::{caller, invitations, service, AppState, CallerExt};
 
 #[derive(Deserialize)]
 pub struct EventQuery {
@@ -57,11 +59,61 @@ struct EventTemplate {
     free: bool,
     can_edit: bool,
     reminders: Vec<ReminderChoice>,
+    guests: Vec<GuestView>,
+    /// Whom one could invite as well.
+    people: Vec<PersonChoice>,
+    may_invite: bool,
+    /// The person's own invitation, if that is how the event came here.
+    invitation: Option<OwnInvitation>,
+    invited_by: String,
     links: Vec<LinkView>,
     /// What else it could be linked with, for those who may change it.
     link_groups: Vec<OptionGroup>,
     date: String,
     error: String,
+}
+
+struct GuestView {
+    id: i64,
+    name: String,
+    answer: String,
+    answer_label: String,
+    /// Why whoever invites has to do something; empty if all is well.
+    note: String,
+    /// Where to answer, to pass on by hand.
+    url: String,
+}
+
+pub struct PersonChoice {
+    pub id: i64,
+    pub name: String,
+    pub checked: bool,
+}
+
+/// Colleagues to choose from.
+async fn people(state: &AppState, except: &[i64], chosen: &HashMap<String, String>) -> Vec<PersonChoice> {
+    let users = invitations::users(state).await.into_iter().filter(|u| !except.contains(&u.id));
+    let mut all: Vec<_> =
+        users.map(|u| PersonChoice { id: u.id, checked: chosen.contains_key(&format!("with_{}", u.id)), name: u.name }).collect();
+    all.sort_by_key(|p| p.name.to_lowercase());
+    all
+}
+
+pub(super) fn answer_label(tr: &Tr, answer: &str) -> String {
+    tr.t(&format!("answer-{answer}"))
+}
+
+fn guest_view(tr: &Tr, g: Guest) -> GuestView {
+    let by_hand = g.mail == MAIL_NOT_SENT || g.mail == MAIL_FAILED;
+    let note = match (g.mail.as_str(), &g.answer_url) {
+        (MAIL_FAILED, Some(_)) => tr.t("guest-mail-failed"),
+        (MAIL_NOT_SENT, Some(_)) => tr.t("guest-mail-by-hand"),
+        (MAIL_WAITING, _) => tr.t("guest-mail-waiting"),
+        _ => String::new(),
+    };
+    let name = Some(g.name).filter(|n| !n.is_empty()).or(g.email).unwrap_or_else(|| tr.t("calendar-colleague"));
+    let url = g.answer_url.filter(|_| by_hand).unwrap_or_default();
+    GuestView { id: g.id, name, answer_label: answer_label(tr, &g.answer), answer: g.answer, note, url }
 }
 
 pub async fn show(
@@ -80,9 +132,21 @@ async fn page(state: &AppState, c: &CallerExt, headers: &HeaderMap, id: i64, q: 
     let (_, series) = service::series(&r, id).await?;
     // A link to an occurrence that is gone still leads to the event.
     let known = given(&q.occurrence).filter(|at| series.is_repeating() && service::times(&series, Some(at), &zone).is_ok());
-    let event = match known {
+    let mut event = match known {
         Some(at) => service::occurrence(&r, id, at).await?,
         None => service::event(&r, id).await?,
+    };
+    invitations::name_guests(state, &mut event.guests).await;
+    let may_invite = event.can_edit && is_member(c);
+    let mut except: Vec<i64> = event.guests.iter().filter_map(|g| g.person_id).collect();
+    except.extend(r.owner_of(event.calendar_id));
+    let people = if may_invite { people(state, &except, &HashMap::new()).await } else { Vec::new() };
+    let invited_by = match &event.invitation {
+        Some(i) => {
+            let users = invitations::users(state).await;
+            users.into_iter().find(|u| u.id == i.invited_by).map_or_else(|| tr.t("mail-someone"), |u| u.name)
+        }
+        None => String::new(),
     };
     let (start, end) = service::times(&series, known, &zone)?;
     let (start, end) = (zone.to_datetime(start), zone.to_datetime(end));
@@ -112,6 +176,11 @@ async fn page(state: &AppState, c: &CallerExt, headers: &HeaderMap, id: i64, q: 
     Ok((
         status,
         HtmlTemplate(EventTemplate {
+            guests: event.guests.into_iter().map(|g| guest_view(&tr, g)).collect(),
+            people,
+            may_invite,
+            invitation: event.invitation,
+            invited_by,
             links,
             link_groups,
             elsewhere: own_clock().unwrap_or_default(),
@@ -211,6 +280,49 @@ pub async fn remind(
 
 #[derive(Default, Deserialize)]
 #[serde(default)]
+pub struct InviteForm {
+    guests: String,
+    /// The guest to take the invitation back from.
+    remove: String,
+    occurrence: String,
+    view: String,
+    #[serde(flatten)]
+    rest: HashMap<String, String>,
+}
+
+/// Invites people, or takes one invitation back.
+pub async fn invite(
+    State(state): State<AppState>,
+    c: CallerExt,
+    headers: HeaderMap,
+    Path(id): Path<i64>,
+    Form(form): Form<InviteForm>,
+) -> AppResult<Response> {
+    let r = reader(&state, &c).await?;
+    let done = match form.remove.parse() {
+        Ok(guest) => invitations::uninvite(&state, &r, caller(&c), id, guest).await,
+        Err(_) => {
+            let input = invited(&form.rest, &form.guests);
+            match input.person_ids.is_empty() && input.emails.is_empty() {
+                true => Err(validation_err(ValidationError::new("guest-required"))),
+                false => invitations::invite(&state, &r, caller(&c), id, &input).await.map(|_| ()),
+            }
+        }
+    };
+    match done {
+        Ok(()) => {
+            let at = given(&form.occurrence).map(|o| format!("&occurrence={}", urlencode(o))).unwrap_or_default();
+            Ok(Redirect::to(&format!("/events/{id}?view={}{at}#guests", view_name(&form.view))).into_response())
+        }
+        Err(e) => {
+            let error = form_error(e, &tr(&headers))?;
+            page(&state, &c, &headers, id, &EventQuery { occurrence: form.occurrence, view: form.view }, error).await
+        }
+    }
+}
+
+#[derive(Default, Deserialize)]
+#[serde(default)]
 pub struct LinkForm {
     /// `crm:contact:12`
     target: String,
@@ -283,7 +395,12 @@ struct FormTemplate {
     /// Only on a new event; later it is on the event's page, for
     /// everyone who reads it.
     reminders: Vec<ReminderChoice>,
-    /// The same goes for the record it is about.
+    /// The same goes for whom to invite,
+    people: Vec<PersonChoice>,
+    may_invite: bool,
+    /// Someone is invited already and will hear of a change.
+    has_guests: bool,
+    /// and for the record it is about.
     link_groups: Vec<OptionGroup>,
     /// The record it was opened from, if that isn't among them.
     link_given: Option<LinkView>,
@@ -339,9 +456,19 @@ async fn form_page(
             link_given = suite::links(state, token.as_deref(), &tr, vec![record]).await.pop();
         }
     }
+    let r = reader(state, c).await?;
+    let may_invite = id.is_none() && is_member(c);
+    let people = if may_invite { people(state, &[r.person().unwrap_or_default()], &form.rest).await } else { Vec::new() };
+    let has_guests = match id {
+        Some(id) => !r.guests(id).await?.is_empty(),
+        None => false,
+    };
     let view = view_name(&form.view);
     let status = form_status(&error);
     let page = FormTemplate {
+        people,
+        may_invite,
+        has_guests,
         current: "calendar",
         id,
         form,
@@ -377,6 +504,12 @@ pub struct NewQuery {
     /// The record it is about, from that record's page.
     #[serde(default)]
     link: String,
+    /// Colleagues to invite, `2,3`, and for how many minutes, from the free
+    /// times.
+    #[serde(default)]
+    with: String,
+    #[serde(default)]
+    length: String,
     #[serde(default)]
     view: String,
 }
@@ -391,7 +524,8 @@ pub async fn new_event(State(state): State<AppState>, c: CallerExt, headers: Hea
         Ok(time) => date.to_datetime(time),
         Err(_) => date.at(now.hour(), 0, 0, 0).saturating_add(1.hour()),
     };
-    let end = start.saturating_add(1.hour());
+    let length: i64 = q.length.parse().ok().filter(|l| (1..=1440).contains(l)).unwrap_or(60);
+    let end = start.saturating_add(length.minutes());
     let clock = |t: jiff::civil::DateTime| format!("{:02}:{:02}", t.hour(), t.minute());
     let form = EventForm {
         calendar: r.own_calendar().map(|c| c.to_string()).unwrap_or_default(),
@@ -404,6 +538,7 @@ pub async fn new_event(State(state): State<AppState>, c: CallerExt, headers: Hea
         every: "1".into(),
         link: q.link,
         view: q.view,
+        rest: q.with.split(',').filter_map(|id| id.parse::<i64>().ok()).map(|id| (format!("with_{id}"), "1".into())).collect(),
         ..Default::default()
     };
     form_page(&state, &c, &headers, None, form, String::new()).await
@@ -412,7 +547,9 @@ pub async fn new_event(State(state): State<AppState>, c: CallerExt, headers: Hea
 pub async fn create(State(state): State<AppState>, c: CallerExt, headers: HeaderMap, Form(form): Form<EventForm>) -> AppResult<Response> {
     let zone = display_tz(&headers);
     let r = reader(&state, &c).await?;
+    let guests = invited(&form.rest, &form.guests);
     let result = async {
+        guests.addresses().map_err(validation_err)?;
         let mut event = form.fields().map_err(validation_err)?;
         event.repeat = form.repeats(&event.time.start, None, None).map_err(validation_err)?;
         let reminder_minutes = reminder_minutes(&form.reminder);
@@ -421,7 +558,16 @@ pub async fn create(State(state): State<AppState>, c: CallerExt, headers: Header
         service::create_event(&state, &r, &new, &zone).await
     };
     match result.await {
-        Ok(_) => Ok(to_day(&form)),
+        Ok(_) if guests.person_ids.is_empty() && guests.emails.is_empty() => Ok(to_day(&form)),
+        // The event is there now, so what is wrong with the guests shows
+        // on its page.
+        Ok(event) => match invitations::invite(&state, &r, caller(&c), event.id, &guests).await {
+            Ok(_) => Ok(to_day(&form)),
+            Err(e) => {
+                let error = form_error(e, &tr(&headers))?;
+                page(&state, &c, &headers, event.id, &EventQuery { occurrence: String::new(), view: form.view }, error).await
+            }
+        },
         Err(e) => {
             let tr = tr(&headers);
             let error = form_error(e, &tr)?;
@@ -438,6 +584,9 @@ async fn current(r: &Reader, id: i64, occurrence: &str) -> AppResult<(EventForm,
         Some(at) => service::occurrence(r, id, at).await?,
         None => service::event(r, id).await?,
     };
+    if !event.can_edit {
+        return Err(validation_err(ValidationError::new("event-is-invitation")));
+    }
     let form = EventForm {
         calendar: event.calendar_id.to_string(),
         etag: event.etag,

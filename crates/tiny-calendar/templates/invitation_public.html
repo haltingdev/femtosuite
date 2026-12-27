@@ -1,0 +1,35 @@
+{% import "_invitation.html" as parts %}
+<!doctype html>
+<html lang="{{ tr.lang() }}" data-theme="light" data-app="calendar">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <meta name="referrer" content="no-referrer">
+  <title>{{ i.title }}</title>
+  <link rel="stylesheet" href="/static/suite.css">
+</head>
+<body class="cal-public">
+  <main class="section" id="main">
+    <div class="container is-max-tablet">
+      {% if thanks %}<p class="notification is-success is-light py-2 px-3" role="status">{{ tr.t("public-thanks") }}</p>{% endif %}
+      <section class="suite-panel suite-record">
+        <div class="suite-panel-body">
+          <h1 class="title is-4">{{ i.title }}</h1>
+          {% call parts::facts(i, zone) %}
+        </div>
+        {% if over %}
+        <p class="suite-panel-body">{{ tr.t("event-over") }}</p>
+        {% else %}
+        <form method="post" action="/invitation/{{ token }}" class="suite-panel-body cal-respond">
+          <p>{{ i.state }}</p>
+          {% call parts::buttons(i.answer) %}
+        </form>
+        {% endif %}
+        <footer class="suite-panel-foot"><a href="/invitation/{{ token }}/event.ics" download>{{ tr.t("public-file") }}</a></footer>
+      </section>
+    </div>
+  </main>
+  {{ tiny_ui::source_footer(tr)|safe }}
+</body>
+</html>

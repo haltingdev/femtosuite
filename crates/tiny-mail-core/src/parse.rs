@@ -24,6 +24,9 @@ pub struct ParsedMail {
     /// The plain-text body (from text/plain, else converted from HTML).
     pub text: String,
     pub attachments: usize,
+    /// The first calendar part (`text/calendar`), such as an invitation or
+    /// an answer to one. An event of someone outside, so data to check.
+    pub calendar: Option<String>,
     /// The sender of the first forwarded message: an attached
     /// `message/rfc822` part, else an inline "Forwarded message" block.
     pub forwarded_from: Option<Addr>,
@@ -87,6 +90,9 @@ pub fn parse(raw: &[u8]) -> Option<ParsedMail> {
 
     let attachments = root.attachments().filter(|p| !p.is_content_type("message", "rfc822")).count();
 
+    let calendar = root.parts().find(|p| p.is_content_type("text", "calendar"));
+    let calendar = calendar.map(|p| p.text().unwrap_or_else(|| String::from_utf8_lossy(&p.decoded()).into_owned().into()).into_owned());
+
     Some(ParsedMail {
         message_id: root.message_id().map(clean_id).filter(|s| !s.is_empty()),
         in_reply_to: ids(root.in_reply_to()),
@@ -97,6 +103,7 @@ pub fn parse(raw: &[u8]) -> Option<ParsedMail> {
         subject: root.subject().unwrap_or("").trim().to_string(),
         text,
         attachments,
+        calendar,
         forwarded_from,
         headers,
         is_report,

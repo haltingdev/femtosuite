@@ -8,7 +8,9 @@
 //!   ([`Series::update_one`], [`Series::update_following`],
 //!   [`Series::update_all`]) and the matching deletions;
 //! - [`read_file`]: an `.ics` file with any number of events;
-//! - [`write_feed`]: many series as one calendar to subscribe to.
+//! - [`write_feed`]: many series as one calendar to subscribe to;
+//! - [`Series::invitation`] and [`read_reply`]: invitations by mail and the
+//!   answers to them.
 //!
 //! No database, no network, and no clock: callers pass the time in.
 //!
@@ -21,6 +23,7 @@
 mod change;
 mod feed;
 mod file;
+mod invite;
 mod occurrences;
 mod rule;
 mod series;
@@ -30,6 +33,7 @@ mod zone;
 
 pub use feed::write_feed;
 pub use file::{read_file, ReadFile, Skipped};
+pub use invite::{read_reply, Answer, GuestChange, Method, Party, Reply};
 pub use occurrences::{Occurrence, OccurrenceId};
 pub use rule::{Day, Ends, Frequency, Repeat, RepeatRule};
 pub use series::{Details, Series};
@@ -78,6 +82,8 @@ pub enum Error {
     /// A changed occurrence stands for all after it (`RANGE=THISANDFUTURE`).
     /// Such a series is shown, but we can't change it.
     UnsupportedRange,
+    /// Not an address a mail can go to.
+    InvalidAddress,
 }
 
 impl Error {
@@ -88,6 +94,7 @@ impl Error {
             Self::TooLarge => "ical-too-large",
             Self::TooManyExceptions => "ical-too-many-exceptions",
             Self::InvalidDate => "ical-date-invalid",
+            Self::InvalidAddress => "ical-address-invalid",
             Self::UnknownZone(_) => "ical-zone-unknown",
             Self::InvalidRule => "ical-rule-invalid",
             Self::UnsupportedRule => "ical-rule-unsupported",

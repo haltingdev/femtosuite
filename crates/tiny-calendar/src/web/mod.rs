@@ -7,6 +7,7 @@ mod events;
 mod feeds;
 mod form;
 mod import;
+mod invitations;
 pub(crate) mod text;
 mod view;
 
@@ -38,8 +39,16 @@ pub fn router() -> Router<AppState> {
         .route("/events/{id}", get(events::show))
         .route("/events/{id}/edit", get(events::edit).post(events::save))
         .route("/events/{id}/reminder", post(events::remind))
+        .route("/events/{id}/guests", post(events::invite))
         .route("/events/{id}/link", post(events::link))
         .route("/events/{id}/delete", post(events::delete))
+        .route("/free", get(view::free))
+        .route("/invitations", get(invitations::list))
+        .route("/invitations/{id}", get(invitations::show).post(invitations::answer))
+        // `crate::invitations::PREFIX`, open to whoever has the address.
+        .route("/invitation/{token}", get(invitations::public).post(invitations::answer_public))
+        .route("/invitation/{token}/event.ics", get(invitations::file))
+        .route("/settings", get(invitations::settings).post(invitations::save_settings))
         .route("/calendars", get(calendars::list).post(calendars::create))
         .route("/calendars/new", get(calendars::new_calendar))
         .route("/calendars/{id}", get(calendars::edit).post(calendars::save))

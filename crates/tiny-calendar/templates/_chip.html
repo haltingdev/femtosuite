@@ -1,0 +1,9 @@
+{% macro chip(e) %}
+{% if e.href.is_empty() %}<div class="cal-entry {{ e.class }} {{ e.room }}" style="{{ e.style }}">{% else %}<a class="cal-entry {{ e.class }} {{ e.room }}" style="{{ e.style }}" href="{{ e.href }}" title="{% if !e.time.is_empty() %}{{ e.time }}{{ e.until }} {% endif %}{{ e.title }}{% if !e.place.is_empty() %} · {{ e.place }}{% endif %} · {{ e.calendar }}">{% endif %}
+  {% if !e.time.is_empty() %}<span class="cal-time">{{ e.time }}<span class="cal-until">{{ e.until }}</span></span>{% endif %}
+  {% if !e.icon.is_empty() %}<svg class="suite-icon" role="img" aria-label="{{ e.calendar }}"><use href="/static/icons.svg#{{ e.icon }}"/></svg>{% endif %}
+  <span class="cal-title">{{ e.title }}</span>
+  {% if e.private %}<svg class="suite-icon" role="img" aria-label="{{ tr.t("event-private") }}"><use href="/static/icons.svg#i-lock"/></svg>{% endif %}
+  {% if !e.place.is_empty() %}<span class="cal-place">{{ e.place }}</span>{% endif %}
+{% if e.href.is_empty() %}</div>{% else %}</a>{% endif %}
+{% endmacro %}

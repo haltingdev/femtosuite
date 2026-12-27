@@ -26,7 +26,7 @@ Larger changes start as a plan in [docs/plans/](docs/plans/README.md)
 | **tiny-files** | folder | 3006 | Documents in folders; contents on S3 (any S3-compatible storage, RustFS locally) or a local folder, stored once per content, with a size limit and a quota (ADR 36); versions, trash, thumbnails, and attachments on any suite record (ADR 45) |
 | **tiny-time** | clock | 3004 | Time tracking: a week grid per person, a timer, entries on tiny-projects projects and tasks, weekly submission with optional approval, reports (ADR 38) |
 | **tiny-mail** | mail | 3007 | Mail domains: which DNS records a domain needs for its mail provider, what is missing, and a daily check that tells the admins when one disappears (ADR 77). The mail program follows |
-| **tiny-calendar** | calendar | 3008 | Appointments of people and teams: week and month, repeating events, sharing by calendar and group, import of `.ics` files, due dates and absences from the other apps, addresses to subscribe to, phones in sync (ADR 79, 82, 89 to 92) |
+| **tiny-calendar** | calendar | 3008 | Appointments of people and teams: week and month, repeating events, sharing by calendar and group, import of `.ics` files, due dates and absences from the other apps, addresses to subscribe to, phones in sync, invitations and free times (ADR 79, 82, 89 to 93) |
 | **tiny-books** | archive | 3009 | Bookkeeping, so far receipts and suppliers' invoices: handed in as a photo, PDF or e-invoice, read or typed in beside the original, checked by a person, handed over to the tax adviser by the month; members see their own (ADR 85) |
 | **tiny-auth** | lock | 3003 | Stack auth (ADR 17): magic links + 6-digit codes, sessions, invite-only accounts; every other app validates against it |
 
@@ -790,7 +790,7 @@ MCP tools at `/mcp`: `list_mail_domains`, `check_mail_domain`.
 ## tiny-calendar
 
 Appointments of people and teams, next to the suite's own dates (ADR 79, 82,
-89 to 92). Invitations follow ([plan](docs/plans/calendar.md)).
+89 to 93). Other calendars and a booking page follow ([plan](docs/plans/calendar.md)).
 
 Everyone has a calendar of their own, of which colleagues and admins see
 only when it is taken until its owner shares more. Team calendars are
@@ -832,6 +832,16 @@ read. It can't add, rename or delete calendars. A reverse proxy has to let
 the methods `PROPFIND` and `REPORT` through; this needs
 `TINY_STACK_SECRET` and `TINY_CALENDAR_PUBLIC_URL`.
 
+Members can invite colleagues and people outside to an event. Colleagues
+answer under `/invitations`; with a yes or a maybe the event is in their own
+calendar and follows its changes. People outside get a mail and answer in
+their mail program or on a page without signing in. That needs a mailbox of
+tiny-crm, which an admin chooses on `/settings`; without one the organiser
+passes the address of that page on. Answers by mail come in through
+tiny-crm. A reverse proxy has to let `/invitation/` through without a
+sign-in of its own. `/free` compares the calendars of several people and
+lists the times that suit all of them.
+
 ### REST API
 
 | Method | Path | Description |
@@ -847,6 +857,11 @@ the methods `PROPFIND` and `REPORT` through; this needs
 | GET    | `/api/v1/events/{id}/occurrences/{occurrence}` | One occurrence with its own time and details |
 | PUT    | `/api/v1/events/{id}/reminder` | The person's own reminder by mail: `{"minutes": 30}`, `null` for none, at most four weeks |
 | POST/DELETE | `/api/v1/events/{id}/links` | Link the event with a record or no longer: `{"target": "crm:contact:12"}`, also `crm:deal:…` and `projects:project:…`; `?target=` to remove |
+| POST   | `/api/v1/events/{id}/guests` | Invite: `{"person_ids", "emails"}`; again for someone no mail reached |
+| DELETE | `/api/v1/events/{id}/guests/{guest}` | Take an invitation back |
+| GET    | `/api/v1/invitations` | The person's own invitations to events that aren't over |
+| GET/PUT | `/api/v1/invitations/{id}` | One of them / answer: `{"answer": "accepted" \| "maybe" \| "declined"}` |
+| POST   | `/api/v1/invitations/reply` | An answer that came by mail, from tiny-crm with the stack secret |
 | GET    | `/api/v1/linked?target=` | Events about a record that the person may read, the next ones first |
 | GET    | `/api/v1/events/{id}/ics` | The event as an iCalendar file |
 | GET    | `/api/v1/trash` | Deleted events and calendars; `POST …/events/{id}/restore`, `…/calendars/{id}/restore` |

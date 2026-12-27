@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% import "_chip.html" as parts %}
+{% block title %}{{ tr.t("nav-free") }} · Tiny Calendar{% endblock %}
+{% block content %}
+<div class="cal-bar">
+  <h1 class="title is-4">{{ tr.t("nav-free") }}</h1>
+  <span class="cal-week-number">{{ title }}</span>
+  <div class="cal-bar-actions">
+    <nav class="cal-step" aria-label="{{ tr.t("step-label") }}">
+      <a class="button is-small is-light" href="/free?date={{ back }}{{ choice }}" title="{{ tr.t("step-back") }}" aria-label="{{ tr.t("step-back") }}"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-chevron-left"/></svg></a>
+      <a class="button is-small is-light" href="/free?date={{ today }}{{ choice }}">{{ tr.t("step-today") }}</a>
+      <a class="button is-small is-light" href="/free?date={{ forward }}{{ choice }}" title="{{ tr.t("step-forward") }}" aria-label="{{ tr.t("step-forward") }}"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-chevron-right"/></svg></a>
+    </nav>
+  </div>
+</div>
+<div class="cal-page">
+  <section class="suite-panel cal-main" aria-label="{{ title }}">
+    {% if !away.is_empty() %}<p class="cal-nothing" role="status">{{ tr.t_var("free-away", "names", away.as_str()) }}</p>{% endif %}
+    <div class="cal-week" style="--minutes:{{ minutes }};--columns:{{ days.len() }}">
+      <div class="cal-hours" aria-hidden="true">{% for h in hours %}<span style="--t:{{ h.minute }}">{{ h.label }}</span>{% endfor %}</div>
+      {% for d in days %}
+      <section class="cal-day{% if d.is_empty() %} is-empty{% endif %}">
+        <h2 class="cal-day-head">{{ d.long }}</h2>
+        <div class="cal-all-day">{% for e in d.all_day %}{% call parts::chip(e) %}{% endfor %}</div>
+        <div class="cal-clock">
+          {% for h in hours %}<a class="cal-slot" style="--t:{{ h.minute }}" href="/events/new?date={{ d.date }}&amp;time={{ h.label }}&amp;length={{ length }}&amp;with={{ with }}" tabindex="-1" aria-hidden="true"></a>{% endfor %}
+          {% for e in d.timed %}{% call parts::chip(e) %}{% endfor %}
+        </div>
+      </section>
+      {% endfor %}
+    </div>
+  </section>
+  <div class="cal-side">
+    <form method="get" action="/free" class="suite-panel" aria-labelledby="free-who">
+      <header class="suite-panel-head"><h2 class="suite-panel-title" id="free-who">{{ tr.t("free-who") }}</h2></header>
+      <input type="hidden" name="date" value="{{ date }}">
+      <div class="cal-toggles">
+        {% if people.is_empty() %}<p class="help mt-0">{{ tr.t("free-nobody") }}</p>{% endif %}
+        {% for p in people %}
+        <label class="cal-toggle"><input type="checkbox" name="with_{{ p.id }}" value="1" data-submit-on-change{% if p.chosen %} checked{% endif %}> <span>{{ p.name }}</span></label>
+        {% endfor %}
+        <label class="cal-toggles-head" for="free-length">{{ tr.t("free-length") }}</label>
+        <div class="select is-small"><select id="free-length" name="length" data-submit-on-change>{% for l in lengths %}<option value="{{ l.0 }}"{% if l.2 %} selected{% endif %}>{{ l.1 }}</option>{% endfor %}</select></div>
+        <noscript><button type="submit" class="button is-small is-light">{{ tr.t("toggles-apply") }}</button></noscript>
+      </div>
+    </form>
+    <section class="suite-panel" aria-labelledby="free-times">
+      <header class="suite-panel-head"><h2 class="suite-panel-title" id="free-times">{{ tr.t("free-times") }}</h2></header>
+      <div class="cal-toggles">
+        {% if free.is_empty() %}<p>{{ tr.t("free-none") }}</p>{% endif %}
+        {% for d in free %}
+        <h3 class="cal-toggles-head"><a href="/free?date={{ d.date }}{{ choice }}"{% if d.date == date %} aria-current="date"{% endif %}>{{ d.name }}</a></h3>
+        <ul class="cal-free">{% for t in d.times %}<li><a href="{{ t.1 }}">{{ t.0 }}</a></li>{% endfor %}</ul>
+        {% endfor %}
+        <p class="help mt-4">{{ tr.t("free-help") }}</p>
+      </div>
+    </section>
+  </div>
+</div>
+{% endblock %}

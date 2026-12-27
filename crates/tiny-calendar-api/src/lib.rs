@@ -354,6 +354,147 @@ pub struct Event {
     /// The records it is about, as in [`LinkTarget::target`].
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub links: Vec<String>,
+    /// Who is invited, for everyone who reads the event.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub guests: Vec<Guest>,
+    /// The asking person's own answer, if the event came to their calendar
+    /// as an invitation. Such an event is its organiser's to change, and
+    /// deleting it declines.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub invitation: Option<OwnInvitation>,
+}
+
+// ---- Invitations (ADR 93) ----
+
+pub const ANSWER_OPEN: &str = "open";
+pub const ANSWER_ACCEPTED: &str = "accepted";
+pub const ANSWER_MAYBE: &str = "maybe";
+pub const ANSWER_DECLINED: &str = "declined";
+/// What someone can answer.
+pub const ANSWERS: &[&str] = &[ANSWER_ACCEPTED, ANSWER_MAYBE, ANSWER_DECLINED];
+
+/// Most people invited to one event.
+pub const MAX_GUESTS: usize = 50;
+
+/// Someone who is invited to an event.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema, PartialEq, Eq)]
+pub struct Guest {
+    pub id: i64,
+    /// A colleague.
+    pub person_id: Option<i64>,
+    /// Or someone outside the suite.
+    pub email: Option<String>,
+    /// Empty when it isn't known.
+    pub name: String,
+    /// `open`, `accepted`, `maybe` or `declined`.
+    pub answer: String,
+    /// `sent`, `waiting` (goes out within a minute or two), `failed`, or
+    /// `not_sent`: there is no mailbox for it, so whoever invites passes on
+    /// the file or the address of the answer page.
+    pub mail: String,
+    /// Where someone outside answers, only for who may change the event.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub answer_url: Option<String>,
+}
+
+pub const MAIL_SENT: &str = "sent";
+pub const MAIL_WAITING: &str = "waiting";
+pub const MAIL_FAILED: &str = "failed";
+pub const MAIL_NOT_SENT: &str = "not_sent";
+
+/// `POST /api/v1/events/{id}/guests`: invites colleagues, people outside,
+/// or both. They get a mail; nothing enters a calendar until they accept.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema, PartialEq, Eq)]
+pub struct Invite {
+    #[serde(default)]
+    pub person_ids: Vec<i64>,
+    #[serde(default)]
+    pub emails: Vec<String>,
+}
+
+impl Invite {
+    /// Addresses in one form, without doubles.
+    pub fn addresses(&self) -> Result<Vec<String>, ValidationError> {
+        let mut all: Vec<String> = Vec::new();
+        for email in self.emails.iter().map(|e| e.trim()).filter(|e| !e.is_empty()) {
+            if !is_plausible_email(email) {
+                return Err(ValidationError::new("guest-email-invalid").arg("value", email.chars().take(100).collect::<String>()));
+            }
+            if !all.iter().any(|a| a.eq_ignore_ascii_case(email)) {
+                all.push(email.to_lowercase());
+            }
+        }
+        Ok(all)
+    }
+}
+
+/// Rough check of an address, as in the other contract crates.
+pub fn is_plausible_email(email: &str) -> bool {
+    let bad = |c: char| c.is_whitespace() || c.is_control() || matches!(c, '<' | '>' | ',' | ';' | ':' | '"' | '\\' | '(' | ')');
+    if email.len() > 254 || email.chars().any(bad) {
+        return false;
+    }
+    match email.split_once('@') {
+        Some((local, domain)) => {
+            let labels: Vec<&str> = domain.split('.').collect();
+            !local.is_empty()
+                && local.len() <= 64
+                && labels.len() > 1
+                && !domain.contains('@')
+                && labels.iter().all(|l| !l.is_empty() && !l.starts_with('-') && !l.ends_with('-'))
+        }
+        None => false,
+    }
+}
+
+/// The asking person's own answer to an event.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema, PartialEq, Eq)]
+pub struct OwnInvitation {
+    /// Of the [`Invitation`].
+    pub id: i64,
+    pub answer: String,
+    pub invited_by: i64,
+}
+
+/// An event the asking person is invited to: `GET /api/v1/invitations`,
+/// those that aren't over, by time.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema, PartialEq, Eq)]
+pub struct Invitation {
+    pub id: i64,
+    pub answer: String,
+    pub invited_by: i64,
+    /// Missing when the user directory can't be asked.
+    pub invited_by_name: Option<String>,
+    #[serde(flatten)]
+    pub event: EventFields,
+    pub repeating: bool,
+    /// The start as an instant, of the next occurrence if it repeats.
+    pub starts_at: String,
+    pub ends_at: String,
+    /// The event in the person's own calendar, once they said yes or maybe.
+    pub event_id: Option<i64>,
+}
+
+/// `PUT /api/v1/invitations/{id}`.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema, PartialEq, Eq)]
+pub struct InvitationAnswer {
+    /// `accepted`, `maybe` or `declined`.
+    pub answer: String,
+}
+
+/// `POST /api/v1/invitations/reply`, for the stack's apps only: an answer
+/// that came by mail. The app has checked that the mail is from `from`.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema, PartialEq, Eq)]
+pub struct InvitationReply {
+    pub from: String,
+    /// The mail's calendar part.
+    pub calendar: String,
+}
+
+/// Whether the mail is dealt with. If not, someone has to read it.
+#[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, JsonSchema, PartialEq, Eq)]
+pub struct ReplyTaken {
+    pub taken: bool,
 }
 
 // ---- What a view shows ----
@@ -492,6 +633,16 @@ mod tests {
             (Some("one"), "T", "2026-03-30T10:00")
         );
         assert!(c.event.repeat.is_none() && !c.event.time.all_day);
+    }
+
+    #[test]
+    fn addresses_of_guests() {
+        let invite = |all: &[&str]| Invite { emails: all.iter().map(|e| e.to_string()).collect(), ..Default::default() }.addresses();
+        assert_eq!(invite(&[" Anna@Example.org ", "", "anna@example.org"]).unwrap(), ["anna@example.org"]);
+        for bad in ["anna", "a@b", "a b@example.org", "a@example..org", "a@example.org\r\nX: 1", "Anna <a@example.org>", "a:b@example.org"]
+        {
+            assert!(invite(&[bad]).is_err(), "{bad}");
+        }
     }
 
     #[test]

@@ -22,7 +22,7 @@ use super::{calendar_label, is_member, reader, text, view_name, HtmlTemplate, MO
 use crate::access::Reader;
 use crate::i18n::tr;
 use crate::suite::{self, SuiteDates};
-use crate::{caller, service, AppState, CallerExt};
+use crate::{caller, invitations, service, AppState, CallerExt};
 
 /// Hours the week shows at least; events outside make it longer.
 const FIRST_HOUR: i32 = 7;
@@ -139,6 +139,8 @@ struct CalendarTemplate {
     weekdays: Vec<String>,
     days: Vec<DayView>,
     nothing: bool,
+    /// How many invitations wait for an answer.
+    invitations: usize,
     own: Vec<Toggle>,
     colleagues: Vec<Toggle>,
     layers: Vec<Layer>,
@@ -288,8 +290,12 @@ impl Page {
     }
 
     async fn load(&self, r: &Reader, from: Date, to: Date) -> AppResult<Vec<Local>> {
+        self.load_from(r, from, to, &r.shown().await?).await
+    }
+
+    async fn load_from(&self, r: &Reader, from: Date, to: Date, calendars: &[i64]) -> AppResult<Vec<Local>> {
         let midnight = |d: Date| self.zone.to_timestamp(d.at(0, 0, 0, 0)).map_err(|e| AppError::Internal(e.into()));
-        let entries = r.entries(midnight(from)?, midnight(to)?, Some(&r.shown().await?), &self.zone).await?;
+        let entries = r.entries(midnight(from)?, midnight(to)?, Some(calendars), &self.zone).await?;
         let local = |t: &str| t.parse::<Timestamp>().map(|t| self.zone.to_datetime(t)).map_err(|e| AppError::Internal(e.into()));
         entries
             .into_iter()
@@ -351,13 +357,33 @@ pub async fn week(State(state): State<AppState>, c: CallerExt, headers: HeaderMa
     let monday = plus(date, -i64::from(date.weekday().to_monday_zero_offset()));
     let (entries, dates) = page.load_all(&state, &r, monday, plus(monday, 7)).await?;
 
-    let mut days = Vec::new();
-    let mut placed: Vec<Vec<Placed>> = Vec::new();
-    let (mut first, mut last) = (FIRST_HOUR, LAST_HOUR);
-    for i in 0..7 {
+    let columns = (0..7).map(|i| {
         let day = plus(monday, i);
         let mut view = page.day(day, false);
         (view.all_day, view.due) = page.dates_on(&dates, day);
+        (view, day, &entries[..])
+    });
+    let (days, hours, minutes) = grid(&page, columns.collect());
+    let mut t = template(&state, page, &c, &r, date).await?;
+    t.missing = dates.missing.join(", ");
+    t.title = text::week_title(&t.tr, monday, plus(monday, 6));
+    t.week_number = t.tr.t_var("week-number", "n", monday.iso_week_date().week().to_string());
+    t.back = plus(date, -7).to_string();
+    t.forward = plus(date, 7).to_string();
+    t.hours = hours;
+    t.minutes = minutes;
+    t.nothing = days.iter().all(DayView::is_empty);
+    t.days = days;
+    Ok(HtmlTemplate(t).into_response())
+}
+
+/// Puts entries on a clock, a column next to the other. Gives the
+/// columns, the hours beside them, and how many minutes they span.
+fn grid(page: &Page, columns: Vec<(DayView, Date, &[Local])>) -> (Vec<DayView>, Vec<HourView>, i32) {
+    let mut days = Vec::new();
+    let mut placed: Vec<Vec<Placed>> = Vec::new();
+    let (mut first, mut last) = (FIRST_HOUR, LAST_HOUR);
+    for (mut view, day, entries) in columns {
         let mut timed = Vec::new();
         for l in entries.iter().filter(|l| l.on(day)) {
             let chip = page.chip(l, day);
@@ -393,17 +419,7 @@ pub async fn week(State(state): State<AppState>, c: CallerExt, headers: HeaderMa
         }
     }
     let hours = (first..last).map(|h| HourView { label: format!("{h:02}:00"), minute: (h - first) * 60 }).collect();
-    let mut t = template(&state, page, &c, &r, date).await?;
-    t.missing = dates.missing.join(", ");
-    t.title = text::week_title(&t.tr, monday, plus(monday, 6));
-    t.week_number = t.tr.t_var("week-number", "n", monday.iso_week_date().week().to_string());
-    t.back = plus(date, -7).to_string();
-    t.forward = plus(date, 7).to_string();
-    t.hours = hours;
-    t.minutes = (last - first) * 60;
-    t.nothing = days.iter().all(DayView::is_empty);
-    t.days = days;
-    Ok(HtmlTemplate(t).into_response())
+    (days, hours, (last - first) * 60)
 }
 
 pub async fn month(State(state): State<AppState>, c: CallerExt, headers: HeaderMap, Query(q): Query<ViewQuery>) -> AppResult<Response> {
@@ -496,6 +512,7 @@ async fn template(state: &AppState, page: Page, c: &CallerExt, r: &Reader, date:
         minutes: 0,
         days: Vec::new(),
         nothing: false,
+        invitations: invitations::open_count(r).await?,
         own,
         colleagues,
         layers,
@@ -515,9 +532,169 @@ pub async fn set_shown(State(state): State<AppState>, c: CallerExt, Form(form): 
     Ok(Redirect::to(&format!("/{}?date={}", view_name(text("view")), urlencode(text("date")))))
 }
 
+// ---- Free times next to each other (ADR 93) ----
+
+/// The hours free times are looked for in, in minutes of the day.
+const WORK: (i32, i32) = (8 * 60, 18 * 60);
+const LENGTHS: [i32; 6] = [15, 30, 45, 60, 90, 120];
+/// People next to each other.
+const COLUMNS: usize = 8;
+
+struct FreePerson {
+    id: i64,
+    name: String,
+    chosen: bool,
+}
+
+struct FreeDay {
+    date: String,
+    name: String,
+    /// From when until when, and the address to make an event then.
+    times: Vec<(String, String)>,
+}
+
+#[derive(Template)]
+#[template(path = "free.html")]
+struct FreeTemplate {
+    tr: Tr,
+    current: &'static str,
+    title: String,
+    date: String,
+    today: String,
+    back: String,
+    forward: String,
+    /// The choice, for the links: `&length=60&with_2=1`.
+    choice: String,
+    /// The same for a new event.
+    with: String,
+    people: Vec<FreePerson>,
+    lengths: Vec<(i32, String, bool)>,
+    length: i32,
+    hours: Vec<HourView>,
+    minutes: i32,
+    days: Vec<DayView>,
+    free: Vec<FreeDay>,
+    /// Who is away on the day shown.
+    away: String,
+}
+
+/// What is left of the working hours, where it is long enough.
+fn gaps(mut taken: Vec<(i32, i32)>, from: i32, length: i32) -> Vec<(i32, i32)> {
+    taken.sort_unstable();
+    taken.push((WORK.1, WORK.1));
+    let (mut at, mut free) = (from.max(WORK.0), Vec::new());
+    for (start, end) in taken {
+        let start = start.min(WORK.1);
+        if start - at >= length {
+            free.push((at, start));
+        }
+        at = at.max(end);
+    }
+    free
+}
+
+/// When several people have time: their calendars for a day next to each
+/// other, and the times of the week that suit all of them. Whoever shows
+/// only when they are busy shows no more here.
+pub async fn free(
+    State(state): State<AppState>,
+    c: CallerExt,
+    headers: HeaderMap,
+    Query(q): Query<HashMap<String, String>>,
+) -> AppResult<Response> {
+    if !is_member(&c) {
+        return Err(AppError::Forbidden("not for guests".into()));
+    }
+    let (r, page) = open(&state, &c, &headers, WEEK).await?;
+    let given = |key: &str| q.get(key).map(String::as_str).unwrap_or_default();
+    let date = day_of(given("date"), &page.zone);
+    let length = given("length").parse().ok().filter(|l| LENGTHS.contains(l)).unwrap_or(60);
+    let mut all: Vec<&Calendar> = page.calendars.values().filter(|c| c.kind == KIND_PERSONAL).collect();
+    all.sort_by_key(|c| (!c.own, calendar_label(&page.tr, c).to_lowercase(), c.id));
+    let mut chosen: Vec<&Calendar> = Vec::new();
+    let mut people = Vec::new();
+    for calendar in all {
+        let Some(id) = calendar.owner_id else { continue };
+        let on = calendar.own || (q.contains_key(&format!("with_{id}")) && chosen.len() < COLUMNS);
+        if on {
+            chosen.push(calendar);
+        }
+        if !calendar.own {
+            people.push(FreePerson { id, name: calendar_label(&page.tr, calendar), chosen: on });
+        }
+    }
+
+    let monday = plus(date, -i64::from(date.weekday().to_monday_zero_offset()));
+    let mut entries = Vec::new();
+    for calendar in &chosen {
+        entries.push(page.load_from(&r, monday, plus(monday, 7), &[calendar.id]).await?);
+    }
+    let with: Vec<String> = people.iter().filter(|p| p.chosen).map(|p| p.id.to_string()).collect();
+    let choice = with.iter().fold(format!("&length={length}"), |all, id| format!("{all}&with_{id}=1"));
+    let with = with.join(",");
+
+    let now = page.zone.to_datetime(Timestamp::now());
+    let mut free = Vec::new();
+    for day in (0..5).map(|i| plus(monday, i)).filter(|d| *d >= now.date()) {
+        let takes = |l: &&Local| l.on(day) && !matches!(&l.entry, Entry::Event(e) if e.free);
+        let taken = entries.iter().flatten().filter(takes).map(|l| l.span(day)).collect();
+        // Today from the next quarter of an hour.
+        let from = if day == now.date() { (i32::from(now.hour()) * 60 + i32::from(now.minute()) + 14) / 15 * 15 } else { 0 };
+        let clock = |m: i32| format!("{:02}:{:02}", m / 60, m % 60);
+        let times = gaps(taken, from, length).into_iter().map(|(start, end)| {
+            let href = format!("/events/new?date={day}&time={}&length={length}&with={with}", clock(start));
+            (format!("{}–{}", clock(start), clock(end)), href)
+        });
+        let times: Vec<_> = times.collect();
+        if !times.is_empty() {
+            free.push(FreeDay { date: day.to_string(), name: format!("{} {}", text::weekday(&page.tr, day), day.day()), times });
+        }
+    }
+
+    let absent = suite::dates(&state, page.token.as_deref(), page.tr.lang(), (date, date), &[dates::ABSENCE]).await;
+    let away: Vec<String> = absent.dates.into_iter().filter(|d| d.date == date.to_string()).map(|d| d.title).collect();
+    let columns = chosen.iter().zip(&entries).map(|(calendar, entries)| {
+        let mut view = page.day(date, false);
+        view.long = calendar_label(&page.tr, calendar);
+        (view, date, &entries[..])
+    });
+    let (days, hours, minutes) = grid(&page, columns.collect());
+    let lengths = LENGTHS.map(|l| (l, page.tr.t_var("free-minutes", "count", l), l == length));
+    let template = FreeTemplate {
+        current: "calendar",
+        title: text::day_long(&page.tr, date),
+        date: date.to_string(),
+        today: today(&page.zone).to_string(),
+        back: plus(date, -1).to_string(),
+        forward: plus(date, 1).to_string(),
+        choice,
+        with,
+        people,
+        lengths: lengths.into(),
+        length,
+        hours,
+        minutes,
+        days,
+        free,
+        away: away.join(", "),
+        tr: page.tr,
+    };
+    Ok(HtmlTemplate(template).into_response())
+}
+
 #[cfg(test)]
 mod tests {
-    use super::lanes;
+    use super::{gaps, lanes};
+
+    #[test]
+    fn what_is_left_of_a_day() {
+        assert_eq!(gaps(vec![], 0, 60), [(480, 1080)]);
+        // Overlaps, something long before, and a gap that is too short.
+        assert_eq!(gaps(vec![(600, 660), (0, 540), (630, 720), (750, 900)], 0, 60), [(540, 600), (900, 1080)]);
+        assert_eq!(gaps(vec![(0, 1440)], 0, 15), []);
+        assert_eq!(gaps(vec![], 1050, 60), []);
+        assert_eq!(gaps(vec![(1100, 1200)], 990, 60), [(990, 1080)]);
+    }
 
     #[test]
     fn overlapping_events_share_the_width() {

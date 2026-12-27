@@ -1,6 +1,8 @@
 //! The event form as it is sent: plain texts, so that whatever was typed
 //! can be shown again.
 
+use std::collections::HashMap;
+
 use jiff::civil::Date;
 use serde::Deserialize;
 use tiny_calendar_api::*;
@@ -44,11 +46,16 @@ pub struct EventForm {
     pub reminder: String,
     /// The record it is about; only on a new event.
     pub link: String,
+    /// Addresses to invite; only on a new event.
+    pub guests: String,
     // Which event, and where to go back to.
     pub scope: String,
     pub occurrence: String,
     pub etag: String,
     pub view: String,
+    /// `with_<id>` for each colleague to invite; only on a new event.
+    #[serde(flatten)]
+    pub rest: HashMap<String, String>,
 }
 
 /// Which one of its weekday in the month: 1 for the first.
@@ -62,6 +69,15 @@ fn is_last(d: Date) -> bool {
 
 fn weekday_name(d: Date) -> String {
     super::text::WEEKDAYS[d.weekday().to_monday_zero_offset() as usize].to_ascii_uppercase()
+}
+
+/// Whom a form invites: a checkbox for each colleague, and addresses with
+/// anything between them.
+pub fn invited(boxes: &HashMap<String, String>, addresses: &str) -> Invite {
+    let mut person_ids: Vec<i64> = boxes.keys().filter_map(|k| k.strip_prefix("with_")?.parse().ok()).collect();
+    person_ids.sort_unstable();
+    let split = addresses.split(|c: char| c.is_whitespace() || c == ',' || c == ';');
+    Invite { person_ids, emails: split.filter(|e| !e.is_empty()).map(str::to_string).collect() }
 }
 
 impl EventForm {

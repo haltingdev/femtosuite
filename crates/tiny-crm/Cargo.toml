@@ -30,6 +30,7 @@ tiny-mail-core.workspace = true # mail parsing, threading, SMTP/IMAP (email tick
 tiny-auth-client.workspace = true # stack auth middleware (ADR 17)
 tiny-crm-api.workspace = true
 tiny-projects-client.workspace = true # reverse interop: linked tasks from tiny-projects
+tiny-calendar-client.workspace = true # answers to invitations that arrive by mail (ADR 93)
 tiny-orders-client.workspace = true # reverse interop: buying history from tiny-orders
 
 [dev-dependencies]

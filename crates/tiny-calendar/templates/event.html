@@ -1,4 +1,6 @@
 {% extends "base.html" %}
+{% import "_invitation.html" as parts %}
+{% import "_people.html" as people_parts %}
 {% block title %}{{ title }} · Tiny Calendar{% endblock %}
 {% block content %}
 <p class="mb-4"><a href="/{{ view }}?date={{ date }}" class="has-text-grey">&larr; {{ tr.t("nav-calendar") }}</a></p>
@@ -16,6 +18,7 @@
           <input type="hidden" name="etag" value="{{ etag }}">
           <input type="hidden" name="view" value="{{ view }}">
           <input type="hidden" name="date" value="{{ date }}">
+          {% if !guests.is_empty() %}<p class="access-note">{{ tr.t("delete-guests-note") }}</p>{% endif %}
           {% if !occurrence.is_empty() %}
           <fieldset>
             <legend class="access-title">{{ tr.t("delete-which") }}</legend>
@@ -38,6 +41,50 @@
       {% if !location.is_empty() %}<div><dt>{{ tr.t("field-location") }}</dt><dd>{% if location_is_link %}<a href="{{ location }}" target="_blank" rel="noopener noreferrer">{{ location }}</a>{% else %}{{ location }}{% endif %}</dd></div>{% endif %}
       <div><dt>{{ tr.t("field-calendar") }}</dt><dd><span class="cal-dot" style="--cal:{{ color }}"></span>{{ calendar }}</dd></div>
       {% if private || free %}<div><dt>{{ tr.t("field-shown-as") }}</dt><dd>{% if private %}{{ tr.t("event-private-note") }}{% endif %}{% if private && free %}<br>{% endif %}{% if free %}{{ tr.t("event-free-note") }}{% endif %}</dd></div>{% endif %}
+      {% if let Some(own) = invitation %}
+      <div><dt>{{ tr.t("field-invitation") }}</dt><dd>
+        <p class="mb-2">{{ tr.t_var("invitation-from", "name", invited_by.as_str()) }}</p>
+        <form method="post" action="/invitations/{{ own.id }}">{% call parts::buttons(own.answer) %}</form>
+        <p class="help">{{ tr.t("invitation-event-help") }}</p>
+      </dd></div>
+      {% endif %}
+      {% if !guests.is_empty() || may_invite %}
+      <div id="guests"><dt>{{ tr.t("field-guests") }}</dt><dd>
+        {% if !guests.is_empty() %}
+        <ul class="cal-links cal-guests">
+          {% for g in guests %}
+          <li><span>{{ g.name }}</span> <span class="cal-answer is-{{ g.answer }}">{{ g.answer_label }}</span>
+            {% if may_invite %}
+            <form method="post" action="/events/{{ id }}/guests" class="inline-form" data-confirm="{{ tr.t_var("guest-remove-confirm", "name", g.name.as_str()) }}">
+              <input type="hidden" name="view" value="{{ view }}">
+              <input type="hidden" name="occurrence" value="{{ occurrence }}">
+              <button type="submit" name="remove" value="{{ g.id }}" class="button is-small is-white" title="{{ tr.t_var("guest-remove", "name", g.name.as_str()) }}" aria-label="{{ tr.t_var("guest-remove", "name", g.name.as_str()) }}"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-x"/></svg></button>
+            </form>
+            {% if !g.note.is_empty() %}<p class="help cal-guest-note">{{ g.note }}</p>{% endif %}
+            {% if !g.url.is_empty() %}<div class="cal-feed-url cal-guest-note"><input class="input is-small" value="{{ g.url }}" readonly spellcheck="false" aria-label="{{ tr.t_var("guest-url", "name", g.name.as_str()) }}" data-select><button type="button" class="button is-small is-light" hidden data-copy="{{ g.url }}" data-copied="{{ tr.t("feed-copied") }}">{{ tr.t("feed-copy") }}</button></div>{% endif %}
+            {% endif %}
+          </li>
+          {% endfor %}
+        </ul>
+        {% endif %}
+        {% if may_invite %}
+        <details class="cal-invite"{% if guests.is_empty() && !error.is_empty() %} open{% endif %}>
+          <summary class="button is-small is-light">{{ tr.t("guest-add") }}</summary>
+          <form method="post" action="/events/{{ id }}/guests">
+            <input type="hidden" name="view" value="{{ view }}">
+            <input type="hidden" name="occurrence" value="{{ occurrence }}">
+            {% call people_parts::choose(people) %}
+            <div class="field">
+              <label class="label" for="e-guests">{{ tr.t("guest-emails") }}</label>
+              <input class="input" id="e-guests" name="guests" autocomplete="off" spellcheck="false" aria-describedby="e-guests-help">
+              <p class="help" id="e-guests-help">{{ tr.t("guest-emails-help") }}</p>
+            </div>
+            <button type="submit" class="button is-small is-link">{{ tr.t("guest-invite") }}</button>
+          </form>
+        </details>
+        {% endif %}
+      </dd></div>
+      {% endif %}
       <div><dt><label for="e-reminder">{{ tr.t("field-reminder") }}</label></dt><dd>
         <form method="post" action="/events/{{ id }}/reminder" class="cal-reminder">
           <input type="hidden" name="view" value="{{ view }}">

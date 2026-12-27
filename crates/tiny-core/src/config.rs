@@ -121,6 +121,7 @@ pub const SETTINGS_PAGES: &[(&str, &str, Option<&str>, bool)] = &[
     ("time", "/settings", Some("time.settings.manage"), false),
     ("mail", "/domains", Some("mail.domains.manage"), false),
     ("books", "/settings", Some("books.receipts.manage"), false),
+    ("calendar", "/settings", None, false),
 ];
 
 /// Where an app's settings are and who may change them.

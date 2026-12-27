@@ -4,7 +4,7 @@ status: in-progress
 created: 2026-12-26
 started: 2026-12-26
 done:
-adrs: [78, 79, 82, 89, 90, 91, 92]
+adrs: [78, 79, 82, 89, 90, 91, 92, 93]
 notes: >-
   K2 (we keep the appointments) decided with the user on 2026-12-26; the
   other decisions are proposals. Developed next to mail.md; the points
@@ -139,7 +139,10 @@ Each step is useful alone.
    with iOS only, in the simulator.
 5. **Invitations.** Colleagues inside the suite first, then by mail once
    tiny-mail can send (its step 3) or through a CRM mailbox. Free slots
-   of several people side by side.
+   of several people side by side. **Built on 2026-12-27**
+   ([ADR 93](../adr/0093-calendar-invitations.md)), with one mailbox of
+   tiny-crm for everyone instead of each person's own (K11). Not tried
+   with real mail programs yet.
 6. **Existing calendars as busy time.** Subscribe to an address (no
    internal addresses, ADR 76), then Google and Microsoft with OAuth as
    integrations (ADR 58).

@@ -35,6 +35,7 @@ ical-start-outside-rule = Der Termin muss an einem Tag beginnen, an dem er sich 
 ical-end-before-start = Der Termin kann nicht enden, bevor er beginnt.
 ical-not-repeating = Der Termin wiederholt sich nicht, es gibt also keinen einzelnen Termin einer Serie zu ändern.
 ical-no-series = Von dieser Serie sind nur einzelne Termine bekannt, deshalb lässt sie sich nicht als Ganzes ändern.
+ical-address-invalid = Eine E-Mail-Adresse im Termin ist ungültig.
 ical-range-unsupported = Ein anderes Programm hat alle Termine ab einem Tag auf eine Weise geändert, die sich hier nur anzeigen und nicht ändern lässt.
 
 # ---- Seiten ----
@@ -373,3 +374,110 @@ device-unused = Noch nicht benutzt.
 device-remove = Entfernen
 device-remove-named = „{ $name }“ entfernen
 device-remove-confirm = „{ $name }“ entfernen? Das Passwort funktioniert dann nicht mehr, und das Programm bekommt keine Termine mehr.
+
+# ---- Einladungen (ADR 93) ----
+nav-invitations = Einladungen
+nav-free = Freie Zeiten
+invitations-intro = Hier stehen die Termine, zu denen dich jemand eingeladen hat und die noch nicht vorbei sind. In deinen Kalender kommen sie erst, wenn du zusagst oder „Vielleicht“ antwortest.
+invitations-empty = Im Moment hat dich niemand zu einem Termin eingeladen, der noch bevorsteht.
+invitations-waiting = { $count ->
+    [one] Eine Einladung wartet auf deine Antwort
+   *[other] { $count } Einladungen warten auf deine Antwort
+}
+field-invited-by = Eingeladen von
+field-answer = Antwort
+field-invitation = Einladung
+field-guests = Eingeladen
+answer-open = Noch keine Antwort
+answer-accepted = Zugesagt
+answer-maybe = Vielleicht
+answer-declined = Abgesagt
+answer-say-accepted = Zusagen
+answer-say-maybe = Vielleicht
+answer-say-declined = Absagen
+answer-invalid = „{ $value }“ ist keine Antwort auf eine Einladung, möglich sind accepted, maybe und declined.
+invitation-open = Du hast noch nicht geantwortet, deshalb steht der Termin noch nicht in deinem Kalender.
+invitation-accepted = Du hast zugesagt, und der Termin steht in deinem Kalender.
+invitation-maybe = Du kommst vielleicht, und der Termin steht so lange in deinem Kalender.
+invitation-declined = Du hast abgesagt. Bis der Termin vorbei ist, kannst du es dir noch anders überlegen.
+invitation-to-event = Zum Termin
+invitation-from = { $name } hat dich eingeladen.
+invitation-event-help = Nur wer eingeladen hat, kann den Termin ändern, und Änderungen erscheinen von selbst auch hier. Wenn du absagst, verschwindet er aus deinem Kalender.
+invitation-zone = Zeitzone { $zone }
+event-is-invitation = Zu diesem Termin wurde jemand eingeladen, und ändern kann ihn nur, wer eingeladen hat. Absagen lässt er sich über die Einladung.
+event-over = Dieser Termin ist schon vorbei.
+guest-add = Einladen
+guest-invite = Einladung senden
+guest-emails = E-Mail-Adressen von anderen
+guest-emails-help = Mehrere Adressen trennst du mit einem Komma. Sie bekommen den Termin mit Ort und Notizen per Mail und können ohne Konto antworten.
+guest-find-time = Freie Zeiten der Kollegen vergleichen
+guest-remove = { $name } ausladen
+guest-remove-confirm = { $name } ausladen? Wer schon eine Einladung bekommen hat, erfährt davon per Mail.
+guest-required = Bitte wähle jemanden aus oder gib eine E-Mail-Adresse ein.
+guest-email-invalid = „{ $value }“ ist keine vollständige E-Mail-Adresse.
+guest-unknown = Einladen lassen sich hier nur Mitglieder mit einem eigenen Kalender. Wer als Gast in der Suite ist, bekommt die Einladung über die E-Mail-Adresse.
+guest-owns-calendar = Der Termin steht schon im Kalender dieser Person, deshalb brauchst du sie nicht einzuladen.
+guests-too-many = Zu einem Termin lassen sich höchstens { $max } Personen einladen.
+guest-mail-waiting = Die Mail geht in den nächsten Minuten hinaus.
+guest-mail-failed = Die Mail konnte nicht gesendet werden. Du kannst die Person noch einmal einladen oder ihr diese Adresse selbst schicken, damit sie antworten kann.
+guest-mail-by-hand = Für Einladungen per Mail ist noch kein Postfach eingerichtet. Schicke der Person diese Adresse selbst, dann kann sie den Termin ansehen und antworten.
+guest-url = Adresse zum Antworten für { $name }
+change-guests-note = Zu diesem Termin sind Personen eingeladen. Sie erfahren nach etwa einer Minute per Mail von deiner Änderung, und wenn sich die Zeit ändert, müssen sie neu antworten.
+delete-guests-note = Alle, die eingeladen sind, bekommen eine Absage.
+
+# Freie Zeiten
+free-who = Mit wem
+free-nobody = Von deinen Kollegen hat noch niemand den Kalender geöffnet, deshalb lässt sich nichts vergleichen.
+free-length = Dauer
+free-minutes = { $count } Minuten
+free-times = Zeiten, die allen passen
+free-none = In dieser Woche gibt es keine gemeinsame freie Zeit, die lang genug ist. Versuche es mit einer kürzeren Dauer oder in einer anderen Woche.
+free-help = Berücksichtigt sind Montag bis Freitag von 8 bis 18 Uhr und nur die eigenen Kalender der ausgewählten Personen, also keine Teamkalender, Feiertage und Abwesenheiten.
+free-away = An diesem Tag abwesend: { $names }
+
+# Mails zu Einladungen
+mail-someone = Jemand aus dem Team
+mail-subject-invite = Einladung: { $title }
+mail-subject-moved = Neue Zeit: { $title }
+mail-subject-update = Geändert: { $title }
+mail-subject-cancel = Abgesagt: { $title }
+mail-subject-uninvite = Ausgeladen: { $title }
+mail-invite = { $name } lädt dich zu diesem Termin ein.
+mail-moved = { $name } hat die Zeit für diesen Termin geändert. Deshalb brauchen wir noch einmal deine Antwort.
+mail-update = { $name } hat diesen Termin geändert. Deine Antwort gilt weiterhin.
+mail-cancel = { $name } hat diesen Termin abgesagt. Falls er in deinem Kalender stand, haben wir ihn dort entfernt.
+mail-uninvite = { $name } hat deine Einladung zu diesem Termin zurückgenommen. Falls er in deinem Kalender stand, haben wir ihn dort entfernt.
+mail-answer-there = Dort kannst du zusagen oder absagen. In deinen Kalender kommt der Termin erst mit deiner Antwort.
+mail-see-there = Dort siehst du den Termin und kannst deine Antwort ändern.
+mail-out-greeting = Guten Tag,
+mail-out-invite = { $name } lädt Sie zu diesem Termin ein.
+mail-out-moved = { $name } hat die Zeit für diesen Termin geändert und bittet Sie noch einmal um eine Antwort.
+mail-out-update = { $name } hat diesen Termin geändert. So sieht er jetzt aus.
+mail-out-cancel = { $name } hat diesen Termin abgesagt.
+mail-out-uninvite = { $name } hat Ihre Einladung zu diesem Termin zurückgenommen.
+mail-out-answer = Antworten können Sie in Ihrem Mailprogramm oder auf dieser Seite, für die Sie kein Konto brauchen:
+mail-told-accepted = { $name } hat zugesagt: { $title }
+mail-told-maybe = { $name } kommt vielleicht: { $title }
+mail-told-declined = { $name } hat abgesagt: { $title }
+mail-told-accepted-text = { $name } hat deine Einladung zu diesem Termin angenommen.
+mail-told-maybe-text = { $name } kommt vielleicht zu diesem Termin.
+mail-told-declined-text = { $name } kann zu diesem Termin nicht kommen.
+
+# Die Seite für Eingeladene von außen
+public-open = Bitte geben Sie Bescheid, ob Sie kommen können.
+public-accepted = Sie haben zugesagt. Bis der Termin vorbei ist, können Sie Ihre Antwort hier ändern.
+public-maybe = Sie kommen vielleicht. Bis der Termin vorbei ist, können Sie Ihre Antwort hier ändern.
+public-declined = Sie haben abgesagt. Bis der Termin vorbei ist, können Sie Ihre Antwort hier ändern.
+public-thanks = Vielen Dank, Ihre Antwort ist angekommen.
+public-file = Termin für den eigenen Kalender herunterladen
+
+# Einstellungen
+settings-title = Einstellungen des Kalenders
+settings-saved = Die Einstellungen sind gespeichert.
+settings-mail = Einladungen per Mail
+settings-mail-intro = Wer kein Konto in der Suite hat, bekommt Einladungen aus einem Postfach von tiny-crm. Auch die Antworten kommen dorthin zurück und werden beim Termin eingetragen, ohne dass daraus ein Ticket entsteht.
+settings-mailbox = Postfach
+settings-mailbox-none = Keines, Einladungen verschickt jeder selbst
+settings-mailbox-help = Zur Auswahl stehen die Postfächer, aus denen tiny-crm Mails senden kann. Alle Mitglieder können dann in seinem Namen einladen.
+settings-mailbox-unknown = Postfach Nr. { $id }
+settings-crm-down = tiny-crm antwortet gerade nicht, deshalb lassen sich die Postfächer nicht anzeigen.

@@ -101,8 +101,8 @@ pub async fn set_groups(tx: &mut SqliteConnection, id: i64, groups: &[i64]) -> R
     Ok(())
 }
 
-pub async fn set_calendar_deleted(pool: &SqlitePool, id: i64, at: Option<&str>) -> Result<(), sqlx::Error> {
-    sqlx::query("UPDATE calendars SET deleted_at = ?2 WHERE id = ?1").bind(id).bind(at).execute(pool).await?;
+pub async fn set_calendar_deleted(tx: &mut SqliteConnection, id: i64, at: Option<&str>) -> Result<(), sqlx::Error> {
+    sqlx::query("UPDATE calendars SET deleted_at = ?2 WHERE id = ?1").bind(id).bind(at).execute(tx).await?;
     Ok(())
 }
 
@@ -556,4 +556,278 @@ pub async fn changed_since(pool: &SqlitePool, calendar: i64, seq: i64) -> Result
         .bind(seq)
         .fetch_all(pool)
         .await
+}
+
+// ---- Invitations ----
+
+#[derive(Debug, Clone, FromRow)]
+pub struct GuestRow {
+    pub id: i64,
+    pub event_id: i64,
+    pub person_id: Option<i64>,
+    pub email: Option<String>,
+    pub name: String,
+    pub answer: String,
+    pub answered_at: Option<String>,
+    pub asked_seq: i64,
+    pub invited_by: i64,
+    pub copy_id: Option<i64>,
+    pub token: Option<String>,
+    pub pending: Option<String>,
+    pub tries: i64,
+    pub mailed_at: Option<String>,
+    pub failed: bool,
+    pub tell: bool,
+    pub removed: bool,
+}
+
+const GUEST: &str = "SELECT g.id, g.event_id, g.person_id, g.email, g.name, g.answer, g.answered_at, g.asked_seq, g.invited_by, g.copy_id,
+    g.token, g.pending, g.tries, g.mailed_at, g.failed, g.tell, g.removed FROM event_guests g";
+
+/// A new guest. `pending`: whether a mail goes out.
+pub struct NewGuest<'a> {
+    pub event: i64,
+    pub person: Option<i64>,
+    pub email: Option<&'a str>,
+    pub token: Option<&'a str>,
+    pub answer: &'a str,
+    pub invited_by: i64,
+    pub pending: bool,
+}
+
+/// Those no longer invited included, as long as they wait for their mail.
+pub async fn list_guests(tx: &mut SqliteConnection, event: i64) -> Result<Vec<GuestRow>, sqlx::Error> {
+    sqlx::query_as(sqlx::AssertSqlSafe(format!("{GUEST} WHERE g.event_id = ?1 ORDER BY g.person_id IS NULL, g.id")))
+        .bind(event)
+        .fetch_all(tx)
+        .await
+}
+
+pub async fn get_guest(tx: &mut SqliteConnection, id: i64) -> Result<Option<GuestRow>, sqlx::Error> {
+    sqlx::query_as(sqlx::AssertSqlSafe(format!("{GUEST} WHERE g.id = ?1"))).bind(id).fetch_optional(tx).await
+}
+
+/// Whose invitation an event in a calendar came from.
+pub async fn guest_of_copy(tx: &mut SqliteConnection, copy: i64) -> Result<Option<GuestRow>, sqlx::Error> {
+    sqlx::query_as(sqlx::AssertSqlSafe(format!("{GUEST} WHERE g.copy_id = ?1"))).bind(copy).fetch_optional(tx).await
+}
+
+const LIVE: &str = "g.removed = 0 AND EXISTS (SELECT 1 FROM events e JOIN calendars c ON c.id = e.calendar_id
+    WHERE e.id = g.event_id AND e.deleted_at IS NULL AND c.deleted_at IS NULL";
+
+pub async fn guest_by_token(tx: &mut SqliteConnection, token: &str) -> Result<Option<GuestRow>, sqlx::Error> {
+    sqlx::query_as(sqlx::AssertSqlSafe(format!("{GUEST} WHERE g.token = ?1 AND {LIVE})"))).bind(token).fetch_optional(tx).await
+}
+
+/// Someone outside, by what a mail program answers with.
+pub async fn guest_by_uid(tx: &mut SqliteConnection, uid: &str, email: &str) -> Result<Option<GuestRow>, sqlx::Error> {
+    sqlx::query_as(sqlx::AssertSqlSafe(format!("{GUEST} WHERE g.email = ?2 AND {LIVE} AND e.uid = ?1)")))
+        .bind(uid)
+        .bind(email)
+        .fetch_optional(tx)
+        .await
+}
+
+pub async fn invitations_of(tx: &mut SqliteConnection, person: i64) -> Result<Vec<GuestRow>, sqlx::Error> {
+    sqlx::query_as(sqlx::AssertSqlSafe(format!("{GUEST} WHERE g.person_id = ?1 AND {LIVE})"))).bind(person).fetch_all(tx).await
+}
+
+/// Nothing happens if they are invited already.
+pub async fn insert_guest(tx: &mut SqliteConnection, g: &NewGuest<'_>, now: &str) -> Result<Option<i64>, sqlx::Error> {
+    sqlx::query_scalar(
+        "INSERT INTO event_guests (event_id, person_id, email, token, answer, invited_by, created_at, pending, next_at, asked_seq)
+         SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, CASE WHEN ?8 THEN 'invite' END, ?7, invite_seq FROM events WHERE id = ?1
+         ON CONFLICT DO NOTHING RETURNING id",
+    )
+    .bind(g.event)
+    .bind(g.person)
+    .bind(g.email)
+    .bind(g.token)
+    .bind(g.answer)
+    .bind(g.invited_by)
+    .bind(now)
+    .bind(g.pending)
+    .fetch_optional(tx)
+    .await
+}
+
+/// Someone who was no longer invited, or whom no mail has reached, is
+/// invited anew.
+pub async fn invite_again(tx: &mut SqliteConnection, id: i64, by: i64, pending: bool, now: &str) -> Result<(), sqlx::Error> {
+    sqlx::query(
+        "UPDATE event_guests SET answer = CASE WHEN removed THEN 'open' ELSE answer END, removed = 0, invited_by = ?2, failed = 0,
+         tries = 0, pending = CASE WHEN ?3 THEN 'invite' END, next_at = ?4 WHERE id = ?1",
+    )
+    .bind(id)
+    .bind(by)
+    .bind(pending)
+    .bind(now)
+    .execute(tx)
+    .await?;
+    Ok(())
+}
+
+pub async fn delete_guest(tx: &mut SqliteConnection, id: i64) -> Result<(), sqlx::Error> {
+    sqlx::query("DELETE FROM event_guests WHERE id = ?1").bind(id).execute(tx).await?;
+    Ok(())
+}
+
+/// Whoever answers in the suite has seen the event as it is, so mail that
+/// still waits to tell them of it stays unsent.
+pub async fn set_answer(tx: &mut SqliteConnection, id: i64, answer: &str, at: &str, tell: bool, now: &str) -> Result<(), sqlx::Error> {
+    sqlx::query(
+        "UPDATE event_guests SET pending = NULL, mailed_at = COALESCE(mailed_at, ?2)
+         WHERE id = ?1 AND person_id IS NOT NULL AND pending <> 'cancel'",
+    )
+    .bind(id)
+    .bind(now)
+    .execute(&mut *tx)
+    .await?;
+    sqlx::query(
+        "UPDATE event_guests SET answer = ?2, answered_at = ?3, tell = ?4,
+         next_at = CASE WHEN ?4 AND pending IS NULL THEN ?5 ELSE next_at END, tries = CASE WHEN pending IS NULL THEN 0 ELSE tries END
+         WHERE id = ?1",
+    )
+    .bind(id)
+    .bind(answer)
+    .bind(at)
+    .bind(tell)
+    .bind(now)
+    .execute(tx)
+    .await?;
+    Ok(())
+}
+
+pub async fn set_copy(tx: &mut SqliteConnection, id: i64, copy: Option<i64>) -> Result<(), sqlx::Error> {
+    sqlx::query("UPDATE event_guests SET copy_id = ?2 WHERE id = ?1").bind(id).bind(copy).execute(tx).await?;
+    Ok(())
+}
+
+/// A copy of an invitation goes for good; the event itself is elsewhere.
+pub async fn delete_event(tx: &mut SqliteConnection, id: i64) -> Result<(), sqlx::Error> {
+    sqlx::query("DELETE FROM events WHERE id = ?1").bind(id).execute(tx).await?;
+    Ok(())
+}
+
+pub async fn next_invite_seq(tx: &mut SqliteConnection, event: i64) -> Result<(), sqlx::Error> {
+    sqlx::query("UPDATE events SET invite_seq = invite_seq + 1 WHERE id = ?1").bind(event).execute(tx).await?;
+    Ok(())
+}
+
+pub async fn invite_seq(tx: &mut SqliteConnection, event: i64) -> Result<i64, sqlx::Error> {
+    sqlx::query_scalar("SELECT invite_seq FROM events WHERE id = ?1").bind(event).fetch_one(tx).await
+}
+
+/// The guests are to hear of a change. `ask`: they have to answer again.
+/// Whoever declined hears only of a new time.
+pub async fn guests_hear(tx: &mut SqliteConnection, event: i64, ask: bool, at: &str) -> Result<(), sqlx::Error> {
+    sqlx::query(
+        "UPDATE event_guests SET pending = COALESCE(pending, 'update'), next_at = ?3, tries = 0, failed = 0,
+         answer = CASE WHEN ?2 THEN 'open' ELSE answer END, tell = CASE WHEN ?2 THEN 0 ELSE tell END,
+         asked_seq = CASE WHEN ?2 THEN (SELECT invite_seq FROM events WHERE id = ?1) ELSE asked_seq END
+         WHERE event_id = ?1 AND removed = 0 AND (?2 OR answer <> 'declined')
+         AND (person_id IS NOT NULL OR mailed_at IS NOT NULL OR pending IS NOT NULL)",
+    )
+    .bind(event)
+    .bind(ask)
+    .bind(at)
+    .execute(&mut *tx)
+    .await?;
+    if ask {
+        // Those outside whom no mail reaches.
+        sqlx::query(
+            "UPDATE event_guests SET answer = 'open', tell = 0, asked_seq = (SELECT invite_seq FROM events WHERE id = ?1)
+             WHERE event_id = ?1 AND removed = 0 AND answer <> 'open'",
+        )
+        .bind(event)
+        .execute(tx)
+        .await?;
+    }
+    Ok(())
+}
+
+/// `None`: nothing to send (any more).
+pub async fn set_pending(tx: &mut SqliteConnection, id: i64, pending: Option<&str>, removed: bool, at: &str) -> Result<(), sqlx::Error> {
+    sqlx::query("UPDATE event_guests SET pending = ?2, next_at = ?4, tries = 0, failed = 0, tell = 0, removed = ?3 WHERE id = ?1")
+        .bind(id)
+        .bind(pending)
+        .bind(removed)
+        .bind(at)
+        .execute(tx)
+        .await?;
+    Ok(())
+}
+
+pub async fn events_with_guests(tx: &mut SqliteConnection, calendar: i64) -> Result<Vec<EventRow>, sqlx::Error> {
+    sqlx::query_as(sqlx::AssertSqlSafe(format!(
+        "{EVENT} WHERE calendar_id = ?1 AND deleted_at IS NULL AND id IN (SELECT event_id FROM event_guests)"
+    )))
+    .bind(calendar)
+    .fetch_all(tx)
+    .await
+}
+
+pub async fn personal_calendar(tx: &mut SqliteConnection, person: i64) -> Result<Option<i64>, sqlx::Error> {
+    sqlx::query_scalar("SELECT id FROM calendars WHERE owner_id = ?1").bind(person).fetch_optional(tx).await
+}
+
+/// What the job has to send now.
+pub async fn guests_due(pool: &SqlitePool, now: &str) -> Result<Vec<GuestRow>, sqlx::Error> {
+    sqlx::query_as(sqlx::AssertSqlSafe(format!(
+        "{GUEST} WHERE (g.pending IS NOT NULL OR g.tell = 1) AND (g.next_at IS NULL OR g.next_at <= ?1) ORDER BY g.id"
+    )))
+    .bind(now)
+    .fetch_all(pool)
+    .await
+}
+
+/// Takes the mail to a guest on, unless something changed meanwhile. A
+/// change from now on is a mail of its own.
+pub async fn claim_mail(pool: &SqlitePool, id: i64, pending: &str) -> Result<bool, sqlx::Error> {
+    let done = sqlx::query("UPDATE event_guests SET pending = NULL WHERE id = ?1 AND pending = ?2").bind(id).bind(pending).execute(pool);
+    Ok(done.await?.rows_affected() == 1)
+}
+
+pub async fn claim_tell(pool: &SqlitePool, id: i64, answer: &str) -> Result<bool, sqlx::Error> {
+    let done = sqlx::query("UPDATE event_guests SET tell = 0 WHERE id = ?1 AND tell = 1 AND answer = ?2").bind(id).bind(answer);
+    Ok(done.execute(pool).await?.rows_affected() == 1)
+}
+
+pub async fn mail_sent(pool: &SqlitePool, id: i64, now: &str) -> Result<(), sqlx::Error> {
+    sqlx::query("UPDATE event_guests SET mailed_at = ?2, tries = 0, failed = 0 WHERE id = ?1").bind(id).bind(now).execute(pool).await?;
+    Ok(())
+}
+
+pub async fn mail_failed(pool: &SqlitePool, id: i64) -> Result<(), sqlx::Error> {
+    sqlx::query("UPDATE event_guests SET failed = 1, tries = 0 WHERE id = ?1").bind(id).execute(pool).await?;
+    Ok(())
+}
+
+/// Back to before a claim, unless there is something newer to send.
+pub async fn retry_mail(pool: &SqlitePool, id: i64, pending: Option<&str>, next: &str) -> Result<(), sqlx::Error> {
+    sqlx::query(
+        "UPDATE event_guests SET pending = COALESCE(pending, ?2), tell = CASE WHEN ?2 IS NULL THEN 1 ELSE tell END, tries = tries + 1,
+         next_at = ?3 WHERE id = ?1",
+    )
+    .bind(id)
+    .bind(pending)
+    .bind(next)
+    .execute(pool)
+    .await?;
+    Ok(())
+}
+
+/// Whoever is no longer invited and has heard of it.
+pub async fn forget_removed(pool: &SqlitePool) -> Result<(), sqlx::Error> {
+    sqlx::query("DELETE FROM event_guests WHERE removed = 1 AND pending IS NULL").execute(pool).await?;
+    Ok(())
+}
+
+pub async fn send_mailbox(tx: &mut SqliteConnection) -> Result<Option<i64>, sqlx::Error> {
+    sqlx::query_scalar("SELECT send_mailbox_id FROM settings WHERE id = 1").fetch_one(tx).await
+}
+
+pub async fn set_send_mailbox(pool: &SqlitePool, id: Option<i64>) -> Result<(), sqlx::Error> {
+    sqlx::query("UPDATE settings SET send_mailbox_id = ?1 WHERE id = 1").bind(id).execute(pool).await?;
+    Ok(())
 }

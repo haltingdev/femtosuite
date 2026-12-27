@@ -39,6 +39,8 @@ pub struct Post {
     pub passwords: Vec<(i64, DeviceAdded)>,
     /// Answer to any question about devices instead.
     pub no_passwords: Option<u16>,
+    /// Nobody has told tiny-auth their zone yet.
+    pub no_zones: bool,
 }
 
 fn who(token: &str) -> Option<i64> {
@@ -104,6 +106,7 @@ async fn user(State(post): Shared, headers: HeaderMap, Path(id): Path<i64>) -> R
     if bearer(&headers) != STACK {
         return Err(StatusCode::UNAUTHORIZED.into_response());
     }
+    let no_zones = post.lock().unwrap().no_zones;
     if let Some((status, body)) = post.lock().unwrap().no_person {
         return Err((StatusCode::from_u16(status).unwrap(), body).into_response());
     }
@@ -113,6 +116,7 @@ async fn user(State(post): Shared, headers: HeaderMap, Path(id): Path<i64>) -> R
         3 => ("member", vec![], "America/New_York", "en"),
         _ => ("guest", vec![10], "Europe/Berlin", "en"),
     };
+    let zone = (!no_zones).then_some(zone);
     Ok(axum::Json(json!({"id": id, "email": format!("u{id}@example.com"), "name": format!("User {id}"), "role": role,
         "created_at": "2026-01-01T00:00:00Z", "groups": groups, "time_zone": zone, "locale": locale})))
 }

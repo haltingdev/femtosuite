@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}{{ tr.t("settings-title") }} · Tiny Calendar{% endblock %}
+{% block content %}
+<h1 class="title is-4">{{ tr.t("settings-title") }}</h1>
+{% if saved %}<p class="notification is-success is-light py-2 px-3" role="status">{{ tr.t("settings-saved") }}</p>{% endif %}
+<section class="suite-panel" aria-labelledby="set-mail">
+  <header class="suite-panel-head"><h2 class="suite-panel-title" id="set-mail">{{ tr.t("settings-mail") }}</h2></header>
+  <form method="post" action="/settings" class="cal-form">
+    <p>{{ tr.t("settings-mail-intro") }}</p>
+    <div class="field">
+      <label class="label" for="s-mailbox">{{ tr.t("settings-mailbox") }}</label>
+      <div class="select"><select id="s-mailbox" name="mailbox" aria-describedby="s-mailbox-help">
+        <option value="">{{ tr.t("settings-mailbox-none") }}</option>
+        {% for m in mailboxes %}<option value="{{ m.id }}"{% if m.selected %} selected{% endif %}>{{ m.label }}</option>{% endfor %}
+      </select></div>
+      <p class="help" id="s-mailbox-help">{% if crm_down %}{{ tr.t("settings-crm-down") }}{% else %}{{ tr.t("settings-mailbox-help") }}{% endif %}</p>
+    </div>
+    <div><button type="submit" class="button is-link">{{ tr.t("button-save") }}</button></div>
+  </form>
+</section>
+{% endblock %}

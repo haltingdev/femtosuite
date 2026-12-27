@@ -16,6 +16,7 @@ pub mod dav;
 pub mod db;
 pub mod feeds;
 pub mod i18n;
+pub mod invitations;
 pub mod mcp;
 pub mod person;
 pub mod reminders;
@@ -84,10 +85,14 @@ pub fn app_with_auth(state: AppState, auth: tiny_auth_client::AuthClient) -> Rou
         .route("/.well-known/caldav", any(dav::discover))
         .route("/dav/", any(dav::handle))
         .route("/dav/{*path}", any(dav::handle))
-        // Subscriptions check the token in their address (ADR 91), and
+        // Subscriptions and answers to invitations check the token in
+        // their address (ADR 91, ADR 93), and
         // calendar programs sign in with an app password (ADR 92).
         .layer(axum::middleware::from_fn_with_state(
-            auth.with_open_prefix(feeds::PREFIX).with_open_prefix(dav::PREFIX).with_open_prefix(dav::WELL_KNOWN),
+            auth.with_open_prefix(feeds::PREFIX)
+                .with_open_prefix(invitations::PREFIX)
+                .with_open_prefix(dav::PREFIX)
+                .with_open_prefix(dav::WELL_KNOWN),
             tiny_auth_client::auth_mw,
         ))
         .layer(axum::middleware::from_fn_with_state(

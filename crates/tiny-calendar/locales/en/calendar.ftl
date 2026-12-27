@@ -35,6 +35,7 @@ ical-start-outside-rule = The event has to start on a day on which it repeats.
 ical-end-before-start = The event can't end before it starts.
 ical-not-repeating = The event doesn't repeat, so there is no single occurrence to change.
 ical-no-series = Only single occurrences of this event are known, so it can't be changed as a whole.
+ical-address-invalid = An email address in the event is invalid.
 ical-range-unsupported = Another program changed all occurrences from one day on in a way that can only be shown here, not changed.
 
 # ---- Pages ----
@@ -376,3 +377,110 @@ device-unused = Not used yet.
 device-remove = Remove
 device-remove-named = Remove “{ $name }”
 device-remove-confirm = Remove “{ $name }”? Its password stops working, and the program gets no more events.
+
+# ---- Invitations (ADR 93) ----
+nav-invitations = Invitations
+nav-free = Free times
+invitations-intro = These are the events that someone has invited you to and that aren't over yet. They only enter your calendar once you accept or answer “Maybe”.
+invitations-empty = At the moment nobody has invited you to an event that is still to come.
+invitations-waiting = { $count ->
+    [one] One invitation is waiting for your answer
+   *[other] { $count } invitations are waiting for your answer
+}
+field-invited-by = Invited by
+field-answer = Answer
+field-invitation = Invitation
+field-guests = Invited
+answer-open = No answer yet
+answer-accepted = Accepted
+answer-maybe = Maybe
+answer-declined = Declined
+answer-say-accepted = Accept
+answer-say-maybe = Maybe
+answer-say-declined = Decline
+answer-invalid = “{ $value }” isn't an answer to an invitation, which can be accepted, maybe or declined.
+invitation-open = You haven't answered yet, so the event isn't in your calendar.
+invitation-accepted = You accepted, and the event is in your calendar.
+invitation-maybe = You may come, and the event is in your calendar in the meantime.
+invitation-declined = You declined. You can still change your mind until the event is over.
+invitation-to-event = Go to the event
+invitation-from = { $name } invited you.
+invitation-event-help = Only the person who invited you can change the event, and changes appear here by themselves. If you decline, it disappears from your calendar.
+invitation-zone = Time zone { $zone }
+event-is-invitation = This event is an invitation, and only the person who sent it can change it. It can be declined on the page of the invitation.
+event-over = This event is already over.
+guest-add = Invite people
+guest-invite = Send invitation
+guest-emails = Email addresses of others
+guest-emails-help = Separate several addresses with a comma. They receive the event by mail, with its place and notes, and can answer without an account.
+guest-find-time = Compare the free times of your colleagues
+guest-remove = Take back the invitation of { $name }
+guest-remove-confirm = Take back the invitation of { $name }? Anyone who has already received an invitation is told by mail.
+guest-required = Please choose someone or enter an email address.
+guest-email-invalid = “{ $value }” isn't a complete email address.
+guest-unknown = Only members with a calendar of their own can be invited here. Guests of the suite can be invited by their email address.
+guest-owns-calendar = The event is already in this person's calendar, so there is no need to invite them.
+guests-too-many = At most { $max } people can be invited to an event.
+guest-mail-waiting = The mail goes out in the next few minutes.
+guest-mail-failed = The mail couldn't be sent. You can invite this person again, or send them this address yourself so that they can answer.
+guest-mail-by-hand = No mailbox has been set up for invitations by mail yet. Send this address to the person yourself, and they can look at the event and answer.
+guest-url = Address to answer at for { $name }
+change-guests-note = People are invited to this event. They are told of your change by mail after about a minute, and if the time changes they have to answer again.
+delete-guests-note = Everyone who is invited will be told that the event is cancelled.
+
+# Free times
+free-who = With whom
+free-nobody = None of your colleagues has opened the calendar yet, so there is nothing to compare.
+free-length = Length
+free-minutes = { $count } minutes
+free-times = Times that suit everyone
+free-none = There is no time this week that is long enough and free for everyone. Try a shorter length or another week.
+free-help = This covers Monday to Friday from 8:00 to 18:00 and only the personal calendars of the people you chose, so team calendars, public holidays and absences are left out.
+free-away = Away on this day: { $names }
+
+# Mails about invitations
+mail-someone = Someone from the team
+mail-subject-invite = Invitation: { $title }
+mail-subject-moved = New time: { $title }
+mail-subject-update = Changed: { $title }
+mail-subject-cancel = Cancelled: { $title }
+mail-subject-uninvite = No longer invited: { $title }
+mail-invite = { $name } invites you to this event.
+mail-moved = { $name } changed the time of this event, so we need your answer once more.
+mail-update = { $name } changed this event. Your answer still stands.
+mail-cancel = { $name } cancelled this event. If it was in your calendar, we have removed it there.
+mail-uninvite = { $name } took back your invitation to this event. If it was in your calendar, we have removed it there.
+mail-answer-there = You can accept or decline there. The event only enters your calendar with your answer.
+mail-see-there = You can look at the event and change your answer there.
+mail-out-greeting = Hello,
+mail-out-invite = { $name } invites you to this event.
+mail-out-moved = { $name } changed the time of this event and asks you to answer once more.
+mail-out-update = { $name } changed this event. This is what it looks like now.
+mail-out-cancel = { $name } cancelled this event.
+mail-out-uninvite = { $name } took back your invitation to this event.
+mail-out-answer = You can answer in your mail program or on this page, for which you don't need an account:
+mail-told-accepted = { $name } accepted: { $title }
+mail-told-maybe = { $name } may come: { $title }
+mail-told-declined = { $name } declined: { $title }
+mail-told-accepted-text = { $name } accepted your invitation to this event.
+mail-told-maybe-text = { $name } may come to this event.
+mail-told-declined-text = { $name } can't come to this event.
+
+# The page for people from outside
+public-open = Please let us know whether you can come.
+public-accepted = You accepted. You can change your answer here until the event is over.
+public-maybe = You may come. You can change your answer here until the event is over.
+public-declined = You declined. You can change your answer here until the event is over.
+public-thanks = Thank you, we have received your answer.
+public-file = Download the event for your own calendar
+
+# Settings
+settings-title = Calendar settings
+settings-saved = The settings have been saved.
+settings-mail = Invitations by mail
+settings-mail-intro = People without an account in the suite receive invitations from a mailbox of tiny-crm. Their answers come back there too and are noted on the event, without becoming a ticket.
+settings-mailbox = Mailbox
+settings-mailbox-none = None, everyone sends invitations themselves
+settings-mailbox-help = You can choose from the mailboxes that tiny-crm can send mail from. All members can then invite people in its name.
+settings-mailbox-unknown = Mailbox no. { $id }
+settings-crm-down = tiny-crm isn't answering at the moment, so the mailboxes can't be shown.

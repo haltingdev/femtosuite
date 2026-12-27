@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% import "_invitation.html" as parts %}
+{% block title %}{{ i.title }} · Tiny Calendar{% endblock %}
+{% block content %}
+<p class="mb-4"><a href="/invitations" class="has-text-grey">&larr; {{ tr.t("nav-invitations") }}</a></p>
+{% if !error.is_empty() %}<p class="notification is-danger is-light py-2 px-3" role="alert">{{ error }}</p>{% endif %}
+<section class="suite-panel suite-record">
+  <div class="suite-panel-body">
+    <h1 class="title is-4">{{ i.title }}</h1>
+    {% call parts::facts(i, "") %}
+  </div>
+  <form method="post" action="/invitations/{{ i.id }}" class="suite-panel-body cal-respond">
+    <p role="status">{{ i.state }}{% if let Some(event) = i.event_id %} <a href="/events/{{ event }}">{{ tr.t("invitation-to-event") }}</a>{% endif %}</p>
+    {% call parts::buttons(i.answer) %}
+  </form>
+</section>
+{% endblock %}

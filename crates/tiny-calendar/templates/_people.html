@@ -1,0 +1,3 @@
+{% macro choose(people) %}
+{% if !people.is_empty() %}<div class="cal-people">{% for p in people %}<label class="access-check"><input type="checkbox" name="with_{{ p.id }}" value="1"{% if p.checked %} checked{% endif %}> {{ p.name }}</label>{% endfor %}</div>{% endif %}
+{% endmacro %}

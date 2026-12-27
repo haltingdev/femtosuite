@@ -70,9 +70,10 @@ fn due(series: &Series, minutes: i64, from: Timestamp, to: Timestamp, zone: &Tim
 impl Person {
     fn mail(&self, event: &EventRow, repeating: bool, o: &Occurrence) -> AppResult<UserNotice> {
         let tr = &self.tr;
-        let (start, end) = o.when.instants(&self.zone).map_err(ical_err)?;
-        let when = text::when(tr, o.when.all_day(), self.zone.to_datetime(start), self.zone.to_datetime(end));
-        let title = one_line(&o.details.title);
+        let zone = self.zone_for(&series_of(event)?);
+        let (start, end) = o.when.instants(&zone).map_err(ical_err)?;
+        let when = text::when(tr, o.when.all_day(), zone.to_datetime(start), zone.to_datetime(end));
+        let title = text::one_line(&o.details.title);
         let title = if title.is_empty() { tr.t("event-untitled") } else { title };
         let base = tiny_core::config::suite_apps().into_iter().find(|a| a.id == "calendar").map(|a| a.public_url).unwrap_or_default();
         let at = if repeating { format!("?occurrence={}", urlencode(&o.id.to_string())) } else { String::new() };
@@ -80,7 +81,7 @@ impl Person {
 
         let name = Some(self.name.as_str()).filter(|n| !n.is_empty()).map(|n| format!(" {n}")).unwrap_or_default();
         let mut what = format!("{title}\n{when}");
-        let place = one_line(&o.details.location);
+        let place = text::one_line(&o.details.location);
         if !place.is_empty() {
             what = format!("{what}\n{place}");
         }
@@ -92,10 +93,6 @@ impl Person {
             body: format!("{}\n", body.join("\n\n")),
         })
     }
-}
-
-fn one_line(text: &str) -> String {
-    text.split(|c: char| c.is_whitespace() || c.is_control()).filter(|w| !w.is_empty()).collect::<Vec<_>>().join(" ")
 }
 
 /// Sends what is due and works out when to look again.

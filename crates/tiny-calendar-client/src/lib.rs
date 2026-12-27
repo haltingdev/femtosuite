@@ -31,6 +31,12 @@ impl TinyCalendarClient {
         Self { http: HttpClient::new(), base_url: base_url.into().trim_end_matches('/').to_string(), token: None }
     }
 
+    /// For callers that can't wait long.
+    pub fn with_timeout(base_url: impl Into<String>, timeout: std::time::Duration) -> Self {
+        let http = HttpClient::builder().timeout(timeout).build().unwrap_or_default();
+        Self { http, ..Self::new(base_url) }
+    }
+
     /// `TINY_CALENDAR_URL` (default `http://127.0.0.1:3008`).
     pub fn from_env() -> Self {
         Self::new(tiny_core::config::service_url("TINY_CALENDAR_URL", "http://127.0.0.1:3008"))
@@ -142,6 +148,32 @@ impl TinyCalendarClient {
     /// The person's own reminder of an event they can read.
     pub async fn set_reminder(&self, id: i64, reminder: &Reminder) -> Result<Reminder, ApiError> {
         self.send(self.http.put(self.url(&format!("/api/v1/events/{id}/reminder"))).json(reminder)).await
+    }
+
+    // ---- Invitations ----
+
+    /// Invite people. They get a mail, within a minute or two.
+    pub async fn invite(&self, id: i64, invite: &Invite) -> Result<Event, ApiError> {
+        self.send(self.http.post(self.url(&format!("/api/v1/events/{id}/guests"))).json(invite)).await
+    }
+
+    pub async fn uninvite(&self, id: i64, guest: i64) -> Result<(), ApiError> {
+        self.send::<Option<()>>(self.http.delete(self.url(&format!("/api/v1/events/{id}/guests/{guest}")))).await.map(|_| ())
+    }
+
+    /// What the person is invited to and isn't over.
+    pub async fn invitations(&self) -> Result<Vec<Invitation>, ApiError> {
+        self.send(self.http.get(self.url("/api/v1/invitations"))).await
+    }
+
+    pub async fn answer_invitation(&self, id: i64, answer: &str) -> Result<Invitation, ApiError> {
+        let answer = InvitationAnswer { answer: answer.into() };
+        self.send(self.http.put(self.url(&format!("/api/v1/invitations/{id}"))).json(&answer)).await
+    }
+
+    /// Hand over an answer that came by mail (the stack's apps only).
+    pub async fn reply_by_mail(&self, reply: &InvitationReply) -> Result<ReplyTaken, ApiError> {
+        self.send(self.http.post(self.url("/api/v1/invitations/reply")).json(reply)).await
     }
 
     // ---- Links with records of other apps ----

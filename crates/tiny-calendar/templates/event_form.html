@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% import "_people.html" as people_parts %}
 {% block title %}{% if id.is_some() %}{{ tr.t("event-edit") }}{% else %}{{ tr.t("event-add") }}{% endif %} · Tiny Calendar{% endblock %}
 {% block content %}
 <h1 class="title is-4">{% if id.is_some() %}{{ tr.t("event-edit") }}{% else %}{{ tr.t("event-add") }}{% endif %}</h1>
@@ -92,6 +93,18 @@
       <p class="help" id="e-reminder-help">{{ tr.t("reminder-help-new") }}</p>
     </div>
     {% endif %}
+    {% if may_invite %}
+    <fieldset>
+      <legend class="label">{{ tr.t("guest-add") }}</legend>
+      {% call people_parts::choose(people) %}
+      <div class="field">
+        <label class="label" for="e-guests">{{ tr.t("guest-emails") }}</label>
+        <input class="input" id="e-guests" name="guests" value="{{ form.guests }}" autocomplete="off" spellcheck="false" aria-describedby="e-guests-help">
+        <p class="help" id="e-guests-help">{{ tr.t("guest-emails-help") }}</p>
+      </div>
+      <p class="help"><a href="/free?date={{ form.start_date }}">{{ tr.t("guest-find-time") }}</a></p>
+    </fieldset>
+    {% endif %}
     {% if !link_groups.is_empty() || link_given.is_some() %}
     <div class="field">
       <label class="label" for="e-link">{{ tr.t("field-links") }}</label>
@@ -105,6 +118,7 @@
       <label class="access-check"><input type="checkbox" name="free" value="1"{% if !form.free.is_empty() %} checked{% endif %} aria-describedby="e-free-help"> {{ tr.t("event-free") }}</label>
       <p class="help" id="e-free-help">{{ tr.t("event-free-help") }}</p>
     </div>
+    {% if has_guests %}<p class="help">{{ tr.t("change-guests-note") }}</p>{% endif %}
     <div class="buttons mb-0">
       <button type="submit" class="button is-link">{{ tr.t("button-save") }}</button>
       <a class="button is-light" href="{% if let Some(id) = id %}/events/{{ id }}?view={{ view }}{% if !form.occurrence.is_empty() %}&amp;occurrence={{ form.occurrence }}{% endif %}{% else %}/{{ view }}?date={{ form.start_date }}{% endif %}">{{ tr.t("button-cancel") }}</a>

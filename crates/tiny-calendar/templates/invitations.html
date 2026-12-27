@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}{{ tr.t("nav-invitations") }} · Tiny Calendar{% endblock %}
+{% block content %}
+<h1 class="title is-4">{{ tr.t("nav-invitations") }}</h1>
+<p class="has-text-grey mb-4">{{ tr.t("invitations-intro") }}</p>
+<section class="suite-panel" aria-label="{{ tr.t("nav-invitations") }}">
+  {% if rows.is_empty() %}
+  <p class="suite-empty">{{ tr.t("invitations-empty") }}</p>
+  {% else %}
+  <div class="table-container">
+    <table class="table is-fullwidth is-hoverable suite-cards">
+      <thead><tr>
+        <th scope="col">{{ tr.t("table-title") }}</th>
+        <th scope="col">{{ tr.t("field-when") }}</th>
+        <th scope="col">{{ tr.t("field-invited-by") }}</th>
+        <th scope="col">{{ tr.t("field-answer") }}</th>
+      </tr></thead>
+      <tbody>
+        {% for i in rows %}
+        <tr>
+          <td class="suite-card-title"><a href="/invitations/{{ i.id }}">{{ i.title }}</a></td>
+          <td data-label="{{ tr.t("field-when") }}">{{ i.when }}</td>
+          <td data-label="{{ tr.t("field-invited-by") }}">{{ i.by }}</td>
+          <td data-label="{{ tr.t("field-answer") }}"><span class="cal-answer is-{{ i.answer }}">{{ i.answer_label }}</span></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+</section>
+{% endblock %}

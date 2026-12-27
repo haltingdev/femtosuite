@@ -113,3 +113,4 @@ is then marked done.
 | 90 | [Reminders by mail: tiny-calendar decides, tiny-auth sends](0090-calendar-reminders.md) | accepted |
 | 91 | [Subscribing to a calendar at a secret address](0091-calendar-feeds.md) | accepted |
 | 92 | [Calendars on phones: CalDAV with a password per device](0092-calendar-on-phones-caldav.md) | accepted |
+| 93 | [Invitations: guests beside the event, a copy with their yes](0093-calendar-invitations.md) | accepted |

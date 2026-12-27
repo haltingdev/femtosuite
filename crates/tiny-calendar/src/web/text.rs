@@ -4,6 +4,11 @@ use jiff::civil::{Date, DateTime};
 use tiny_calendar_api::EventRepeat;
 use tiny_core::i18n::Tr;
 
+/// Without line breaks, for a mail's subject and its list of facts.
+pub fn one_line(text: &str) -> String {
+    text.split(|c: char| c.is_whitespace() || c.is_control()).filter(|w| !w.is_empty()).collect::<Vec<_>>().join(" ")
+}
+
 fn args(pairs: &[(&str, String)]) -> Vec<(String, String)> {
     pairs.iter().map(|(k, v)| (k.to_string(), v.clone())).collect()
 }

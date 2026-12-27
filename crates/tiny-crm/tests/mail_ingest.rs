@@ -468,3 +468,56 @@ async fn the_dev_form_vouches_for_its_sender_in_dev_mode_only() {
     assert_eq!(tiny_crm::db::get_ticket(&e.pool, &tiny_crm::db::Viewer::All, ticket_id).await.unwrap().requester_email, "kim@example.com");
     let _ = std::fs::remove_dir_all(&e.dir);
 }
+
+/// A tiny-calendar that knows the invitation `u1`, and what it was asked.
+async fn fake_calendar() -> (String, std::sync::Arc<std::sync::Mutex<Vec<serde_json::Value>>>) {
+    let asked = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+    let seen = asked.clone();
+    let reply = move |axum::Json(reply): axum::Json<serde_json::Value>| {
+        let seen = seen.clone();
+        async move {
+            let taken = reply["calendar"].as_str().unwrap().contains("UID:u1");
+            seen.lock().unwrap().push(reply);
+            axum::Json(serde_json::json!({ "taken": taken }))
+        }
+    };
+    let app = axum::Router::new().route("/api/v1/invitations/reply", axum::routing::post(reply));
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("http://{}", listener.local_addr().unwrap());
+    tokio::spawn(async move { axum::serve(listener, app).await });
+    (url, asked)
+}
+
+/// An answer to an invitation is tiny-calendar's (ADR 93), and a ticket
+/// where tiny-calendar doesn't take it or nobody vouches for the sender.
+#[tokio::test]
+async fn an_answer_to_an_invitation_is_no_ticket() {
+    let mut e = env("calendar-reply").await;
+    let answer = |uid: &str, method: &str, id: &str| {
+        format!(
+            "From: Anna <anna@example.com>\r\nTo: support@example.com\r\nSubject: Accepted: Talk\r\nMessage-ID: <{id}>\r\n\
+             MIME-Version: 1.0\r\nContent-Type: multipart/alternative; boundary=b\r\n\r\n\
+             --b\r\nContent-Type: text/plain\r\n\r\nAnna accepted.\r\n\
+             --b\r\nContent-Type: text/calendar; method={method}; charset=utf-8\r\n\r\n\
+             BEGIN:VCALENDAR\r\nMETHOD:{method}\r\nBEGIN:VEVENT\r\nUID:{uid}\r\n\
+             ATTENDEE;PARTSTAT=ACCEPTED:mailto:anna@example.com\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n--b--\r\n"
+        )
+        .into_bytes()
+    };
+    let is_ticket = |i: &Ingested| matches!(i, Ingested::Created { .. });
+    // Without a calendar it is a mail like any other.
+    assert!(is_ticket(&e.ingest(&answer("u1", "REPLY", "a0@x")).await));
+    let (url, asked) = fake_calendar().await;
+    e.settings.calendar = Some(tiny_calendar_client::TinyCalendarClient::new(url));
+    let taken = e.ingest(&vouched(&answer("u1", "REPLY", "a1@x"))).await;
+    assert!(matches!(taken, Ingested::Dropped { reason: "calendar-reply" }), "{taken:?}");
+    assert_eq!(asked.lock().unwrap()[0]["from"], "anna@example.com");
+    assert!(is_ticket(&e.ingest(&vouched(&answer("u2", "REPLY", "a2@x"))).await), "not ours");
+    assert!(is_ticket(&e.ingest(&vouched(&answer("u1", "REQUEST", "a3@x"))).await), "their own invitation");
+    let forged = with_results("dmarc=fail (p=NONE) header.from=example.com", &answer("u1", "REPLY", "a4@x"));
+    assert!(is_ticket(&e.ingest(&forged).await));
+    assert_eq!(asked.lock().unwrap().len(), 2);
+    // tiny-calendar is down: nothing is lost.
+    e.settings.calendar = Some(tiny_calendar_client::TinyCalendarClient::new("http://127.0.0.1:1"));
+    assert!(is_ticket(&e.ingest(&vouched(&answer("u1", "REPLY", "a5@x"))).await));
+}

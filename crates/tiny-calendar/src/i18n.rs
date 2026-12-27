@@ -55,6 +55,7 @@ mod step8_guards {
         "ical-not-repeating",
         "ical-no-series",
         "ical-range-unsupported",
+        "ical-address-invalid",
     ];
 
     const CONTRACT_SRC: &str = "../tiny-calendar-api/src";

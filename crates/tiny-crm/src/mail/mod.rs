@@ -4,6 +4,7 @@
 //! parsing, threading helpers, OAuth) lives in `tiny-mail-core`; this module
 //! is about turning mail into tickets.
 
+pub mod calendar;
 pub mod fetch;
 pub mod ingest;
 pub mod logins;
@@ -57,6 +58,9 @@ pub struct MailSettings {
     /// next (see [`usage`]); 0 is no limit.
     pub daily_max_mails: u64,
     pub daily_max_bytes: u64,
+    /// tiny-calendar, which gets the answers to its invitations
+    /// (see [`calendar`]); `None` in tests.
+    pub calendar: Option<tiny_calendar_client::TinyCalendarClient>,
     /// The browser-facing base URL (`TINY_CRM_PUBLIC_URL`), for the
     /// OAuth redirect `…/mailboxes/oauth/callback`.
     pub public_url: String,
@@ -94,6 +98,7 @@ impl MailSettings {
             daily_max_bytes: tiny_core::config::parse_or("TINY_MAIL_DAILY_MAX_BYTES", usage::DEFAULT_DAILY_MAX_BYTES),
             public_url: tiny_core::config::service_url("TINY_CRM_PUBLIC_URL", "http://127.0.0.1:3000").trim_end_matches('/').to_string(),
             authserv: sender::AuthServers::from_env(),
+            calendar: Some(calendar::client_from_env()),
             ..Self::base(real_backend(internal_hosts), internal_hosts)
         })
     }
@@ -114,6 +119,7 @@ impl MailSettings {
             dev: false,
             staff: StaffDirectory::default(),
             authserv: sender::AuthServers::default(),
+            calendar: None,
             internal_hosts,
             backend,
             secret_key: None,
