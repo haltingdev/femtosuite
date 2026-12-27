@@ -176,6 +176,12 @@ impl TinyFilesClient {
         self.send_raw(self.http.delete(self.url("/api/v1/attachments")).query(&q)).await.map(|_| ())
     }
 
+    /// Lock a file for a record it is attached to (ADR 86). Needs the
+    /// stack secret as the token.
+    pub async fn lock(&self, input: &LockFile) -> Result<FileMeta, ApiError> {
+        self.send(self.http.post(self.url("/api/v1/attachments/lock")).json(input)).await
+    }
+
     /// Upload a file straight to a record (not into a folder).
     pub async fn upload_attachment(&self, target: &Target, name: &str, content: Vec<u8>) -> Result<FileMeta, ApiError> {
         let form = reqwest::multipart::Form::new()

@@ -4,7 +4,9 @@ use sqlx::SqlitePool;
 use tiny_files_api::*;
 
 const FOLDER_COLS: &str = "id, parent_id, name, created_by, created_at";
-const FILE_COLS: &str = "id, folder_id, name, content_type, size, sha256, uploaded_by, created_at, version, attachment_only";
+const FILE_COLS: &str = "files.id, files.folder_id, files.name, files.content_type, files.size, files.sha256, files.uploaded_by, \
+     files.created_at, files.version, files.attachment_only, \
+     EXISTS (SELECT 1 FROM attachments l WHERE l.file_id = files.id AND l.locked_at IS NOT NULL) AS locked";
 
 // ---- Folders ----
 
@@ -382,6 +384,64 @@ pub async fn detach(pool: &SqlitePool, file_id: i64, target: &Target, by: &str) 
     Ok(done)
 }
 
+// ---- Locked files (ADR 86) ----
+
+/// Whether a write failed because the file is locked (the triggers of
+/// migration 7).
+pub fn is_locked_error(e: &sqlx::Error) -> bool {
+    e.as_database_error().is_some_and(|e| e.message() == "the file is locked")
+}
+
+/// What [`lock`] did.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Lock {
+    /// The file is not live or not on that record.
+    NotAttached,
+    /// Its content is not the one the record's app means.
+    Changed,
+    Locked,
+    /// It was locked for that record before.
+    Already,
+}
+
+/// Lock a live file for a record it is attached to. One transaction, so
+/// the content can't change between the comparison and the lock.
+pub async fn lock(pool: &SqlitePool, file_id: i64, target: &Target, sha256: &str, by: &str) -> Result<Lock, sqlx::Error> {
+    let mut tx = tiny_core::db::begin_write(pool).await?;
+    let found: Option<(String, bool)> = sqlx::query_as(
+        "SELECT files.sha256, a.locked_at IS NOT NULL FROM attachments a JOIN files ON files.id = a.file_id
+         WHERE a.app = ? AND a.kind = ? AND a.record_id = ? AND a.file_id = ? AND files.deleted_at IS NULL",
+    )
+    .bind(&target.app)
+    .bind(&target.kind)
+    .bind(target.id)
+    .bind(file_id)
+    .fetch_optional(&mut *tx)
+    .await?;
+    let Some((current, locked)) = found else {
+        return Ok(Lock::NotAttached);
+    };
+    if current != sha256 {
+        return Ok(Lock::Changed);
+    }
+    if locked {
+        return Ok(Lock::Already);
+    }
+    sqlx::query(
+        "UPDATE attachments SET locked_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), locked_by = ?
+         WHERE app = ? AND kind = ? AND record_id = ? AND file_id = ?",
+    )
+    .bind(by)
+    .bind(&target.app)
+    .bind(&target.kind)
+    .bind(target.id)
+    .bind(file_id)
+    .execute(&mut *tx)
+    .await?;
+    tx.commit().await?;
+    Ok(Lock::Locked)
+}
+
 /// The records of every file in the trash that was uploaded to a
 /// record, as (file id, record).
 pub async fn targets_in_trash(pool: &SqlitePool) -> Result<Vec<(i64, Target)>, sqlx::Error> {
@@ -396,10 +456,9 @@ pub async fn targets_in_trash(pool: &SqlitePool) -> Result<Vec<(i64, Target)>, s
 
 /// The live files on a record, oldest attachment first.
 pub async fn attachments_of(pool: &SqlitePool, target: &Target) -> Result<Vec<Attachment>, sqlx::Error> {
-    let cols = FILE_COLS.split(", ").map(|c| format!("f.{c}")).collect::<Vec<_>>().join(", ");
     let files: Vec<FileMeta> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
-        "SELECT {cols} FROM attachments a JOIN files f ON f.id = a.file_id
-         WHERE a.app = ? AND a.kind = ? AND a.record_id = ? AND f.deleted_at IS NULL ORDER BY a.attached_at, f.id"
+        "SELECT {FILE_COLS} FROM attachments a JOIN files ON files.id = a.file_id
+         WHERE a.app = ? AND a.kind = ? AND a.record_id = ? AND files.deleted_at IS NULL ORDER BY a.attached_at, files.id"
     )))
     .bind(&target.app)
     .bind(&target.kind)

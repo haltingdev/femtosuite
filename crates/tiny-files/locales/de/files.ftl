@@ -98,6 +98,9 @@ record-not-found = Diesen Datensatz gibt es nicht (mehr).
 record-unavailable = Die App, zu der dieser Datensatz gehört, antwortet gerade nicht. Bitte versuche es gleich noch einmal.
 file-not-found = Diese Datei gibt es nicht (mehr).
 version-unchanged = Das ist derselbe Inhalt wie die aktuelle Version.
+file-locked = Diese Datei ist gesperrt, weil ein geprüfter Eintrag auf ihr beruht. Sie lässt sich deshalb nicht mehr ändern, verschieben oder löschen.
+file-locked-note = Diese Datei ist das Original zu einem geprüften Eintrag und deshalb gesperrt. Sie lässt sich weiterhin öffnen, aber nicht mehr ändern, verschieben oder löschen.
+file-changed = Die Datei wurde ersetzt, seit du sie zuletzt angesehen hast. Bitte sieh sie dir noch einmal an, bevor du weitermachst.
 
 ## Versionen: wiederherstellen; Auswahl „Aus Dokumenten“ (ADR 45)
 version-restore = v{ $number } wieder aktuell machen

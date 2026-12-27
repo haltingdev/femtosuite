@@ -98,6 +98,9 @@ record-not-found = That record does not exist (any more).
 record-unavailable = The app this record belongs to does not answer right now. Please try again in a moment.
 file-not-found = That file does not exist (any more).
 version-unchanged = This is the same content as the current version.
+file-locked = This file is locked because a checked record relies on it, so it can no longer be changed, moved or deleted.
+file-locked-note = This file is the original of a record that has been checked, and it is locked for that reason. You can still open it, but it can no longer be changed, moved or deleted.
+file-changed = The file has been replaced since you last looked at it. Please look at it again before you go on.
 
 ## Versions: restore; picker "From documents" (ADR 45)
 version-restore = Make v{ $number } current again

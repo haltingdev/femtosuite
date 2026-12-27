@@ -22,6 +22,10 @@
   <div class="notification is-danger is-light files-error" role="alert">{{ error }}</div>
   {% endif %}
 
+  {% if locked %}
+  <p class="access-line"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-lock"/></svg> {{ tr.t("file-locked-note") }}</p>
+  {% endif %}
+
   <div class="files-detail">
     {% if file.thumb %}<a class="files-detail-thumb" href="{{ file.path }}" target="_blank" rel="noopener"><img src="/t/{{ file.id }}" alt="" width="256" loading="lazy"></a>{% endif %}
     <div class="files-detail-main">

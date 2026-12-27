@@ -186,6 +186,7 @@ fn record_api_path(t: &Target) -> Option<String> {
         ("orders", "invoice") => "invoices",
         ("orders", "quote") => "quotes",
         ("wiki", "page") => "pages",
+        ("books", "receipt") => "receipts",
         _ => return None,
     };
     Some(format!("/api/v1/{list}/{}", t.id))

@@ -26,6 +26,7 @@ Larger changes start as a plan in [docs/plans/](docs/plans/README.md)
 | **tiny-files** | folder | 3006 | Documents in folders; contents on S3 (any S3-compatible storage, RustFS locally) or a local folder, stored once per content, with a size limit and a quota (ADR 36); versions, trash, thumbnails, and attachments on any suite record (ADR 45) |
 | **tiny-time** | clock | 3004 | Time tracking: a week grid per person, a timer, entries on tiny-projects projects and tasks, weekly submission with optional approval, reports (ADR 38) |
 | **tiny-mail** | mail | 3007 | Mail domains: which DNS records a domain needs for its mail provider, what is missing, and a daily check that tells the admins when one disappears (ADR 77). The mail program follows |
+| **tiny-books** | archive | 3009 | Bookkeeping, so far receipts and suppliers' invoices: handed in as a photo, PDF or e-invoice, read or typed in beside the original, checked by a person, handed over to the tax adviser by the month; members see their own (ADR 85) |
 | **tiny-auth** | lock | 3003 | Stack auth (ADR 17): magic links + 6-digit codes, sessions, invite-only accounts; every other app validates against it |
 
 ## Workspace layout
@@ -50,6 +51,9 @@ crates/
 ├── tiny-mail-api        # tiny-mail's REST contract types
 ├── tiny-mail-client     # Typed HTTP client for tiny-mail
 ├── tiny-mail            # Mail: the domain assistant (web UI, REST API, MCP)
+├── tiny-books-api       # tiny-books' REST contract types and the arithmetic of a receipt
+├── tiny-books-client    # Typed HTTP client for tiny-books
+├── tiny-books           # Bookkeeping: receipts (web UI, REST API, MCP)
 ├── tiny-auth-api        # tiny-auth's REST contract types
 ├── tiny-auth-client     # Session validation client + axum auth middleware
 └── tiny-auth            # App 4: stack auth (web UI, REST API)
@@ -319,7 +323,7 @@ All apps at once, in one terminal (builds once, output prefixed by
 app, Ctrl+C stops all):
 
 ```bash
-scripts/dev.sh                # crm, projects, orders, time, wiki, files, mail; auth off
+scripts/dev.sh                # crm, projects, orders, time, wiki, files, mail, books; auth off
 scripts/dev.sh --with-auth    # plus tiny-auth (admin@example.com), auth enforced
 scripts/dev.sh crm wiki       # only some apps
 ```
@@ -748,6 +752,60 @@ Everything but `health` and `commands` needs `mail.domains.manage`.
 | POST   | `/api/v1/domains/{id}/check` | Look at the DNS records now |
 
 MCP tools at `/mcp`: `list_mail_domains`, `check_mail_domain`.
+
+## tiny-books
+
+The bookkeeping app (ADR 85, [plan](docs/plans/receipts.md)). So far it
+holds **receipts** and suppliers' invoices. Every member hands in photos
+(JPEG, PNG), PDFs or e-invoice XML and sees what they handed in; people
+holding `books.receipts.manage` (admins have it) see and check all of
+them. Other apps can't read receipts with the stack secret. Guests get
+nothing, except for the tax adviser below.
+
+- **States:** `inbox`, `checked`, `set_aside`. Only a person checks a
+  receipt, next to its original, and only when supplier, date and total
+  are there and the amounts per tax rate add up. A tax one or two cents
+  from ours is taken as printed.
+- **Originals** are kept in tiny-files, which has to run for handing in
+  and checking. Checking locks the original for good, also after the
+  receipt is reopened (ADR 86). A receipt that was never checked can be
+  deleted, and its file goes to the trash.
+- **Duplicates** (the same file, or the same supplier, number and total)
+  are pointed out, not refused.
+- **E-invoices** (ADR 87): XRechnung as CII or UBL, and ZUGFeRD and
+  Factur-X PDFs, fill in the details when they are handed in. A person
+  still checks them.
+- **Handover** (ADR 88): a ZIP per month with the originals and CSV
+  lists, for people who manage receipts. Receipts that came late,
+  changed or were withdrawn after a handover are in the next one.
+- **Tax adviser** (ADR 88): guests in the group chosen under Settings
+  read checked receipts, their originals and the handovers.
+- Payments, a category, a tiny-projects project, and for a foreign
+  currency the amount that left the account can be added. The history
+  only grows.
+
+### REST API
+
+Everything but `health` needs a signed-in member; the tax adviser can
+read, except for the history. A receipt they may not
+see is a 404.
+
+| Method | Path | Description |
+|--------|------|-------------|
+| GET    | `/api/v1/health` | Health check |
+| GET/POST | `/api/v1/receipts` | List (`?state=&q=&month=2027-03&category_id=&project_id=&limit=&offset=`) / hand in files as multipart `file` parts; each becomes a receipt, and refused ones are named |
+| GET/PUT/DELETE | `/api/v1/receipts/{id}` | One receipt / change its details (send the `revision` you saw; 409 when it changed) / delete one that was never checked |
+| GET    | `/api/v1/receipts/{id}/file` | The original |
+| POST   | `/api/v1/receipts/{id}/check`, `/set-aside`, `/reopen` | Change the state: `{"revision"}`; needs `books.receipts.manage` |
+| POST   | `/api/v1/receipts/{id}/payments` | Add a payment: `{"paid_on", "amount_cents"}`; `DELETE …/payments/{payment}` removes it |
+| GET    | `/api/v1/receipts/{id}/einvoice` | What the e-invoice says; 404 without one |
+| GET    | `/api/v1/receipts/{id}/events` | The history |
+| GET/POST | `/api/v1/categories` | Categories / add one; `PUT /api/v1/categories/{id}` renames or retires it |
+| GET/POST | `/api/v1/handovers` | Months handed over / hand one over: `{"month": "2027-03"}`; needs `books.receipts.manage` |
+| GET    | `/api/v1/handovers/{id}/zip` | Its ZIP, in the language of `Accept-Language` |
+
+MCP tools at `/mcp`, reading only: `list_receipts`, `get_receipt`,
+`list_receipt_categories`. Text from receipts is marked as foreign.
 
 ## Suite-wide search
 

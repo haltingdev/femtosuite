@@ -125,7 +125,8 @@ invoice, see the time-tracking plan), those files need:
    the blob, "make an old version current" (as a new version), and
    moving files between folders.
 4. Email attachments in tickets (email-tickets plan).
-5. Locked files for invoices (with the tiny-orders PDF work).
+5. Locked files for invoices (with the tiny-orders PDF work). The lock
+   itself exists since ADR 86, for receipts.
 
 ## Open questions
 

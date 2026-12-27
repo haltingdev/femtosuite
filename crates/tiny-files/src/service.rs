@@ -33,6 +33,8 @@ pub enum UploadError {
     NoSuchFile,
     /// A new version with the same content as the current one.
     Unchanged,
+    /// A record's app has locked the file (ADR 86).
+    Locked,
     /// The upload broke off or the form was malformed.
     Read(String),
     Store(anyhow::Error),
@@ -41,6 +43,9 @@ pub enum UploadError {
 
 impl From<sqlx::Error> for UploadError {
     fn from(e: sqlx::Error) -> Self {
+        if db::is_locked_error(&e) {
+            return UploadError::Locked;
+        }
         UploadError::Db(e)
     }
 }
@@ -59,6 +64,7 @@ impl UploadError {
             UploadError::RecordUnavailable => "record-unavailable",
             UploadError::NoSuchFile => "file-not-found",
             UploadError::Unchanged => "version-unchanged",
+            UploadError::Locked => "file-locked",
             UploadError::Read(_) => "upload-broken",
             UploadError::Store(_) | UploadError::Db(_) => "upload-failed",
         }
@@ -247,6 +253,9 @@ pub async fn receive_with_fields(
 pub async fn receive_version(state: &AppState, mut form: Multipart, reader: &Reader, id: i64, by: &str) -> Result<FileMeta, UploadError> {
     check_may_upload(state, reader)?;
     let current = crate::api::visible_file(state, reader, id).await.map_err(no_file)?;
+    if current.locked {
+        return Err(UploadError::Locked);
+    }
     while let Some(field) = form.next_field().await.map_err(|e| UploadError::Read(e.body_text()))? {
         if field.name() != Some("file") {
             continue;
@@ -259,7 +268,7 @@ pub async fn receive_version(state: &AppState, mut form: Multipart, reader: &Rea
         }
         let file = db::add_version(&state.pool, id, &staged.content_type, staged.size, &staged.sha256, by).await.map_err(|e| match e {
             sqlx::Error::RowNotFound => UploadError::NoSuchFile,
-            e => UploadError::Db(e),
+            e => e.into(),
         })?;
         ensure_blob(state, &staged).await?;
         tracing::info!(target: "audit", log = "audit", event = "file.version_added", file_id = id, version = file.version, size = file.size, by = %by);
@@ -381,7 +390,7 @@ pub async fn attach(state: &AppState, reader: &Reader, file_id: i64, target: &Ta
 pub async fn detach(state: &AppState, reader: &Reader, file_id: i64, target: &Target, by: &str) -> AppResult<()> {
     crate::api::visible_file(state, reader, file_id).await?;
     crate::api::check_record(state, reader, target).await?;
-    match db::detach(&state.pool, file_id, target, by).await? {
+    match db::detach(&state.pool, file_id, target, by).await.map_err(crate::api::not_found)? {
         db::Detached::NotAttached => return Err(AppError::NotFound("not attached".into())),
         db::Detached::Unlinked => {
             tracing::info!(target: "audit", log = "audit", event = "file.detached", file_id, target = %target, by = %by)
@@ -391,6 +400,21 @@ pub async fn detach(state: &AppState, reader: &Reader, file_id: i64, target: &Ta
         }
     }
     Ok(())
+}
+
+/// Lock a file for a record it is attached to (ADR 86): from now on its
+/// content, its place and that link stay. There is no way back.
+pub async fn lock(state: &AppState, input: &LockFile) -> AppResult<FileMeta> {
+    let target = Target::parse(&input.target).map_err(crate::i18n::validation_err)?;
+    match db::lock(&state.pool, input.file_id, &target, &input.sha256, &input.by).await? {
+        db::Lock::NotAttached => return Err(AppError::NotFound("not attached".into())),
+        db::Lock::Changed => return Err(crate::api::conflict("file-changed")),
+        db::Lock::Already => {}
+        db::Lock::Locked => {
+            tracing::info!(target: "audit", log = "audit", event = "file.locked", file_id = input.file_id, target = %target, by = %input.by)
+        }
+    }
+    db::get_file(&state.pool, input.file_id).await.map_err(crate::api::not_found)
 }
 
 /// Shown in the browser (images, PDF); everything else is downloaded.

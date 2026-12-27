@@ -76,6 +76,7 @@ pub fn router(limits: &crate::Limits) -> Router<AppState> {
         .route("/files/{id}/versions/{number}/restore", axum::routing::post(restore_version))
         .route("/files/{id}/attachments", get(file_targets))
         .route("/attachments", get(list_attachments).post(attach).delete(detach))
+        .route("/attachments/lock", axum::routing::post(lock))
         .route("/trash", get(list_trash))
         .route("/trash/{id}", axum::routing::delete(purge))
         .route("/trash/{id}/restore", axum::routing::post(restore))
@@ -94,8 +95,14 @@ async fn health(draining: tiny_core::serve::Draining) -> impl axum::response::In
 pub fn not_found(e: sqlx::Error) -> AppError {
     match e {
         sqlx::Error::RowNotFound => AppError::NotFound("not found".into()),
+        e if db::is_locked_error(&e) => conflict("file-locked"),
         other => other.into(),
     }
+}
+
+/// 409 with a code that is a message key.
+pub fn conflict(code: &str) -> AppError {
+    AppError::conflict_coded(code, Vec::new(), tr_en().t(code))
 }
 
 /// Who is reading, for folder and record access (ADR 37, 62). No
@@ -212,7 +219,7 @@ pub fn upload_status(e: &UploadError) -> StatusCode {
         UploadError::NoFile | UploadError::Read(_) | UploadError::BadTarget => StatusCode::BAD_REQUEST,
         UploadError::NoFolder | UploadError::NoSuchFile | UploadError::NoSuchRecord => StatusCode::NOT_FOUND,
         UploadError::RecordUnavailable => StatusCode::SERVICE_UNAVAILABLE,
-        UploadError::Unchanged => StatusCode::CONFLICT,
+        UploadError::Unchanged | UploadError::Locked => StatusCode::CONFLICT,
         UploadError::Store(_) | UploadError::Db(_) => StatusCode::INTERNAL_SERVER_ERROR,
     }
 }
@@ -402,6 +409,16 @@ async fn detach(State(state): State<AppState>, c: CallerExt, Query(p): Query<Tar
     };
     service::detach(&state, reader(&c), file_id, &target, &service::author(caller(&c))).await?;
     Ok(StatusCode::NO_CONTENT)
+}
+
+/// For the suite's apps only (the stack secret, or dev mode): people
+/// lock a file by what they do in the record's app.
+async fn lock(State(state): State<AppState>, c: CallerExt, Json(input): Json<LockFile>) -> AppResult<Json<FileMeta>> {
+    match caller(&c) {
+        Some(Caller::Stack | Caller::AuthDisabled) => Ok(Json(service::lock(&state, &input).await?)),
+        Some(Caller::User(_)) => Err(AppError::Forbidden("only the suite's apps can lock a file".into())),
+        _ => Err(AppError::Unauthorized("authentication required".into())),
+    }
 }
 
 async fn file_targets(State(state): State<AppState>, c: CallerExt, Path(id): Path<i64>) -> AppResult<Json<Vec<Target>>> {

@@ -57,6 +57,10 @@ pub struct FileMeta {
     /// document area: it shows on the records, not in the folders.
     #[serde(default)]
     pub attachment_only: bool,
+    /// A record's app has locked it (ADR 86): no new version, no other
+    /// folder, no deletion.
+    #[serde(default)]
+    pub locked: bool,
 }
 
 fn first_version() -> i64 {
@@ -97,6 +101,7 @@ pub const ATTACH_KINDS: &[(&str, &[&str])] = &[
     ("projects", &["project", "task"]),
     ("orders", &["order", "invoice", "quote"]),
     ("wiki", &["page"]),
+    ("books", &["receipt"]),
 ];
 
 /// A record in another app, e.g. `crm:deal:4`.
@@ -171,6 +176,21 @@ pub struct Attach {
     pub file_id: i64,
     /// `app:kind:id`, e.g. `crm:deal:4`.
     pub target: String,
+}
+
+/// `POST /api/v1/attachments/lock`: lock a file for a record it is
+/// attached to, for good (ADR 86). Only the suite's apps may, with the
+/// stack secret.
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+pub struct LockFile {
+    pub file_id: i64,
+    /// `app:kind:id`, e.g. `books:receipt:4`.
+    pub target: String,
+    /// The content the app means; 409 when the file has another by now.
+    pub sha256: String,
+    /// Who it is locked for, for the audit log.
+    #[serde(default)]
+    pub by: String,
 }
 
 impl Attach {

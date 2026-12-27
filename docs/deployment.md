@@ -16,11 +16,12 @@ VPS with Docker works.
 
 ## 2. DNS
 
-Point eight records at the VPS (A, and AAAA if it has IPv6):
+Point nine records at the VPS (A, and AAAA if it has IPv6):
 
 ```
 crm.<domain>  projects.<domain>  orders.<domain>  time.<domain>
-wiki.<domain>  files.<domain>  mail.<domain>  auth.<domain>
+wiki.<domain>  files.<domain>  mail.<domain>  books.<domain>
+auth.<domain>
 ```
 
 `<domain>` should serve nothing but the suite, for example

@@ -28,6 +28,9 @@ members = [
     "crates/tiny-mail-api",
     "crates/tiny-mail-client",
     "crates/tiny-mail",
+    "crates/tiny-books-api",
+    "crates/tiny-books-client",
+    "crates/tiny-books",
 ]
 
 [workspace.package]
@@ -83,6 +86,8 @@ tiny-time-api = { path = "crates/tiny-time-api" }
 tiny-time-client = { path = "crates/tiny-time-client" }
 tiny-mail-api = { path = "crates/tiny-mail-api" }
 tiny-mail-client = { path = "crates/tiny-mail-client" }
+tiny-books-api = { path = "crates/tiny-books-api" }
+tiny-books-client = { path = "crates/tiny-books-client" }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

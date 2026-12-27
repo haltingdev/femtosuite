@@ -487,6 +487,8 @@ pub(crate) struct FileTemplate {
     pub versions: Vec<VersionRow>,
     pub targets: Vec<TargetRow>,
     pub attachment_only: bool,
+    /// Locked by a record's app (ADR 86).
+    pub locked: bool,
     pub can_delete: bool,
     /// Members: restore an older version, move the file.
     pub can_restore: bool,
@@ -515,6 +517,7 @@ pub fn record_url(t: &Target) -> String {
         ("orders", "invoice") => format!("/invoices/{}", t.id),
         ("orders", "quote") => format!("/quotes/{}", t.id),
         ("wiki", "page") => format!("/p/{}", t.id),
+        ("books", "receipt") => format!("/receipts/{}", t.id),
         _ => return String::new(),
     };
     format!("{}{path}", app.public_url)
@@ -552,7 +555,9 @@ async fn render_file(state: &AppState, c: &CallerExt, headers: &HeaderMap, id: i
     let usage = api::current_usage(state).await?;
     // A file uploaded to a record has no folder yet: nothing is selected.
     let current = if f.attachment_only { Some(-1) } else { f.folder_id };
-    let move_options = if api::require_member(c).is_ok() { folder_options(state, reader, current, &tr).await? } else { Vec::new() };
+    // A locked file (ADR 86) offers nothing that would be refused.
+    let may_change = api::require_member(c).is_ok() && !f.locked;
+    let move_options = if may_change { folder_options(state, reader, current, &tr).await? } else { Vec::new() };
     Ok(FileTemplate {
         move_options,
         type_label: type_words(&tr, &f.content_type, &f.name),
@@ -562,11 +567,12 @@ async fn render_file(state: &AppState, c: &CallerExt, headers: &HeaderMap, id: i
         versions,
         targets,
         attachment_only: f.attachment_only,
-        can_delete: api::require_member(c).is_ok(),
-        can_restore: api::require_member(c).is_ok(),
+        can_delete: may_change,
+        can_restore: may_change,
+        locked: f.locked,
         error,
         max_upload: human_size(usage.max_file_bytes, tr.locale()),
-        can_upload: service::may_upload(state, reader),
+        can_upload: service::may_upload(state, reader) && !f.locked,
         tr,
     })
 }
@@ -779,6 +785,7 @@ async fn attach_detach(
     let back = safe_return(raw.as_deref());
     match service::detach(&state, api::reader(&c), id, &target, &service::author(caller(&c))).await {
         Ok(()) | Err(tiny_core::error::AppError::NotFound(_)) => Ok(Redirect::to(&back_to_record(&back, None)).into_response()),
+        Err(tiny_core::error::AppError::ConflictCode { code, .. }) => Ok(Redirect::to(&back_to_record(&back, Some(&code))).into_response()),
         Err(tiny_core::error::AppError::Unavailable(_)) => {
             Ok(Redirect::to(&back_to_record(&back, Some("record-unavailable"))).into_response())
         }

@@ -83,6 +83,7 @@ cap-time-entries-approve = See everyone's hours and approve weeks
 cap-time-pay-read = See everyone's pay, absences and monthly statements
 cap-time-settings-manage = Change week approval and rounding
 cap-mail-domains-manage = Set up mail domains and check their DNS records
+cap-books-receipts-manage = See and check everyone's receipts and change the categories
 
 # Validation error codes (i18n plan step 5) — the key IS the stable
 # code the API returns; { } marks message arguments. App-specific
@@ -138,6 +139,7 @@ search-kind-quote = Quote
 search-kind-page = Wiki page
 search-kind-file = File
 search-kind-folder = Folder
+search-kind-receipt = Receipt
 wiki-mentions-heading = In the wiki
 
 # "Hours" panel from Tiny Time (projects, CRM)
@@ -173,6 +175,7 @@ attachments-error-upload-broken = The upload broke off. Please try again.
 attachments-error-target-invalid = Files can't be attached to this record.
 attachments-error-record-not-found = That record does not exist (any more).
 attachments-error-record-unavailable = The app this record belongs to does not answer right now. Please try again in a moment.
+attachments-error-file-locked = This file is locked because a checked record relies on it, so it stays attached.
 attachments-error-upload-failed = The file could not be stored. Please try again in a moment.
 attachments-pick = From documents
 

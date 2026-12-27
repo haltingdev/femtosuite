@@ -55,6 +55,26 @@ fn windows_1252(b: u8) -> char {
     }
 }
 
+/// Text that a spreadsheet would take for a formula, defused with a
+/// leading `'` (the OWASP advice on CSV injection; tab and carriage
+/// return count because some spreadsheets skip them).
+pub fn defuse(value: &str) -> std::borrow::Cow<'_, str> {
+    if value.starts_with(['=', '+', '-', '@', '\t', '\r']) {
+        format!("'{value}").into()
+    } else {
+        value.into()
+    }
+}
+
+/// One cell for writing, in quotes where it needs them.
+pub fn quote(value: &str, sep: char) -> String {
+    if value.contains([sep, '"', '\n', '\r']) {
+        format!("\"{}\"", value.replace('"', "\"\""))
+    } else {
+        value.to_string()
+    }
+}
+
 /// The delimiters offered: comma, semicolon (Excel in German), tab.
 pub const DELIMITERS: [char; 3] = [',', ';', '\t'];
 

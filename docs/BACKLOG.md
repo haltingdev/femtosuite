@@ -233,10 +233,17 @@ fixed at once and are in
     optionally a project; it links to its CRM deal.
   - Later: accepting online through a link; part and down-payment
     invoices need a plan of their own.
-- [ ] **Receipts** (Belege) in tiny-orders, files in tiny-files. Needs a
-  plan first. An inbox for the tax adviser and the source for the tax
-  figures below. Build it after hours to invoice and before those and
-  the DATEV export. First version:
+- [ ] **Receipts** (Belege) in tiny-books, files in tiny-files: see
+  [plans/receipts.md](plans/receipts.md). Steps 1 and 2 are done (ADR 85
+  to 88): handing in, typing in, checking, locked originals, reading
+  e-invoices, the monthly ZIP and read access for the tax adviser. Still
+  to try: the public XRechnung samples in both syntaxes, e-invoices of
+  real suppliers, and whether a tax adviser can work with the ZIP's
+  columns. Next is step 3. Before billing on (step 3) a tax
+  adviser has to say how it is taxed. Still to try on a real iPhone:
+  whether photos arrive as JPEG or HEIC. The UI review with unslop and
+  impeccable is the plan's last step. The tax figures and the DATEV
+  export below go into tiny-books too. First version:
   - get them in: upload, phone photo, or mail to a receipts mailbox
     (needs the attachment import from the email tickets' later steps);
   - read supplier, date, amounts and tax from XRechnung and ZUGFeRD
@@ -250,8 +257,9 @@ fixed at once and are in
   - keep the original file unchanged and locked, in the format it
     arrived in (tiny-files step 5, extended to receipts);
   - hand over a month as a ZIP with a list (CSV).
-  - Before the plan: test models on 30 to 50 real receipts, creased and
-    faded ones too, and compare the fields they get right and the price.
+  - Before step 5 (photos): test models on 30 to 50 real receipts,
+    creased and faded ones too, and compare the fields they get right
+    and the price.
     Candidates (looked up 2026-12-22): open image models at a European
     provider such as Infomaniak
     (Mistral Small 4, Ministral 3, Qwen 3.8; Switzerland, says it stores
@@ -263,13 +271,13 @@ fixed at once and are in
   - For the tax adviser: whether the photo may replace the paper.
   - Not planned: approvals, travel expenses. Bank matching has its own
     entry under "Winning small teams and freelancers".
-  - To decide in the plan: billing a receipt on to the customer. Check
-    the archiving rules (GoBD, retention) with a tax adviser before
-    advertising them.
-- [ ] **Tax figures for freelancers** in tiny-orders, as reports, not a
-  new app. Needs a plan first, and payments (customer-billing plan
-  step 4) and receipts. Single-entry only; companies that need a
-  balance sheet use the DATEV export. First version:
+  - Billing a receipt on to the customer is part of the first version;
+    ask a tax adviser how it is taxed. Check the archiving rules (GoBD,
+    retention) with them before advertising them.
+- [ ] **Tax figures for freelancers** in tiny-books, as reports. Needs a
+  plan first, and payments (customer-billing plan step 4) and receipts.
+  Single-entry only; companies that need a balance sheet use the DATEV
+  export. First version:
   - a company profile in the seller settings: small business (§ 19
     UStG), EÜR with VAT, or balance sheet (no tax figures, DATEV only);
   - the EÜR (income minus expenses) for a year, by payment date, laid
@@ -290,7 +298,7 @@ fixed at once and are in
   - The forms and limits change every year, so keep them as data per
     tax year and plan the yearly update. Have a tax adviser review the
     figures before release.
-- [ ] **DATEV export** in tiny-orders, brought forward from the
+- [ ] **DATEV export** in tiny-books, brought forward from the
   customer-billing plan's step 7; needs credit notes (step 4). For the
   tax adviser, no double-entry bookkeeping of our own:
   - a booking batch (Buchungsstapel, CSV) of issued invoices and credit

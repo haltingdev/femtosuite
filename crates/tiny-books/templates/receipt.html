@@ -1,0 +1,237 @@
+{% extends "base.html" %}
+{% block title %}{{ title }} · Tiny Books{% endblock %}
+{% block content %}
+<header class="books-head">
+  <h1 class="title is-4">{{ title }}</h1>
+  <span class="tag {{ state_class }}">{{ state_label }}</span>
+  {% if state == "checked" %}<span class="tag {{ payment_class }}">{{ payment_label }}</span>{% endif %}
+  <div class="books-head-actions">
+    {% if manages && state == "inbox" %}
+    <form method="post" action="/receipts/{{ id }}/set-aside" data-leaves><input type="hidden" name="revision" value="{{ revision }}"><button type="submit" class="button is-small is-light">{{ tr.t("set-aside") }}</button></form>
+    {% endif %}
+    {% if manages && state != "inbox" %}
+    <form method="post" action="/receipts/{{ id }}/reopen"><input type="hidden" name="revision" value="{{ revision }}"><button type="submit" class="button is-small is-light"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-rotate-ccw"/></svg>{{ tr.t("reopen") }}</button></form>
+    {% endif %}
+    {% if can_delete %}
+    <form method="post" action="/receipts/{{ id }}/delete" data-confirm="{{ tr.t("delete-confirm") }}" data-leaves><button type="submit" class="button is-small is-light"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-trash"/></svg>{{ tr.t("delete") }}</button></form>
+    {% endif %}
+  </div>
+</header>
+<p class="suite-record-meta books-facts-line">{{ handed_in }}{% if !checked.is_empty() %} {{ checked }}{% endif %}{% if !handed_over.is_empty() %} {{ handed_over }}{% endif %}</p>
+
+{% if !notice.is_empty() %}<div class="notification is-success is-light py-3 px-4" role="status">{{ notice }}</div>{% endif %}
+{% if !error.is_empty() %}<div class="notification is-danger is-light py-3 px-4" role="alert">{{ error }}</div>{% endif %}
+{% if !duplicates.is_empty() %}
+<div class="notification is-warning is-light py-3 px-4" role="note">
+  <p>{{ tr.t("duplicate-text") }}</p>
+  <ul class="books-reasons">{% for d in duplicates %}<li><a href="/receipts/{{ d.id }}">{{ d.text }}</a></li>{% endfor %}</ul>
+</div>
+{% endif %}
+
+<div class="books-split">
+  <section class="suite-panel books-original" aria-labelledby="original-heading">
+    <header class="suite-panel-head">
+      <h2 class="suite-panel-title" id="original-heading">{{ tr.t("original-heading") }}</h2>
+      {% if has_file %}<div class="suite-panel-actions"><a class="button is-small is-light" href="{{ file_url }}" target="_blank" rel="noopener">{% if file_kind == "other" %}{{ tr.t("original-download") }}{% else %}{{ tr.t("original-open") }}{% endif %}</a></div>{% endif %}
+    </header>
+    {% if !has_file %}
+    <p class="suite-empty">{{ tr.t("original-storing") }}</p>
+    {% else if file_kind == "image" %}
+    <a class="books-image" href="{{ file_url }}" target="_blank" rel="noopener"><img src="{{ file_url }}" alt="{{ tr.t_var("original-alt", "name", file_name.clone()) }}"></a>
+    {% else if file_kind == "pdf" %}
+    <iframe class="books-pdf" src="{{ file_url }}#navpanes=0&view=FitH" title="{{ tr.t_var("original-alt", "name", file_name.clone()) }}"></iframe>
+    {% else if let Some(i) = invoice %}
+    <div class="books-invoice">
+      <p class="help">{{ tr.t("einvoice-view-help") }}</p>
+      {% if i.credit_note %}<p><span class="tag is-info">{{ tr.t("einvoice-credit-note") }}</span></p>{% endif %}
+      <dl class="books-facts">{% for f in i.facts %}<dt>{{ f.label }}</dt><dd>{{ f.value }}</dd>{% endfor %}</dl>
+      {% if !i.lines.is_empty() %}
+      <div class="table-container"><table class="table is-fullwidth">
+        <thead><tr><th scope="col">{{ tr.t("einvoice-line") }}</th><th scope="col" class="books-num">{{ tr.t("einvoice-quantity") }}</th><th scope="col" class="books-num">{{ tr.t("net") }}</th></tr></thead>
+        <tbody>{% for l in i.lines %}<tr><td>{{ l.text }}</td><td class="books-num">{{ l.quantity }}</td><td class="books-num">{{ l.net }}</td></tr>{% endfor %}</tbody>
+      </table></div>
+      {% if !i.more_lines.is_empty() %}<p class="help">{{ i.more_lines }}</p>{% endif %}
+      {% endif %}
+      {% if !i.rates.is_empty() %}
+      <div class="table-container"><table class="table is-fullwidth">
+        <thead><tr><th scope="col">{{ tr.t("rate") }}</th><th scope="col" class="books-num">{{ tr.t("net") }}</th><th scope="col" class="books-num">{{ tr.t("tax") }}</th><th scope="col" class="books-num">{{ tr.t("gross") }}</th></tr></thead>
+        <tbody>{% for r in i.rates %}<tr><td>{{ r.rate }}</td><td class="books-num">{{ r.net }}</td><td class="books-num">{{ r.tax }}</td><td class="books-num">{{ r.gross }}</td></tr>{% endfor %}</tbody>
+      </table></div>
+      {% endif %}
+      {% for n in i.notes %}<p class="books-invoice-note">{{ n }}</p>{% endfor %}
+    </div>
+    {% else %}
+    <p class="suite-empty">{{ tr.t("original-no-preview") }}</p>
+    {% endif %}
+    <footer class="suite-panel-foot suite-record-meta">{{ file_name }} · {{ file_size }}{% if file_locked %}<br><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-lock"/></svg> {{ tr.t("original-locked") }}{% endif %}</footer>
+  </section>
+
+  <div>
+  <section class="suite-panel" aria-labelledby="details-heading">
+    <header class="suite-panel-head"><h2 class="suite-panel-title" id="details-heading">{{ tr.t("details-heading") }}</h2></header>
+    {% if can_edit %}
+    {% if !einvoice_note.is_empty() %}<p class="suite-panel-body books-prose">{{ einvoice_note }}</p>{% endif %}
+    {% if !differences.is_empty() %}
+    <div class="suite-panel-body books-prose">
+      <p>{{ tr.t("einvoice-differs") }}</p>
+      <ul class="books-reasons">{% for d in differences %}<li>{{ d }}</li>{% endfor %}</ul>
+    </div>
+    {% endif %}
+    <form method="post" action="/receipts/{{ id }}" class="books-form" data-receipt>
+      <input type="hidden" name="revision" value="{{ fields.revision }}">
+      <div class="field is-wide">
+        <label class="label" for="r-supplier">{{ tr.t("change-supplier") }}</label>
+        <input class="input" id="r-supplier" name="supplier" value="{{ fields.supplier }}" maxlength="200" list="suppliers" autocomplete="off">
+        <datalist id="suppliers">{% for s in suppliers %}<option value="{{ s }}"></option>{% endfor %}</datalist>
+      </div>
+      <div class="field">
+        <label class="label" for="r-number">{{ tr.t("change-number") }}</label>
+        <input class="input" id="r-number" name="number" value="{{ fields.number }}" maxlength="200" autocomplete="off">
+      </div>
+      <div class="field">
+        <label class="label" for="r-date">{{ tr.t("change-date") }}</label>
+        <input class="input" type="date" id="r-date" name="receipt_date" value="{{ fields.receipt_date }}">
+      </div>
+      <div class="field">
+        <label class="label" for="r-total">{{ tr.t("change-total") }}</label>
+        <div class="books-money">
+          <input class="input" id="r-total" name="total" value="{{ fields.total }}" inputmode="decimal" autocomplete="off" data-total>
+          <label class="is-sr-only" for="r-currency">{{ tr.t("change-currency") }}</label>
+          <input class="input books-currency" id="r-currency" name="currency" value="{{ fields.currency }}" maxlength="3" autocapitalize="characters" autocomplete="off" data-currency="{{ home_currency }}">
+        </div>
+      </div>
+      <div class="field" data-booked>
+        <label class="label" for="r-booked">{{ tr.t_var("booked-label", "currency", home_currency.clone()) }}</label>
+        <input class="input" id="r-booked" name="booked" value="{{ fields.booked }}" inputmode="decimal" autocomplete="off" aria-describedby="r-booked-help">
+        <p class="help" id="r-booked-help">{{ tr.t("booked-help") }}</p>
+      </div>
+
+      <fieldset class="is-wide books-rates">
+        <legend class="label">{{ tr.t("change-taxes") }}</legend>
+        <p class="help" id="r-rates-help">{{ tr.t("taxes-help") }}</p>
+        <div class="books-rate books-rate-head" aria-hidden="true"><span>{{ tr.t("rate") }}</span><span>{{ tr.t("gross") }}</span><span>{{ tr.t("tax") }}</span><span>{{ tr.t("net") }}</span></div>
+        {% for r in fields.rates %}
+        <div class="books-rate" data-rate-row>
+          <input class="input" name="rate" value="{{ r.rate }}" inputmode="decimal" autocomplete="off" list="rates" aria-label="{{ tr.t("rate") }} ({{ loop.index }})" aria-describedby="r-rates-help">
+          <input class="input" name="gross" value="{{ r.gross }}" inputmode="decimal" autocomplete="off" aria-label="{{ tr.t("gross") }} ({{ loop.index }})">
+          <input class="input" name="tax" value="{{ r.tax }}" inputmode="decimal" autocomplete="off" aria-label="{{ tr.t("tax") }} ({{ loop.index }})">
+          <input class="input" name="net" value="{{ r.net }}" inputmode="decimal" autocomplete="off" aria-label="{{ tr.t("net") }} ({{ loop.index }})">
+        </div>
+        {% endfor %}
+        <datalist id="rates"><option value="19"></option><option value="7"></option><option value="0"></option></datalist>
+        <button type="button" class="button is-small is-light" data-add-rate hidden><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-plus"/></svg>{{ tr.t("rate-add") }}</button>
+      </fieldset>
+
+      <div class="field is-wide">
+        <label class="label" for="r-tax-case">{{ tr.t("change-tax-case") }}</label>
+        <div class="select is-fullwidth"><select id="r-tax-case" name="tax_case">
+          {% for c in tax_cases %}<option value="{{ c.value }}"{% if c.selected %} selected{% endif %}>{{ c.label }}</option>{% endfor %}
+        </select></div>
+      </div>
+      <div class="field">
+        <label class="label" for="r-category">{{ tr.t("change-category") }}</label>
+        <div class="select is-fullwidth"><select id="r-category" name="category_id">
+          <option value="">{{ tr.t("category-none") }}</option>
+          {% for c in categories %}<option value="{{ c.value }}"{% if c.selected %} selected{% endif %}>{{ c.label }}</option>{% endfor %}
+        </select></div>
+      </div>
+      {% if let Some(list) = projects %}
+      <div class="field">
+        <label class="label" for="r-project">{{ tr.t("change-project") }}</label>
+        <div class="select is-fullwidth"><select id="r-project" name="project_id">
+          <option value="">{{ tr.t("project-none") }}</option>
+          {% for p in list %}<option value="{{ p.value }}"{% if p.selected %} selected{% endif %}>{{ p.label }}</option>{% endfor %}
+        </select></div>
+      </div>
+      {% else %}<input type="hidden" name="project_id" value="{{ fields.project_id }}">{% endif %}
+
+      <details class="is-wide books-more"{% if !fields.service_from.is_empty() || !fields.service_to.is_empty() || !fields.supplier_vat_id.is_empty() || !fields.note.is_empty() %} open{% endif %}>
+        <summary>{{ tr.t("more-fields") }}</summary>
+        <div class="books-form-inner">
+          <div class="field">
+            <label class="label" for="r-from">{{ tr.t("change-service-from") }}</label>
+            <input class="input" type="date" id="r-from" name="service_from" value="{{ fields.service_from }}">
+          </div>
+          <div class="field">
+            <label class="label" for="r-to">{{ tr.t("change-service-to") }}</label>
+            <input class="input" type="date" id="r-to" name="service_to" value="{{ fields.service_to }}">
+          </div>
+          <div class="field is-wide">
+            <label class="label" for="r-vat">{{ tr.t("change-vat-id") }}</label>
+            <input class="input" id="r-vat" name="supplier_vat_id" value="{{ fields.supplier_vat_id }}" maxlength="20" autocomplete="off">
+          </div>
+          <div class="field is-wide">
+            <label class="label" for="r-note">{{ tr.t("change-note") }}</label>
+            <textarea class="textarea" id="r-note" name="note" rows="2" maxlength="2000">{{ fields.note }}</textarea>
+          </div>
+        </div>
+      </details>
+
+      {% if payments.is_empty() %}
+      <label class="checkbox is-wide"><input type="checkbox" name="on_the_spot" value="1"{% if fields.on_the_spot %} checked{% endif %}> {{ tr.t("on-the-spot") }}</label>
+      {% endif %}
+
+      {% if !rounding.is_empty() %}<div class="is-wide help">{% for t in rounding %}<p>{{ t }}</p>{% endfor %}</div>{% endif %}
+      {% if !problems.is_empty() %}
+      <div class="is-wide books-open">
+        <p>{{ tr.t("problems-heading") }}</p>
+        <ul class="books-reasons">{% for p in problems %}<li>{{ p }}</li>{% endfor %}</ul>
+      </div>
+      {% endif %}
+
+      <div class="buttons is-wide mb-0">
+        <button type="submit" class="button{% if !manages %} is-link{% endif %}" name="action" value="save">{{ tr.t("save") }}</button>
+        {% if manages %}<button type="submit" class="button is-link" name="action" value="check" aria-describedby="r-check-help"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-check"/></svg>{{ tr.t("save-and-check") }}</button>{% endif %}
+      </div>
+      {% if manages %}<p class="help is-wide" id="r-check-help">{{ tr.t("check-help") }}</p>{% endif %}
+    </form>
+    {% else %}
+    <dl class="books-facts">{% for f in facts %}<dt>{{ f.label }}</dt><dd>{{ f.value }}</dd>{% endfor %}</dl>
+    {% if !rates.is_empty() %}
+    <div class="table-container">
+      <table class="table is-fullwidth">
+        <thead><tr><th scope="col">{{ tr.t("rate") }}</th><th scope="col" class="books-num">{{ tr.t("net") }}</th><th scope="col" class="books-num">{{ tr.t("tax") }}</th><th scope="col" class="books-num">{{ tr.t("gross") }}</th></tr></thead>
+        <tbody>{% for r in rates %}<tr><td>{{ r.rate }}</td><td class="books-num">{{ r.net }}</td><td class="books-num">{{ r.tax }}</td><td class="books-num">{{ r.gross }}</td></tr>{% endfor %}</tbody>
+      </table>
+    </div>
+    {% endif %}
+    {% if state == "inbox" %}<p class="suite-empty">{{ tr.t("in-correction") }}</p>{% endif %}
+    {% endif %}
+  </section>
+
+  {% if !payments.is_empty() || (can_pay && state == "checked") %}
+  <section class="suite-panel" aria-labelledby="payments-heading">
+    <header class="suite-panel-head"><h2 class="suite-panel-title" id="payments-heading">{{ tr.t("payments-heading") }}</h2><span class="tag {{ payment_class }}">{{ payment_label }}</span></header>
+    {% if !payments.is_empty() %}
+    <ul class="books-payments">
+      {% for p in payments %}
+      <li><span>{{ p.date }}</span><span class="books-num">{{ p.amount }}</span>
+        {% if can_pay %}<form method="post" action="/receipts/{{ id }}/payments/{{ p.id }}/delete" data-confirm="{{ tr.t("payment-remove-confirm") }}"><button type="submit" class="button is-small is-white" title="{{ p.label }}" aria-label="{{ p.label }}"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-trash"/></svg></button></form>{% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+    {% if can_pay && state == "checked" %}
+    <form method="post" action="/receipts/{{ id }}/payments" class="books-payment-form">
+      <div class="field"><label class="label" for="p-date">{{ tr.t("payment-date") }}</label><input class="input" type="date" id="p-date" name="paid_on" value="{{ today }}" required></div>
+      <div class="field"><label class="label" for="p-amount">{{ tr.t("payment-amount") }}</label><input class="input" id="p-amount" name="amount" value="{{ open_amount }}" inputmode="decimal" autocomplete="off" required></div>
+      <button type="submit" class="button">{{ tr.t("payment-add") }}</button>
+    </form>
+    {% endif %}
+  </section>
+  {% endif %}
+
+  {% if !adviser %}
+  <details class="suite-panel books-history">
+    <summary class="suite-panel-head"><span class="suite-panel-title">{{ tr.t("history-heading") }}</span><span class="suite-panel-meta">{{ events.len() }}</span></summary>
+    <ol>
+      {% for e in events %}
+      <li><p>{{ e.what }} <span class="suite-record-meta">{{ e.by }}, {{ e.at }}</span></p>
+        {% if !e.changes.is_empty() %}<ul>{% for c in e.changes %}<li>{{ c }}</li>{% endfor %}</ul>{% endif %}</li>
+      {% endfor %}
+    </ol>
+  </details>
+  {% endif %}
+  </div>
+</div>
+{% endblock %}

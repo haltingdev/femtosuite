@@ -98,3 +98,7 @@ is then marked done.
 | 75 | [Security review, second round: tokens kept as hashes, reads as the person, deleted mail gone, MCP behind a proxy](0075-security-fixes-second-round.md) | accepted |
 | 76 | [Security review, the decisions: a domain of the suite's own, staff mail confirmed by the server, no internal addresses, tighter defaults](0076-security-decisions-before-opening.md) | accepted |
 | 77 | [tiny-mail: an app of its own, starting with the domain assistant](0077-tiny-mail-domain-assistant.md) | accepted |
+| 85 | [tiny-books: an app of its own for receipts, seen by who handed them in](0085-tiny-books-receipts.md) | accepted |
+| 86 | [A record's app can lock a file in tiny-files for good](0086-locked-files.md) | accepted |
+| 87 | [E-invoices are read without a model and fill in a receipt's details](0087-reading-e-invoices.md) | accepted |
+| 88 | [A month is handed over as a snapshot, and the tax adviser may read checked receipts](0088-monthly-handover-tax-adviser.md) | accepted |
