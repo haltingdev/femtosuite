@@ -359,3 +359,120 @@ entry-service-help = Sets the rate when the hours are billed. Without one, the c
 # Slash commands in the search bar (ADR 48)
 command-entry-new = Log time
 command-entry-new-keywords = time, hours, new entry, track time
+
+# ---- Shift roster (ADR 99) ----
+nav-roster = Roster
+roster-caption = Shifts of the week by person and day
+roster-open = Open
+roster-hours = Hours
+roster-unpublished = Not published
+roster-changed = Changes not published
+roster-published = Published
+roster-published-at = last on { $time }
+roster-own-hours = { $hours } hours planned
+roster-positions = Positions
+roster-show-published = See the published roster
+roster-show-draft = Back to the draft
+roster-publish = Publish
+roster-tell = { $count ->
+    [0] No email goes out when you publish, because nothing changes for others or the week is already over.
+    [one] One person gets an email with their shifts when you publish, because their week is new or has changed.
+   *[other] { $count } people get an email with their shifts when you publish, because their week is new or has changed.
+}
+roster-names-missing = Names can't be loaded right now, so you see numbers instead, and new shifts can only be planned without a person.
+roster-not-yet = The roster for this week hasn't been published yet. The shifts will be here as soon as it is ready.
+roster-empty-draft = Nothing is planned in this week yet. The plus on a day adds the first shift, and until you publish the week only people who may plan can see it.
+roster-empty = No shift is planned in this week.
+roster-day-empty = No shift
+roster-away = away
+roster-away-half = away for half the day
+roster-mark-new = new or changed
+roster-mark-gone = dropped
+roster-add-for = Plan a shift for { $person } on { $day }
+roster-add-on = Plan a shift on { $day }
+roster-fill = Fill the week
+roster-usual = Usual week
+roster-of-hours = of { $hours }
+roster-filled = { $count ->
+    [0] No shift has been added.
+    [one] One shift has been added.
+   *[other] { $count } shifts have been added.
+}
+roster-left-out = These shifts have not been planned and are left to you:
+roster-left-away = away
+roster-left-away-half = away for half the day
+roster-left-holiday = public holiday
+roster-left-no-account = no account any more
+roster-warnings = { $count ->
+    [one] There is one thing to check in this roster. You find it at the day it is about, and you can still publish the week.
+   *[other] There are { $count } things to check in this roster. You find them at the days they are about, and you can still publish the week.
+}
+roster-warn-away = shift despite absence
+roster-warn-away-half = shift despite being away for half the day
+roster-warn-overlap = shifts overlap
+roster-check-hint = The draft is compared with absences and with the rules of the German Working Hours Act on hours, breaks, rest, Sundays and public holidays. The app knows nothing about collective agreements or about the protection of young people and expectant mothers, so a roster without warnings can still be unlawful.
+usual-help = This is who works when in a normal week. “Fill the week” takes these shifts over into a week of the roster, and changes you make here no longer affect weeks that have already been filled.
+usual-empty = The plus on a day adds the first shift.
+usual-new = Shift for the usual week
+usual-edit = Change a shift of the usual week
+usual-weekday = Weekday
+usual-repeat-help = The same shift is also added on the weekdays you pick, and each of them can be changed separately afterwards.
+usual-delete-confirm = Delete this shift from the usual week? Weeks that have already been filled stay as they are.
+fill-from = Take shifts from
+fill-week = Week { $range }
+fill-help = Anyone who already has a shift on a day keeps it, and nothing is added for them on that day. Shifts on public holidays and on days when someone is away are not planned but listed for you afterwards.
+fill-no-usual = If your weeks are much alike, it is worth setting up a usual week once.
+fill-usual-link = Go to the usual week
+fill-nothing = There is nothing yet that this week could be filled from. Set up a usual week first, or plan a week by hand that you can copy later.
+fill-do = Fill
+week-shifts = Past shifts without hours
+week-shifts-help = These shifts were in the roster, and you haven't recorded any time for them yet. When you take one over, you can enter how long you really worked.
+week-shift-take = Take over
+week-shift-take-label = Take over the shift on { $day } as hours
+entry-from-shift = Take over a shift as hours
+entry-break-start = Break from
+entry-break-end = Break until
+entry-shift-help = The times come from the roster. It doesn't say when the break was, so this is only a suggestion. With a break you get two entries, one before it and one after it.
+entry-break-both = Give both the start and the end of the break, or leave both fields empty.
+entry-break-outside = The break has to lie between the start and the end of the working time.
+csv-weekday = Weekday
+csv-break-minutes = Break (minutes)
+shift-new = Plan a shift
+shift-edit = Change shift
+shift-nobody = Nobody, the shift is open
+shift-nobody-help = An open shift is in the first row of the roster until you give it to someone.
+shift-break = Break (minutes)
+shift-break-of = { $minutes } min break
+shift-end-help = If the end is before the start, the shift ends on the next day. It counts towards the day it starts on.
+shift-next-day = next day
+shift-repeat = On these days too
+shift-repeat-help = The same shift is also planned on the days you pick in this week, and each of them can be changed separately afterwards.
+shift-position = Position
+shift-no-position = No position
+shift-position-help = If you tell tasks or places apart, you can add positions for them.
+shift-note = Note
+shift-note-help = Everyone who can see the shift can also read the note once the roster is published.
+shift-delete-confirm = Delete this shift? It stays in the published roster until you publish the week again.
+positions-help = A position says what someone does on a shift, or where, for example at the bar or in the northern branch.
+positions-empty = There are no positions yet. You can plan without them and add them later.
+position-name = Name of the position
+position-new = New position
+position-add = Add
+position-delete-confirm = Delete this position? Shifts that already have it keep its name.
+settings-roster = Everyone sees the whole roster
+settings-roster-help = Without this setting, people see only their own shifts in the published roster. With it, everyone on the team also sees who else is working and which shifts are still open, while guests never get to see the roster.
+roster-changed-meanwhile = The roster was changed after you opened this page. Please look at it again and then publish it.
+roster-nothing-to-publish = There is nothing to publish in this week.
+shift-no-length = Start and end are the same. Please say when the shift ends.
+shift-break-too-long = The break has to be a number of minutes and shorter than the shift.
+shift-note-too-long = The note can be at most { $max } characters long.
+shift-person-unknown = This person has no account here or is a guest, so they can't be given a shift.
+shift-position-unknown = This position no longer exists. Please choose another one.
+position-name-required = Please give the position a name.
+position-name-too-long = The name can be at most { $max } characters long.
+position-name-taken = There is already a position with this name.
+roster-mail-subject = Your shifts from { $date }
+roster-mail-subject-again = Your shifts from { $date } have changed
+roster-mail-intro = The roster for the week from { $date } has been published, and these are your shifts:
+roster-mail-intro-again = The roster for the week from { $date } has been changed. These are your shifts in that week now:
+roster-mail-none = You have no shift in this week.

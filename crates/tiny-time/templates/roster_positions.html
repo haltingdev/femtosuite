@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}{{ tr.t("roster-positions") }} · Tiny Time{% endblock %}
+{% block content %}
+<p class="time-crumbs"><a href="/roster">{{ tr.t("nav-roster") }}</a><span aria-hidden="true">›</span>{{ tr.t("roster-positions") }}</p>
+{% if !error.is_empty() %}<div class="notification is-danger is-light" role="alert">{{ error }}</div>{% endif %}
+<section class="suite-panel time-panel time-form-panel" aria-labelledby="positions-heading">
+  <header class="suite-panel-head"><h1 class="suite-panel-title" id="positions-heading">{{ tr.t("roster-positions") }}</h1></header>
+  <p class="time-hint time-hint-top">{{ tr.t("positions-help") }}</p>
+  {% if positions.is_empty() %}<p class="time-empty">{{ tr.t("positions-empty") }}</p>{% endif %}
+  <ul class="roster-positions">
+    {% for p in positions %}
+    <li>
+      <form method="post" action="/roster/positions/{{ p.id }}"><input class="input is-small" name="name" value="{{ p.name }}" maxlength="60" required aria-label="{{ tr.t("position-name") }}"><button type="submit" class="button is-small is-light">{{ tr.t("save") }}</button></form>
+      <form method="post" action="/roster/positions/{{ p.id }}/delete" data-confirm="{{ tr.t("position-delete-confirm") }}"><button type="submit" class="button is-small is-white" aria-label="{{ tr.t("delete") }}: {{ p.name }}">{{ tr.t("delete") }}</button></form>
+    </li>
+    {% endfor %}
+    <li><form method="post" action="/roster/positions"><label class="is-sr-only" for="p-new">{{ tr.t("position-new") }}</label><input class="input is-small" id="p-new" name="name" value="{{ typed }}" maxlength="60" required placeholder="{{ tr.t("position-new") }}"><button type="submit" class="button is-small is-link">{{ tr.t("position-add") }}</button></form></li>
+  </ul>
+</section>
+{% endblock %}

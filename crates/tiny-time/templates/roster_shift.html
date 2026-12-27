@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}{{ heading }} · Tiny Time{% endblock %}
+{% block content %}
+<section class="suite-panel time-panel time-form-panel" aria-labelledby="shift-heading">
+  <header class="suite-panel-head"><h1 class="suite-panel-title" id="shift-heading">{{ heading }}</h1></header>
+  <form method="post" action="{{ action }}" class="time-form">
+    {% if !error.is_empty() %}<div class="notification is-danger is-light" role="alert">{{ error }}</div>{% endif %}
+    <div class="field"><label class="label" for="s-user">{{ tr.t("field-person") }}</label><div class="select is-fullwidth"><select id="s-user" name="user" aria-describedby="s-user-help">
+      <option value="">{{ tr.t("shift-nobody") }}</option>
+      {% for o in people %}<option value="{{ o.value }}"{% if o.selected %} selected{% endif %}>{{ o.label }}</option>{% endfor %}
+    </select></div><p class="help" id="s-user-help">{{ tr.t("shift-nobody-help") }}</p></div>
+    <div class="time-form-row">
+      {% if weekdays.is_empty() %}<div class="field"><label class="label" for="s-date">{{ tr.t("field-date") }}</label><input class="input" type="date" id="s-date" name="date" value="{{ form.date }}" required></div>
+      {% else %}<div class="field"><label class="label" for="s-date">{{ tr.t("usual-weekday") }}</label><div class="select is-fullwidth"><select id="s-date" name="date">
+        {% for o in weekdays %}<option value="{{ o.value }}"{% if o.selected %} selected{% endif %}>{{ o.label }}</option>{% endfor %}
+      </select></div></div>{% endif %}
+      <div class="field"><label class="label" for="s-start">{{ tr.t("field-start") }}</label><input class="input" type="time" id="s-start" name="start_time" value="{{ form.start_time }}" required></div>
+      <div class="field"><label class="label" for="s-end">{{ tr.t("field-end") }}</label><input class="input" type="time" id="s-end" name="end_time" value="{{ form.end_time }}" required aria-describedby="s-end-help"></div>
+      <div class="field"><label class="label" for="s-break">{{ tr.t("shift-break") }}</label><input class="input" type="number" id="s-break" name="break_minutes" value="{{ form.break_minutes }}" min="0" max="1439" placeholder="0"></div>
+    </div>
+    <p class="help mb-3" id="s-end-help">{{ tr.t("shift-end-help") }}</p>
+    {% if !repeat.is_empty() %}
+    <fieldset class="time-days-pick" aria-describedby="s-repeat-help"><legend class="label">{{ tr.t("shift-repeat") }}</legend>
+      {% for o in repeat %}<label class="checkbox"><input type="checkbox" name="repeat" value="{{ o.value }}"{% if o.selected %} checked{% endif %}> {{ o.label }}</label>{% endfor %}
+      <p class="help" id="s-repeat-help">{% if weekdays.is_empty() %}{{ tr.t("shift-repeat-help") }}{% else %}{{ tr.t("usual-repeat-help") }}{% endif %}</p>
+    </fieldset>
+    {% endif %}
+    <div class="field"><label class="label" for="s-position">{{ tr.t("shift-position") }}</label><div class="select is-fullwidth"><select id="s-position" name="position"{% if positions.is_empty() %} aria-describedby="s-position-help"{% endif %}>
+      <option value="">{{ tr.t("shift-no-position") }}</option>
+      {% for o in positions %}<option value="{{ o.value }}"{% if o.selected %} selected{% endif %}>{{ o.label }}</option>{% endfor %}
+    </select></div>{% if positions.is_empty() %}<p class="help" id="s-position-help">{{ tr.t("shift-position-help") }} <a href="/roster/positions">{{ tr.t("roster-positions") }}</a></p>{% endif %}</div>
+    <div class="field"><label class="label" for="s-note">{{ tr.t("shift-note") }}</label><input class="input" id="s-note" name="note" value="{{ form.note }}" maxlength="200" aria-describedby="s-note-help"><p class="help" id="s-note-help">{{ tr.t("shift-note-help") }}</p></div>
+    <div class="buttons">
+      <button type="submit" class="button is-link">{{ tr.t("save") }}</button>
+      <a class="button is-white" href="{{ back }}">{{ tr.t("cancel") }}</a>
+    </div>
+  </form>
+  {% if !delete_action.is_empty() %}
+  <form method="post" action="{{ delete_action }}" class="time-form-delete" data-confirm="{% if weekdays.is_empty() %}{{ tr.t("shift-delete-confirm") }}{% else %}{{ tr.t("usual-delete-confirm") }}{% endif %}"><button type="submit" class="button is-small is-danger is-outlined">{{ tr.t("delete") }}</button></form>
+  {% endif %}
+</section>
+{% endblock %}

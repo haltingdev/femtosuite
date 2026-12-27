@@ -29,6 +29,13 @@ async fn what_is_off_is_not_searched() {
         tokio::spawn(async move { axum::serve(listener, axum::Router::new().fallback(answer)).await });
         apps.push(SuiteApp { id, name: id, url, public_url: format!("https://{id}.test"), icon: "i-file" });
     }
+    apps.push(SuiteApp {
+        id: "time",
+        name: "time",
+        url: "http://127.0.0.1:1".into(),
+        public_url: "https://time.test".into(),
+        icon: "i-clock",
+    });
     let w = World::among("link-areas", apps).await;
     for (off, expected) in [
         (vec![], vec!["crm q=we&limit=20&kinds=contact,deal", "projects q=we&limit=20&kinds=project"]),
@@ -44,5 +51,11 @@ async fn what_is_off_is_not_searched() {
         assert_eq!(got, expected, "off: {off:?}");
         let (_, form) = w.page(MARA, "/events/new?date=2026-06-02").await;
         assert_eq!(form.contains("id=\"e-link\""), !off.contains(&"crm"), "nothing to search, no field");
+    }
+    // Without the roster nobody has shifts to show (ADR 99).
+    for (off, shown) in [(vec![], true), (vec!["time.roster".to_string()], false)] {
+        tiny_core::org::set(Some(tiny_core::org::OrgDefaults::default().with_switched_off(off)));
+        let (_, page) = w.page(MARA, "/week").await;
+        assert!(page.contains("layer_absence") && page.contains("layer_shift") == shown, "{page}");
     }
 }

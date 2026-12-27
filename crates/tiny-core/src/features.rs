@@ -73,6 +73,8 @@ pub const AREAS: &[Area] = &[
     // What people earn and owe: absences aren't part of it, as the
     // calendar and the booking pages use them.
     Area { id: "time.pay", app: "time", paths: &["/month", "/team", "/pay-models", "/overtime", "/statements"], kinds: &[] },
+    // Who works when, for teams that work in shifts.
+    Area { id: "time.roster", app: "time", paths: &["/roster"], kinds: &[] },
     // `/book` is what people outside see.
     Area { id: "calendar.booking", app: "calendar", paths: &["/booking", "/book", "/booking-page"], kinds: &[] },
     // Receipts can still be marked as paid by hand.

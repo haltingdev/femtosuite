@@ -1,5 +1,5 @@
 //! tiny-time's part of the suite's dates (ADR 94): public holidays in the
-//! asking person's state, and who is away.
+//! asking person's state, who is away, and the person's own shifts.
 //!
 //! Every member learns **that** a colleague is away, on which day and
 //! whether for half of it, and never why: a sick day is health data. So
@@ -8,11 +8,11 @@
 
 use std::collections::HashMap;
 
-use tiny_core::dates::{DatesParams, DatesResponse, DaysOff, SuiteDate, ABSENCE, HOLIDAY};
+use tiny_core::dates::{DatesParams, DatesResponse, DaysOff, SuiteDate, ABSENCE, HOLIDAY, SHIFT};
 use tiny_core::error::{AppError, AppResult};
 
 use crate::access::Me;
-use crate::{db, holidays, pay, AppState};
+use crate::{clock, db, holidays, pay, roster, AppState};
 
 /// The days someone is away for all or half of, and public holidays, in one
 /// list that doesn't tell them apart.
@@ -48,6 +48,19 @@ pub async fn dates(state: &AppState, me: &Me, params: &DatesParams) -> AppResult
             let title = tr.t(&format!("holiday-{id}"));
             dates.push(SuiteDate { kind: HOLIDAY.into(), date, title, half_day: false, path: None });
         }
+    }
+
+    // Their own shifts, once the week is published (ADR 99).
+    if me.user_id.is_some() && tiny_core::features::on("time.roster") {
+        let positions = roster::position_names(&state.pool).await?;
+        dates.extend(roster::own_shifts(&state.pool, me, (from, to)).await?.into_iter().map(|s| {
+            let position = s.position_id.and_then(|p| positions.get(&p));
+            let title = [Some(roster::times(&tr, &s)), position.cloned()].into_iter().flatten().collect::<Vec<_>>().join(" · ");
+            let week = clock::parse_date(&s.date).map(clock::week_of).unwrap_or_default();
+            // Who plans is led to the published week, not to the draft.
+            let view = if me.plans { "&view=published" } else { "" };
+            SuiteDate { kind: SHIFT.into(), title, half_day: false, path: Some(format!("/roster?week={week}{view}")), date: s.date }
+        }));
     }
 
     // Absences are for people, not for other apps.

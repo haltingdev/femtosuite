@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}{{ tr.t("roster-usual") }} · Tiny Time{% endblock %}
+{% block content %}
+<p class="time-crumbs"><a href="/roster">{{ tr.t("nav-roster") }}</a><span aria-hidden="true">›</span>{{ tr.t("roster-usual") }}</p>
+<section class="suite-panel time-panel" aria-labelledby="usual-heading">
+  <header class="suite-panel-head"><h1 class="suite-panel-title" id="usual-heading">{{ tr.t("roster-usual") }}</h1></header>
+  <p class="time-hint time-hint-top">{{ tr.t("usual-help") }}{% if grid.empty %} {{ tr.t("usual-empty") }}{% endif %}</p>
+  {% if names_missing %}<p class="time-hint time-hint-top">{{ tr.t("roster-names-missing") }}</p>{% endif %}
+  {% include "_roster_grid.html" %}
+</section>
+{% endblock %}

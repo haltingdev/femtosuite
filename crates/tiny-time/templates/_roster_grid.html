@@ -1,0 +1,50 @@
+{% import "roster_item.html" as items %}
+{% if !grid.rows.is_empty() && (grid.editing || !grid.empty) %}
+<div class="table-container roster-wide">
+  <table class="table is-fullwidth time-grid roster-grid">
+    <caption class="is-sr-only">{{ tr.t("roster-caption") }}</caption>
+    <thead><tr>
+      <th scope="col">{{ tr.t("field-person") }}</th>
+      {% for d in grid.days %}<th scope="col" class="time-day{% if d.is_today %} is-today{% endif %}"><span class="time-weekday">{{ d.weekday }}</span>{% if !d.label.is_empty() %}<span class="time-date">{{ d.label }}</span>{% endif %}{% if !d.holiday.is_empty() %}<span class="roster-note">{{ d.holiday }}</span>{% endif %}</th>{% endfor %}
+      {% if grid.hours %}<th scope="col" class="time-num">{{ tr.t("roster-hours") }}</th>{% endif %}
+    </tr></thead>
+    <tbody>
+      {% for r in grid.rows %}
+      <tr{% if !r.person %} class="roster-open-row"{% else if r.own %} class="roster-own-row"{% endif %}>
+        <th scope="row" class="time-row-label">{{ r.name }}</th>
+        {% for cell in r.cells %}
+        <td class="roster-cell">
+          {% for n in cell.notes %}<span class="roster-note">{{ n }}</span>{% endfor %}
+          {% for s in cell.shifts %}{% call items::shift(s, grid.editing, false, tr) %}{% endfor %}
+          {% for w in cell.warnings %}<span class="roster-warn">{{ w }}</span>{% endfor %}
+          {% if grid.editing %}<a class="roster-add" href="{{ cell.add_href }}" aria-label="{{ cell.add_label }}" title="{{ cell.add_label }}"><span aria-hidden="true">+</span></a>{% endif %}
+        </td>
+        {% endfor %}
+        {% if grid.hours %}<td class="time-num">{% call items::hours(r, tr) %}</td>{% endif %}
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+
+{% if grid.editing || !grid.empty %}
+<ol class="roster-days{% if !grid.rows.is_empty() %} roster-narrow{% endif %}">
+  {% for d in grid.days %}
+  <li{% if d.is_today %} class="is-today"{% endif %}>
+    <div class="roster-day-head"><h2>{{ d.weekday }} <span class="time-date">{{ d.label }}</span></h2>{% if !d.holiday.is_empty() %}<span class="roster-note">{{ d.holiday }}</span>{% endif %}
+      {% if grid.editing %}<a class="roster-add" href="{{ d.add_href }}" aria-label="{{ d.add_label }}" title="{{ d.add_label }}"><span aria-hidden="true">+</span></a>{% endif %}</div>
+    {% for s in d.shifts %}{% call items::shift(s, grid.editing, grid.everyone, tr) %}{% endfor %}
+    {% if d.shifts.is_empty() && !grid.empty %}<p class="time-muted">{{ tr.t("roster-day-empty") }}</p>{% endif %}
+    {% for w in d.warnings %}<p class="roster-warn">{{ w }}</p>{% endfor %}
+    {% for n in d.notes %}<p class="roster-note">{{ n }}</p>{% endfor %}
+  </li>
+  {% endfor %}
+</ol>
+{% endif %}
+{% if grid.hours && !grid.empty %}
+<section class="roster-narrow roster-hours" aria-labelledby="roster-hours-heading">
+  <h2 id="roster-hours-heading">{{ tr.t("roster-hours") }}</h2>
+  <dl>{% for r in grid.rows %}{% if r.person && !r.total.is_empty() %}<div><dt>{{ r.name }}</dt><dd>{% call items::hours(r, tr) %}</dd></div>{% endif %}{% endfor %}</dl>
+</section>
+{% endif %}

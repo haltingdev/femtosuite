@@ -447,22 +447,29 @@ pub async fn week_target(pool: &SqlitePool, user: i64, monday: Date) -> AppResul
     let models = db::pay_models(pool, user).await?;
     let sunday = monday.checked_add(jiff::Span::new().days(6)).map_err(|e| AppError::Internal(e.into()))?;
     let absences = db::absences(pool, user, &monday.to_string(), &sunday.to_string()).await?;
+    let off = |date: &str| absences.iter().find(|a| a.date == date && a.kind != "overtime_off").map(|a| a.half_day);
+    Ok(target_of(&models, monday, off))
+}
+
+/// The hours someone's models ask for in a week. `off` says whether a day
+/// is taken off, and `true` if only half of it is.
+pub fn target_of(models: &[PayModel], monday: Date, off: impl Fn(&str) -> Option<bool>) -> Option<i64> {
     let mut target = 0;
     let mut fixed = false;
     for day in clock::days(monday) {
         let date = day.to_string();
-        let Some(m) = model_on(&models, &date).filter(|m| m.kind == "fixed") else { continue };
+        let Some(m) = model_on(models, &date).filter(|m| m.kind == "fixed") else { continue };
         fixed = true;
         if !m.works_on(day.weekday().to_monday_one_offset()) || holidays::on(day, &m.state).is_some() {
             continue;
         }
         let mut t = m.daily_minutes();
-        if let Some(a) = absences.iter().find(|a| a.date == date && a.kind != "overtime_off") {
-            t -= if a.half_day { t / 2 } else { t };
+        if let Some(half) = off(&date) {
+            t -= if half { t / 2 } else { t };
         }
         target += t;
     }
-    Ok(fixed.then_some(target))
+    fixed.then_some(target)
 }
 
 #[cfg(test)]

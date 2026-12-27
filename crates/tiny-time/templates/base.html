@@ -34,6 +34,7 @@
           <div class="navbar-dropdown">
         {% if nav.pay %}<a class="navbar-item" href="/month"{% if nav.current == "month" %} aria-current="page"{% endif %}>{{ tr.t("nav-month") }}</a>{% endif %}
         <a class="navbar-item" href="/worktime"{% if nav.current == "worktime" %} aria-current="page"{% endif %}>{{ tr.t("nav-worktime") }}</a>
+        {% if nav.roster %}<a class="navbar-item" href="/roster"{% if nav.current == "roster" %} aria-current="page"{% endif %}>{{ tr.t("nav-roster") }}</a>{% endif %}
         <a class="navbar-item" href="/absences"{% if nav.current == "absences" %} aria-current="page"{% endif %}>{{ tr.t("person-absences") }}</a>
           </div>
         </details>

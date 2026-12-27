@@ -57,6 +57,60 @@ pub async fn create(pool: &SqlitePool, me: &Me, sight: &Sight, input: &EntryInpu
     Ok(db::insert_entry(pool, db::NewEntry { user_id, input, minutes }).await?)
 }
 
+/// Books an entry with a start and an end, and with a break as two: one
+/// before it and one after it, both or none.
+pub async fn create_around_break(
+    pool: &SqlitePool,
+    me: &Me,
+    sight: &Sight,
+    input: &EntryInput,
+    (from, to): (&str, &str),
+) -> AppResult<Vec<Entry>> {
+    let user_id = me.own()?;
+    let parts = split_at_break(input, from, to).map_err(invalid)?;
+    if let Some(project) = input.project_id {
+        sight.check(project).await?;
+    }
+    for part in &parts {
+        crate::pay::check_open(pool, user_id, &part.date).await?;
+    }
+    let mut tx = tiny_core::db::begin_write(pool).await?;
+    let mut added = Vec::new();
+    for part in &parts {
+        let minutes = part.resolve_minutes().map_err(invalid)?;
+        added.push(db::insert_entry(&mut *tx, db::NewEntry { user_id, input: part, minutes }).await?);
+    }
+    tx.commit().await?;
+    Ok(added)
+}
+
+/// What comes after a break past midnight belongs to the next day.
+fn split_at_break(input: &EntryInput, from: &str, to: &str) -> Result<Vec<EntryInput>, ValidationError> {
+    const DAY: i64 = 24 * 60;
+    check_date(&input.date)?;
+    let time = |t: &Option<String>| t.as_deref().map(str::trim).filter(|t| !t.is_empty()).map(parse_clock).transpose();
+    let (Some(start), Some(end)) = (time(&input.start_time)?, time(&input.end_time)?) else {
+        return Err(ValidationError::new("entry-times-both"));
+    };
+    let whole = EntryInput { minutes: None, duration: None, ..input.clone() };
+    let (from, to) = match (from.trim(), to.trim()) {
+        ("", "") => return Ok(vec![whole]),
+        ("", _) | (_, "") => return Err(ValidationError::new("entry-break-both")),
+        (from, to) => (parse_clock(from)?, parse_clock(to)?),
+    };
+    // In minutes after the start.
+    let (from, to) = ((from - start).rem_euclid(DAY), (to - start).rem_euclid(DAY));
+    if from == 0 || to <= from || to >= span(start, end) {
+        return Err(ValidationError::new("entry-break-outside"));
+    }
+    let clock = |after: i64| Some(format_clock((start + after) % DAY));
+    let after = clock::parse_date(&input.date).filter(|_| start + to >= DAY).and_then(|d| d.tomorrow().ok());
+    Ok(vec![
+        EntryInput { end_time: clock(from), ..whole.clone() },
+        EntryInput { start_time: clock(to), date: after.map(|d| d.to_string()).unwrap_or(whole.date.clone()), ..whole },
+    ])
+}
+
 /// The caller's own open entry, for changing it.
 async fn own_open(pool: &SqlitePool, me: &Me, id: i64) -> AppResult<Entry> {
     let e = db::get_entry(pool, id).await.map_err(not_found)?;
@@ -528,6 +582,37 @@ pub async fn unbill(pool: &SqlitePool, me: &Me, u: &Unbill) -> AppResult<Billing
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_break_makes_two_entries() {
+        let input = |start: &str, end: &str| EntryInput {
+            date: "2026-11-11".into(),
+            start_time: Some(start.into()),
+            end_time: Some(end.into()),
+            duration: Some("9:00".into()),
+            ..Default::default()
+        };
+        let split = |start: &str, end: &str, from: &str, to: &str| match split_at_break(&input(start, end), from, to) {
+            Ok(parts) => {
+                let text = |p: &EntryInput| {
+                    let time = |t: &Option<String>| t.clone().unwrap();
+                    format!("{} {}-{} {}", &p.date[8..], time(&p.start_time), time(&p.end_time), p.resolve_minutes().unwrap())
+                };
+                parts.iter().map(text).collect::<Vec<_>>().join(", ")
+            }
+            Err(e) => e.code.to_string(),
+        };
+        assert_eq!(split("08:00", "16:30", "12:00", "12:30"), "11 08:00-12:00 240, 11 12:30-16:30 240");
+        assert_eq!(split("08:00", "16:30", " ", ""), "11 08:00-16:30 510", "the times count, not the length typed");
+        assert_eq!(split("22:00", "06:00", "01:30", "02:15"), "11 22:00-01:30 210, 12 02:15-06:00 225");
+        assert_eq!(split("22:00", "06:00", "23:30", "00:00"), "11 22:00-23:30 90, 12 00:00-06:00 360");
+        assert_eq!(split("22:00", "06:00", "23:00", "23:30"), "11 22:00-23:00 60, 11 23:30-06:00 390");
+        for (from, to) in [("07:00", "08:30"), ("08:00", "08:30"), ("16:00", "16:30"), ("12:30", "12:00"), ("12:00", "12:00")] {
+            assert_eq!(split("08:00", "16:30", from, to), "entry-break-outside", "{from} to {to}");
+        }
+        assert_eq!(split("08:00", "16:30", "12:00", ""), "entry-break-both");
+        assert_eq!(split("08:00", "", "12:00", "12:30"), "entry-times-both");
+    }
 
     #[test]
     fn timer_rounds_up_and_keeps_local_times() {

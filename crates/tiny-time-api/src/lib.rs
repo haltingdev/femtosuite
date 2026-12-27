@@ -6,6 +6,9 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use sqlx::FromRow;
 
+mod roster;
+pub use roster::*;
+
 /// Longest entry description, in characters.
 pub const MAX_DESCRIPTION: usize = 1000;
 /// Longest single entry: one day.
@@ -340,11 +343,15 @@ pub struct Settings {
     pub approval_required: bool,
     /// The timer rounds up to this many minutes (1 to 60).
     pub rounding_minutes: i64,
+    /// On: members read the whole published roster. Off: only their own
+    /// shifts (ADR 99).
+    #[serde(default)]
+    pub roster_for_everyone: bool,
 }
 
 impl Default for Settings {
     fn default() -> Self {
-        Self { approval_required: false, rounding_minutes: 1 }
+        Self { approval_required: false, rounding_minutes: 1, roster_for_everyone: false }
     }
 }
 

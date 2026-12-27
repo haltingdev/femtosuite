@@ -16,6 +16,10 @@
 //!
 //! The settings (week approval, rounding) are changed by holders of
 //! `time.settings.manage` (admins have it; plan settings.md, step 4).
+//!
+//! The shift roster (ADR 99) is planned and published by holders of
+//! `time.roster.manage`. Everyone else reads what is published: their own
+//! shifts, or all of them if the settings say so.
 
 use tiny_auth_client::Caller;
 use tiny_core::error::{AppError, AppResult};
@@ -37,6 +41,8 @@ pub struct Me {
     pub admin: bool,
     /// Changes the settings (`time.settings.manage`).
     pub settings: bool,
+    /// Plans and publishes the shift roster (`time.roster.manage`).
+    pub plans: bool,
     /// Customer billing: reads billable hours. `orders.invoices.issue`
     /// holders and other apps.
     pub bills: bool,
@@ -56,6 +62,7 @@ impl Me {
         let pay_read = c.can("time.pay.read");
         let bills = c.can("orders.invoices.issue");
         let settings = c.can("time.settings.manage");
+        let plans = c.can("time.roster.manage");
         Ok(match c {
             Caller::User(u) => Me {
                 user_id: Some(u.id),
@@ -64,6 +71,7 @@ impl Me {
                 pay_read,
                 admin: c.is_admin(),
                 settings,
+                plans,
                 bills,
                 marks_billed: false,
                 label: c.label(),
@@ -75,6 +83,7 @@ impl Me {
                 pay_read: true,
                 admin: true,
                 settings: true,
+                plans: true,
                 bills: true,
                 marks_billed: true,
                 label: c.label(),
@@ -86,6 +95,7 @@ impl Me {
                 pay_read: false,
                 admin: false,
                 settings: false,
+                plans: false,
                 bills: true,
                 marks_billed: true,
                 label: c.label(),
@@ -173,6 +183,14 @@ impl Me {
             Ok(())
         } else {
             Err(AppError::Forbidden("changing the settings needs the time.settings.manage capability".into()))
+        }
+    }
+
+    pub fn require_planner(&self) -> AppResult<()> {
+        if self.plans {
+            Ok(())
+        } else {
+            Err(AppError::Forbidden("planning needs the time.roster.manage capability".into()))
         }
     }
 

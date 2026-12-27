@@ -359,3 +359,120 @@ entry-service-help = Bestimmt den Stundensatz bei der Abrechnung. Ohne Leistungs
 # Slash-Befehle in der Suchleiste (ADR 48)
 command-entry-new = Zeit erfassen
 command-entry-new-keywords = Zeit, Stunden, neuer Eintrag, Zeiteintrag
+
+# ---- Dienstplan (ADR 99) ----
+nav-roster = Dienstplan
+roster-caption = Schichten der Woche nach Person und Tag
+roster-open = Offen
+roster-hours = Stunden
+roster-unpublished = Nicht veröffentlicht
+roster-changed = Änderungen nicht veröffentlicht
+roster-published = Veröffentlicht
+roster-published-at = zuletzt am { $time }
+roster-own-hours = { $hours } Stunden geplant
+roster-positions = Positionen
+roster-show-published = Veröffentlichten Plan ansehen
+roster-show-draft = Zurück zum Entwurf
+roster-publish = Veröffentlichen
+roster-tell = { $count ->
+    [0] Beim Veröffentlichen geht keine E-Mail hinaus, weil sich für andere nichts ändert oder die Woche schon vorbei ist.
+    [one] Beim Veröffentlichen bekommt eine Person ihre Schichten per E-Mail, weil ihre Woche neu geplant oder geändert wurde.
+   *[other] Beim Veröffentlichen bekommen { $count } Personen ihre Schichten per E-Mail, weil ihre Woche neu geplant oder geändert wurde.
+}
+roster-names-missing = Die Namen lassen sich gerade nicht laden, deshalb stehen hier Nummern, und neue Schichten können nur ohne Person geplant werden.
+roster-not-yet = Der Dienstplan für diese Woche ist noch nicht veröffentlicht. Sobald er fertig ist, stehen hier die Schichten.
+roster-empty-draft = In dieser Woche ist noch nichts geplant. Mit dem Plus an einem Tag legst du die erste Schicht an, und bis du die Woche veröffentlichst, sehen sie nur die Personen, die planen dürfen.
+roster-empty = In dieser Woche ist keine Schicht geplant.
+roster-day-empty = Keine Schicht
+roster-away = abwesend
+roster-away-half = halbtags abwesend
+roster-mark-new = neu oder geändert
+roster-mark-gone = entfällt
+roster-add-for = Schicht für { $person } am { $day } planen
+roster-add-on = Schicht am { $day } planen
+roster-fill = Woche füllen
+roster-usual = Übliche Woche
+roster-of-hours = von { $hours }
+roster-filled = { $count ->
+    [0] Es ist keine Schicht dazugekommen.
+    [one] Eine Schicht ist dazugekommen.
+   *[other] { $count } Schichten sind dazugekommen.
+}
+roster-left-out = Diese Schichten sind nicht eingetragen und bleiben dir überlassen:
+roster-left-away = abwesend
+roster-left-away-half = halbtags abwesend
+roster-left-holiday = Feiertag
+roster-left-no-account = kein Konto mehr
+roster-warnings = { $count ->
+    [one] Zu diesem Plan gibt es einen Hinweis. Er steht beim jeweiligen Tag, und veröffentlichen kannst du die Woche trotzdem.
+   *[other] Zu diesem Plan gibt es { $count } Hinweise. Sie stehen beim jeweiligen Tag, und veröffentlichen kannst du die Woche trotzdem.
+}
+roster-warn-away = Schicht trotz Abwesenheit
+roster-warn-away-half = Schicht trotz halbtägiger Abwesenheit
+roster-warn-overlap = Schichten überschneiden sich
+roster-check-hint = Der Entwurf wird mit den Abwesenheiten und mit den Regeln des Arbeitszeitgesetzes zu Arbeitszeit, Pausen, Ruhezeit, Sonntagen und Feiertagen verglichen. Tarifverträge, Jugendarbeitsschutz und Mutterschutz kennt die App nicht, deshalb kann auch ein Plan ohne Hinweise unzulässig sein.
+usual-help = Hier steht, wer in einer normalen Woche wann arbeitet. Mit „Woche füllen“ übernimmst du diese Schichten in eine Woche des Dienstplans, und Änderungen hier wirken sich auf Wochen, die schon gefüllt sind, nicht mehr aus.
+usual-empty = Mit dem Plus an einem Tag legst du die erste Schicht an.
+usual-new = Schicht für die übliche Woche
+usual-edit = Schicht der üblichen Woche ändern
+usual-weekday = Wochentag
+usual-repeat-help = Dieselbe Schicht wird zusätzlich an den gewählten Wochentagen eingetragen, und danach lässt sich jede für sich ändern.
+usual-delete-confirm = Soll diese Schicht aus der üblichen Woche gelöscht werden? Wochen, die schon gefüllt sind, bleiben, wie sie sind.
+fill-from = Schichten übernehmen aus
+fill-week = Woche { $range }
+fill-help = Wer an einem Tag schon eine Schicht hat, behält sie, und an diesem Tag kommt für diese Person nichts dazu. Schichten an Feiertagen und an Tagen, an denen jemand abwesend ist, werden nicht eingetragen, sondern danach aufgelistet.
+fill-no-usual = Wenn sich eure Wochen ähneln, lohnt es sich, einmal eine übliche Woche anzulegen.
+fill-usual-link = Zur üblichen Woche
+fill-nothing = Es gibt noch nichts, womit sich diese Woche füllen lässt. Lege zuerst eine übliche Woche an oder plane eine Woche von Hand, die du danach kopieren kannst.
+fill-do = Füllen
+week-shifts = Vergangene Schichten ohne Stunden
+week-shifts-help = Diese Schichten standen im Dienstplan, und du hast für sie noch keine Zeit erfasst. Beim Übernehmen kannst du eintragen, wie lange du wirklich gearbeitet hast.
+week-shift-take = Übernehmen
+week-shift-take-label = Schicht am { $day } als Stunden übernehmen
+entry-from-shift = Schicht als Stunden übernehmen
+entry-break-start = Pause von
+entry-break-end = Pause bis
+entry-shift-help = Die Zeiten kommen aus dem Dienstplan. Der Plan sagt nicht, wann die Pause war, deshalb steht hier ein Vorschlag. Mit einer Pause entstehen zwei Einträge, einer davor und einer danach.
+entry-break-both = Gib Beginn und Ende der Pause an oder lass beide Felder leer.
+entry-break-outside = Die Pause muss zwischen Beginn und Ende der Arbeitszeit liegen.
+csv-weekday = Wochentag
+csv-break-minutes = Pause (Minuten)
+shift-new = Schicht planen
+shift-edit = Schicht ändern
+shift-nobody = Niemand, die Schicht ist offen
+shift-nobody-help = Eine offene Schicht steht in der ersten Zeile des Plans, bis du sie jemandem gibst.
+shift-break = Pause (Minuten)
+shift-break-of = { $minutes } Min. Pause
+shift-end-help = Liegt das Ende vor dem Beginn, dann endet die Schicht am nächsten Tag. Sie zählt zu dem Tag, an dem sie beginnt.
+shift-next-day = am nächsten Tag
+shift-repeat = Auch an diesen Tagen
+shift-repeat-help = Dieselbe Schicht wird in dieser Woche zusätzlich an den gewählten Tagen eingetragen, und danach lässt sich jede für sich ändern.
+shift-position = Position
+shift-no-position = Keine Position
+shift-position-help = Wenn ihr Aufgaben oder Orte unterscheidet, kannst du dafür Positionen anlegen.
+shift-note = Notiz
+shift-note-help = Die Notiz sehen alle, die auch die Schicht sehen, sobald der Plan veröffentlicht ist.
+shift-delete-confirm = Soll diese Schicht gelöscht werden? Im veröffentlichten Plan bleibt sie stehen, bis du die Woche erneut veröffentlichst.
+positions-help = Eine Position sagt, was jemand in einer Schicht macht oder wo, zum Beispiel an der Bar oder in der Filiale Nord.
+positions-empty = Es gibt noch keine Positionen. Du kannst auch ohne sie planen und sie später ergänzen.
+position-name = Name der Position
+position-new = Neue Position
+position-add = Hinzufügen
+position-delete-confirm = Soll diese Position gelöscht werden? Schichten, die sie schon haben, behalten ihren Namen.
+settings-roster = Alle sehen den ganzen Dienstplan
+settings-roster-help = Ohne diese Einstellung sieht jede Person im veröffentlichten Plan nur ihre eigenen Schichten. Mit ihr sehen alle im Team auch, wer sonst arbeitet und welche Schichten noch offen sind, während Gäste den Plan nie zu sehen bekommen.
+roster-changed-meanwhile = Der Plan wurde geändert, nachdem du diese Seite geöffnet hast. Bitte sieh ihn dir noch einmal an und veröffentliche ihn dann.
+roster-nothing-to-publish = An dieser Woche gibt es nichts zu veröffentlichen.
+shift-no-length = Beginn und Ende sind gleich. Bitte gib an, wann die Schicht endet.
+shift-break-too-long = Die Pause muss eine Zahl von Minuten sein und kürzer als die Schicht.
+shift-note-too-long = Die Notiz darf höchstens { $max } Zeichen lang sein.
+shift-person-unknown = Diese Person hat hier kein Konto oder ist Gast, deshalb kann sie keine Schicht bekommen.
+shift-position-unknown = Diese Position gibt es nicht mehr. Bitte wähle eine andere.
+position-name-required = Bitte gib der Position einen Namen.
+position-name-too-long = Der Name darf höchstens { $max } Zeichen lang sein.
+position-name-taken = Eine Position mit diesem Namen gibt es schon.
+roster-mail-subject = Dein Dienstplan ab { $date }
+roster-mail-subject-again = Dein Dienstplan ab { $date } hat sich geändert
+roster-mail-intro = Der Dienstplan für die Woche ab { $date } ist veröffentlicht, und das sind deine Schichten:
+roster-mail-intro-again = Der Dienstplan für die Woche ab { $date } wurde geändert. In dieser Woche hast du jetzt diese Schichten:
+roster-mail-none = In dieser Woche hast du keine Schicht.

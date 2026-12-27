@@ -2,8 +2,10 @@
 //! (ADR 38). Tools act as the MCP connection's caller.
 
 use axum::http::request::Parts;
+use rmcp::handler::server::router::tool::ToolRouter;
 use rmcp::handler::server::tool::Extension;
 use rmcp::handler::server::wrapper::{Json, Parameters};
+use rmcp::model::{Implementation, ServerCapabilities, ServerConfig};
 use rmcp::{tool, tool_handler, tool_router, ErrorData, ServerHandler};
 use tiny_auth_client::Caller;
 use tiny_core::error::AppError;
@@ -99,10 +101,58 @@ impl TimeMcp {
         let report = service::report(&self.state.pool, &me, &p, &names, "(none)").await.map_err(app_err)?;
         Ok(Json(report))
     }
+
+    #[tool(
+        description = "The caller's own shifts from the published roster, by day. from and to are YYYY-MM-DD and default to today and four weeks later. An end_time before the start_time is on the next day; minutes are without the break"
+    )]
+    async fn my_shifts(
+        &self,
+        Parameters(p): Parameters<MyShiftsParams>,
+        Extension(parts): Extension<Parts>,
+    ) -> Result<Json<Vec<ShiftView>>, ErrorData> {
+        let me = self.me(&parts)?;
+        let from = p.from.unwrap_or_else(|| clock::today(&clock::zone(caller(&parts))).to_string());
+        let to = p.to.unwrap_or_else(|| {
+            let last = clock::parse_date(&from).and_then(|d| d.checked_add(jiff::Span::new().weeks(4)).ok());
+            last.map(|d| d.to_string()).unwrap_or_default()
+        });
+        let window = tiny_core::dates::DatesParams { from, to, lang: None }.window().map_err(app_err)?;
+        Ok(Json(crate::roster::own_views(&self.state, &me, window).await.map_err(app_err)?))
+    }
 }
 
-#[tool_handler(
-    name = "tiny-time",
-    instructions = "Tiny Time: time tracking. log_time books hours for the signed-in person (link them to tiny-projects with project_id and task_id), list_time lists entries, time_report sums hours over a period. Pay data is not available here."
-)]
-impl ServerHandler for TimeMcp {}
+/// The tools of the areas that can be switched off (ADR 97).
+const AREA_TOOLS: &[(&str, &[&str])] = &[("time.roster", &["my_shifts"])];
+
+impl TimeMcp {
+    /// The tools of what the org uses: the others aren't listed, and
+    /// calling them says that there is no such tool.
+    fn used_tools() -> ToolRouter<Self> {
+        let mut tools = Self::tool_router();
+        for (_, names) in AREA_TOOLS.iter().filter(|(area, _)| !tiny_core::features::on(area)) {
+            names.iter().for_each(|name| tools.remove_route(name));
+        }
+        tools
+    }
+}
+
+fn instructions() -> String {
+    let mut text = String::from(
+        "Tiny Time: time tracking. log_time books hours for the signed-in person (link them to tiny-projects with project_id and task_id), \
+         list_time lists entries, time_report sums hours over a period.",
+    );
+    if tiny_core::features::on("time.roster") {
+        text.push_str(" my_shifts lists the person's own planned shifts, which are not recorded hours.");
+    }
+    text.push_str(" Pay data is not available here.");
+    text
+}
+
+#[tool_handler(router = Self::used_tools())]
+impl ServerHandler for TimeMcp {
+    fn get_info(&self) -> ServerConfig {
+        ServerConfig::new(ServerCapabilities::builder().enable_tools().build())
+            .with_server_info(Implementation::new("tiny-time", env!("CARGO_PKG_VERSION")))
+            .with_instructions(instructions())
+    }
+}

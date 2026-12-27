@@ -126,6 +126,7 @@ it, it has its own menu entry, and the rest works without it.
 | `orders.recurring` | `/recurring` | |
 | `orders.bank` | `/bank` | Payments by hand stay. |
 | `time.pay` | pay models, overtime, monthly statements | Absences must stay, because the calendar and booking pages use them, but today they are entered on the same page (`/team`). Closed months stay locked. |
+| `time.roster` | `/roster` | Added with ADR 99. Absences and working hours stay. |
 | `calendar.booking` | `/booking`, `/book/…` | Needs tiny-crm. |
 | `books.bank` | `/bank` | Added with ADR 98. Payments by hand stay. |
 

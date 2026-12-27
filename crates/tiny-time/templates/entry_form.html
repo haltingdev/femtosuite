@@ -20,16 +20,23 @@
     </select></div><p class="help" id="e-service-help">{{ tr.t("entry-service-help") }}</p></div>
     {% endif %}
     <div class="time-form-row">
+      {% if shift_week.is_empty() %}
       <div class="field"><label class="label" for="e-duration">{{ tr.t("field-duration") }}</label><input class="input" id="e-duration" name="duration" value="{{ duration }}" placeholder="1:30" inputmode="decimal" aria-describedby="e-duration-help"></div>
+      {% endif %}
       <div class="field"><label class="label" for="e-start">{{ tr.t("field-start") }}</label><input class="input" type="time" id="e-start" name="start_time" value="{{ start_time }}"></div>
       <div class="field"><label class="label" for="e-end">{{ tr.t("field-end") }}</label><input class="input" type="time" id="e-end" name="end_time" value="{{ end_time }}"></div>
+      {% if !shift_week.is_empty() %}
+      <div class="field"><label class="label" for="e-break-start">{{ tr.t("entry-break-start") }}</label><input class="input" type="time" id="e-break-start" name="break_start" value="{{ break_start }}" aria-describedby="e-shift-help"></div>
+      <div class="field"><label class="label" for="e-break-end">{{ tr.t("entry-break-end") }}</label><input class="input" type="time" id="e-break-end" name="break_end" value="{{ break_end }}" aria-describedby="e-shift-help"></div>
+      {% endif %}
     </div>
-    <p class="help" id="e-duration-help">{{ tr.t("duration-help") }}</p>
+    {% if shift_week.is_empty() %}<p class="help" id="e-duration-help">{{ tr.t("duration-help") }}</p>
+    {% else %}<input type="hidden" name="from_shift" value="on"><p class="help" id="e-shift-help">{{ tr.t("entry-shift-help") }}</p>{% endif %}
     <div class="field"><label class="label" for="e-description">{{ tr.t("field-description") }}</label><textarea class="textarea" id="e-description" name="description" rows="3" maxlength="1000">{{ description }}</textarea></div>
     <div class="field"><label class="checkbox"><input type="checkbox" name="billable"{% if billable %} checked{% endif %}> {{ tr.t("field-billable") }}</label></div>
     <div class="buttons">
       <button type="submit" class="button is-link">{{ tr.t("save") }}</button>
-      <a class="button is-white" href="/entries">{{ tr.t("cancel") }}</a>
+      <a class="button is-white" href="{% if shift_week.is_empty() %}/entries{% else %}/week?week={{ shift_week }}{% endif %}">{{ tr.t("cancel") }}</a>
     </div>
   </form>
   {% if !delete_action.is_empty() %}

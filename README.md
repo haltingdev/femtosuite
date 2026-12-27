@@ -24,7 +24,7 @@ Larger changes start as a plan in [docs/plans/](docs/plans/README.md)
 | **tiny-orders** | shopping-cart | 3002 | Orders ingested from configured sources (fetch from external APIs or push by external systems) + local invoicing; customers are CRM contacts matched by email |
 | **tiny-wiki** | book-open | 3005 | Team wiki in Markdown with revisions, templates and public share links; `[[crm:contact:12]]` links into the suite, and records show the pages that mention them (ADR 34) |
 | **tiny-files** | folder | 3006 | Documents in folders; contents on S3 (any S3-compatible storage, RustFS locally) or a local folder, stored once per content, with a size limit and a quota (ADR 36); versions, trash, thumbnails, and attachments on any suite record (ADR 45) |
-| **tiny-time** | clock | 3004 | Time tracking: a week grid per person, a timer, entries on tiny-projects projects and tasks, weekly submission with optional approval, reports (ADR 38) |
+| **tiny-time** | clock | 3004 | Time tracking: a week grid per person, a timer, entries on tiny-projects projects and tasks, weekly submission with optional approval, reports, shift rosters (ADR 38, 99) |
 | **tiny-mail** | mail | 3007 | Mail domains: which DNS records a domain needs for its mail provider, what is missing, and a daily check that tells the admins when one disappears (ADR 77). Where the operator offers it, email addresses for people and the team (ADR 82). The mail program follows |
 | **tiny-calendar** | calendar | 3008 | Appointments of people and teams: week and month, repeating events, sharing by calendar and group, import of `.ics` files, due dates and absences from the other apps, addresses to subscribe to, phones in sync, invitations and free times, calendars kept elsewhere as busy time, pages where people outside book a time (ADR 79, 89 to 96) |
 | **tiny-books** | archive | 3009 | Bookkeeping, so far receipts and suppliers' invoices: handed in as a photo, PDF or e-invoice, read or typed in beside the original, checked by a person, handed over to the tax adviser by the month; members see their own (ADR 85) |
@@ -729,12 +729,27 @@ company) show an "Hours" panel with the totals.
 While tiny-projects is unreachable, reports by customer say so and the
 panels stay away, instead of guessing whose hours they are (ADR 69).
 
+**Shift roster** (ADR 99): holders of `time.roster.manage` (admins have
+it) plan a week at `/roster`: who works when, with break, position and
+note, and which shifts are still open. Holidays and absences are in the
+grid. The others see a week once it is published, and everyone whose
+shifts changed gets them by mail. People see only their own shifts unless
+the settings show them the whole roster. Teams without shifts switch it
+off (`time.roster`).
+A week is filled from a usual week (`/roster/usual`) or from an earlier
+one; shifts on holidays and absences are left out and listed. The draft
+warns about absences, overlapping shifts and the working-time rules, and
+shows contracted next to planned hours, but it never blocks. People find
+their shifts in tiny-calendar, can take over past ones into their hours
+after checking them, and get the week as CSV or on paper.
+
 **Billing** (step 5): customer billing in tiny-orders reads approved,
 billable hours from Tiny Time and marks them billed on an invoice, so
 an hour is never billed twice. Deleting a draft gives the hours back.
 Holders of `orders.invoices.issue` may do this; approvers may only
 look. Web UI at `/`, REST API at `/api/v1`, MCP at `/mcp`
-(3 tools: `log_time`, `list_time`, `time_report`).
+(4 tools: `log_time`, `list_time`, `time_report`, and `my_shifts` with
+the shift roster).
 
 ### REST API
 
@@ -753,7 +768,7 @@ look. Web UI at `/`, REST API at `/api/v1`, MCP at `/mcp`
 | GET    | `/api/v1/billable?crm_company_id=&project_id=&from=&to=` | Approved, billable, unbilled entries for customer billing |
 | POST   | `/api/v1/entries/mark-billed` | `{invoice_id, entry_ids}`: mark billed, all or nothing (409) |
 | POST   | `/api/v1/entries/unbill` | `{invoice_id, entry_ids?}`: give a draft's entries back |
-| GET/PUT | `/api/v1/settings` | `approval_required`, `rounding_minutes` (`time.settings.manage` changes them) |
+| GET/PUT | `/api/v1/settings` | `approval_required`, `rounding_minutes`, `roster_for_everyone` (`time.settings.manage` changes them) |
 | GET/POST | `/api/v1/pay-models?user_id=` | Pay models / add one (admins); `DELETE …/{id}` |
 | GET/POST | `/api/v1/absences?user_id=&from=&to=` | Absences / record a period (admins); `DELETE …/{id}` |
 | GET/POST | `/api/v1/overtime?user_id=` | Overtime paid out / book it (admins); `DELETE …/{id}` |
@@ -761,9 +776,15 @@ look. Web UI at `/`, REST API at `/api/v1`, MCP at `/mcp`
 | POST   | `/api/v1/statements/{user}/{month}/close`, `…/reopen` | Close (`{"force"}`) / open the latest closed month again (admins) |
 | GET    | `/api/v1/team` | Everyone's pay model and balance (`time.pay.read`) |
 | GET    | `/api/v1/holidays?year=&state=` | Public holidays of a German state |
-| GET    | `/api/v1/dates?from=&to=&lang=` | For the calendar (ADR 94): public holidays in one's own state, and who is away on which day, without the reason |
+| GET    | `/api/v1/dates?from=&to=&lang=` | For the calendar (ADR 94): public holidays in one's own state, who is away on which day, without the reason, and the caller's own published shifts |
 | GET    | `/api/v1/days-off/{user}?from=&to=` | For booking pages (ADR 96), with the stack secret only: the days someone is away or that are a public holiday, as dates alone |
 | GET    | `/api/v1/worktime/{user}/{2026-11}` | Working-time sheet with ArbZG warnings; `…/csv` as CSV |
+| GET    | `/api/v1/roster/weeks/{2026-W51}` | The published shifts the caller may see; `?draft=true` what is being planned, with its `revision`, `warnings` and `hours`; `…/csv` as CSV. The draft and everything below need `time.roster.manage` |
+| POST   | `/api/v1/roster/weeks/{week}/publish` | Publish the draft: `{"revision"}`; 409 if it changed since it was read |
+| POST   | `/api/v1/roster/weeks/{week}/fill` | Add the shifts of the usual week, or of `{"from": "2026-W50"}`; answers with `added` and `left_out` |
+| GET/POST | `/api/v1/roster/usual` | The usual week / add a shift to it: like a shift, with `weekday` (1 = Monday) instead of `date`; `PUT/DELETE …/{id}` |
+| POST   | `/api/v1/roster/shifts` | Plan a shift: `{"date", "start_time", "end_time", "break_minutes"?, "user_id"?, "position_id"?, "note"?}`; `GET/PUT/DELETE …/{id}` |
+| GET/POST | `/api/v1/roster/positions` | Positions / add one: `{"name"}`; `PUT/DELETE …/{id}` |
 
 ## tiny-mail
 
@@ -839,8 +860,8 @@ read. tiny-auth sends it, so it needs the SMTP settings there and
 `TINY_STACK_SECRET`; the link in it uses `TINY_CALENDAR_PUBLIC_URL`. One
 that couldn't be sent within an hour is dropped.
 
-Tasks and invoices that are due, public holidays and who is away show in
-the week and the month and can be switched off one by one. They are read
+Tasks and invoices that are due, public holidays, one's own shifts and who
+is away show in the week and the month and can be switched off one by one. They are read
 live from the other apps, as the person looking. Colleagues learn that
 someone is away, but not why. The holidays are those of the state in the
 person's pay model in tiny-time, or the nationwide ones.
@@ -1194,7 +1215,8 @@ stacks.
   and keeps its data. Areas have a switch of their own: `crm.deals`,
   `crm.tickets` (without them no mail is fetched), `orders.sources`,
   `orders.quotes`, `orders.recurring`, `orders.bank`, `time.pay`,
-  `calendar.booking` and `books.bank`. `TINY_SWITCHED_OFF` is what a new org starts without.
+  `time.roster`, `calendar.booking` and `books.bank`. `TINY_SWITCHED_OFF`
+  is what a new org starts without.
 - **Invite-only**: the initial admin comes from `TINY_ADMIN_EMAIL`;
   everyone else is invited from the admin page (`/admin` on tiny-auth)
   or `POST /api/v1/admin/invites`, with the role the account gets

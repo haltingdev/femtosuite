@@ -56,6 +56,7 @@ fn reply(id: &'static str, uri: &Uri, headers: &HeaderMap, asked: &Asked) -> Res
     let body: Value = match (id, path) {
         ("time", "/api/v1/dates") => json!({"app": "time", "dates": [
             date("holiday", "2026-06-04", "Corpus Christi"),
+            {"kind": "shift", "date": "2026-06-03", "title": "08:00–16:00 · Bar", "path": "/roster?week=2026-W23"},
             date("absence", "2026-06-04", "Ole"),
             {"kind": "absence", "date": "2026-06-05", "title": "Mara", "half_day": true},
         ]}),
@@ -121,6 +122,11 @@ async fn the_suites_dates_stand_next_to_the_events() {
         assert!(tuesday.contains("href=\"https://orders.test/invoices/9\""), "{tuesday}");
         let thursday = day(&page, "Thursday, 4 June 2026");
         assert!(thursday.find("Corpus Christi").unwrap() < thursday.find("Ole is away").unwrap(), "{thursday}");
+        let wednesday = day(&page, "Wednesday, 3 June 2026");
+        assert!(
+            wednesday.contains("href=\"https://time.test/roster?week=2026-W23\"") && wednesday.contains("08:00–16:00 · Bar"),
+            "{wednesday}"
+        );
         assert!(day(&page, "Friday, 5 June 2026").contains("Mara is away for half the day"));
         assert!(!page.contains("Smuggled") && !page.contains("elsewhere.test"), "an app speaks for itself only");
         assert!(!page.contains("Some dates are missing") && !page.contains("There is nothing"), "{page}");
@@ -130,7 +136,7 @@ async fn the_suites_dates_stand_next_to_the_events() {
     assert!(first.iter().all(|(_, _, token)| token == MARA), "{first:?}");
     let paths = |app: &str| first.iter().filter(|a| a.0 == app).map(|a| a.1.clone()).collect::<Vec<_>>();
     let query = |from: &str, to: &str| format!("/api/v1/dates?from={from}&to={to}&lang=en");
-    assert_eq!(paths("time"), [query("2026-06-01", "2026-06-07"), query("2026-06-01", "2026-07-05")], "one question for two layers");
+    assert_eq!(paths("time"), [query("2026-06-01", "2026-06-07"), query("2026-06-01", "2026-07-05")], "one question for three layers");
 
     // Switched off, an app isn't even asked, and it stays that way.
     let own = w.client(MARA).list_calendars().await.unwrap()[0].id;

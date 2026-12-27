@@ -280,10 +280,12 @@ reminder-why = Auf der Seite des Termins kannst du die Erinnerung ändern oder a
 # ---- The rest of the suite ----
 layers = Aus der Suite
 layer-holiday = Feiertage
+layer-shift = Meine Schichten
 layer-absence = Abwesenheiten
 layer-task = Fällige Aufgaben
 layer-invoice = Fällige Rechnungen
 layer-holiday-one = Feiertag
+layer-shift-one = Meine Schicht
 layer-absence-one = Abwesenheit
 layer-task-one = Aufgabe fällig
 layer-invoice-one = Rechnung fällig

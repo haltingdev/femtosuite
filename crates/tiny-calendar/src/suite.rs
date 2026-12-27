@@ -8,7 +8,7 @@ use std::time::Duration;
 use jiff::civil::Date;
 use tiny_calendar_api::Record;
 use tiny_core::config::SuiteApp;
-use tiny_core::dates::{DatesResponse, DaysOff, SuiteDate, ABSENCE, HOLIDAY, INVOICE, TASK};
+use tiny_core::dates::{DatesResponse, DaysOff, SuiteDate, ABSENCE, HOLIDAY, INVOICE, SHIFT, TASK};
 use tiny_core::http::ApiError;
 use tiny_core::i18n::Tr;
 use tiny_core::search::SearchResponse;
@@ -21,7 +21,7 @@ use crate::AppState;
 const TIMEOUT: Duration = Duration::from_millis(1500);
 
 /// What can be switched on and off, and which app has it.
-pub const LAYERS: [(&str, &str); 4] = [(HOLIDAY, "time"), (ABSENCE, "time"), (TASK, "projects"), (INVOICE, "orders")];
+pub const LAYERS: [(&str, &str); 5] = [(HOLIDAY, "time"), (SHIFT, "time"), (ABSENCE, "time"), (TASK, "projects"), (INVOICE, "orders")];
 
 /// The suite's dates in a window.
 #[derive(Default)]

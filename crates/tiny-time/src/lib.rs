@@ -16,6 +16,7 @@ pub mod i18n;
 pub mod mcp;
 pub mod names;
 pub mod pay;
+pub mod roster;
 pub mod service;
 pub mod service_types;
 pub mod statement;

@@ -1,5 +1,6 @@
 //! tiny-time while the org doesn't keep track of pay (ADR 97): salaries,
-//! overtime and statements are gone, absences and working hours stay.
+//! overtime and statements are gone, absences and working hours stay. And
+//! while it doesn't plan shifts (ADR 99).
 //!
 //! The switches are one value per process, so one test does all of it.
 
@@ -35,6 +36,24 @@ impl Time {
         let r = self.http.get(format!("{}{path}", self.base)).bearer_auth(who.repeat(64)).header("accept-language", "en");
         let r = r.send().await.unwrap();
         (r.status().as_u16(), r.text().await.unwrap())
+    }
+
+    /// What an assistant is told at the start, and its tools.
+    async fn mcp(&self, who: &str) -> String {
+        let post = |body: Value, session: Option<String>| {
+            let req = self.http.post(format!("{}/mcp", self.base)).bearer_auth(who.repeat(64));
+            let req = req.header("accept", "application/json, text/event-stream").json(&body);
+            let req = if let Some(s) = session { req.header("mcp-session-id", s) } else { req };
+            async move { req.send().await.unwrap() }
+        };
+        let hello = json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
+            "protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "areas-test", "version": "1"}}});
+        let init = post(hello, None).await;
+        let session = init.headers().get("mcp-session-id").map(|v| v.to_str().unwrap().to_string());
+        let hello = init.text().await.unwrap();
+        post(json!({"jsonrpc": "2.0", "method": "notifications/initialized"}), session.clone()).await;
+        let list = post(json!({"jsonrpc": "2.0", "id": 2, "method": "tools/list", "params": {}}), session).await;
+        hello + &list.text().await.unwrap()
     }
 
     async fn form(&self, who: &str, path: &str, form: &[(&str, &str)]) -> (u16, String) {
@@ -123,6 +142,27 @@ async fn without_pay_absences_stay() {
     assert_eq!(app.form("c", &gone, &[]).await.0, 403);
     assert_eq!(app.form("a", &gone, &[]).await, (303, "/absences?user=3&year=2026".into()));
 
+    // Without shifts there is no trace of the roster.
+    for roster in [true, false] {
+        switch_off(if roster { &[] } else { &["time.roster"] });
+        for path in [
+            "/roster",
+            "/roster/usual",
+            "/roster/fill?week=2026-W46",
+            "/roster/positions",
+            "/roster/shifts/new",
+            "/api/v1/roster/weeks/2026-W46",
+            "/api/v1/roster/positions",
+        ] {
+            assert_eq!(app.get("a", path).await.0, if roster { 200 } else { 404 }, "{path}");
+        }
+        let settings = app.get("a", "/settings").await.1;
+        assert_eq!((settings.contains("href=\"/roster\""), settings.contains("roster_for_everyone")), (roster, roster), "{settings}");
+        assert_eq!(app.get("a", "/api/v1/commands?lang=en").await.1.contains("\"/roster\""), roster);
+        let tools = app.mcp("a").await;
+        assert!(tools.contains("log_time") && tools.contains("my_shifts") == roster, "{tools}");
+    }
+
     switch_off(&[]);
     assert!(app.get("a", "/team/3").await.1.contains("4,000.00"), "back again, with its data");
     let _ = std::fs::remove_file(&path);
@@ -137,12 +177,13 @@ fn the_registry_matches_the_routes() {
     };
     let all: Vec<String> = routes(include_str!("../src/web.rs"), "").chain(routes(include_str!("../src/api.rs"), "/api/v1")).collect();
     let area = |route: &str| features::area_of_path("time", route).map(|a| a.id);
-    for prefix in features::area("time.pay").unwrap().paths {
+    for prefix in features::areas_of("time").flat_map(|a| a.paths) {
         let own = |r: &&String| r.split(prefix).nth(1).is_some_and(|rest| rest.is_empty() || rest.starts_with('/'));
         assert!(all.iter().filter(own).any(|r| area(r).is_some()), "no route for {prefix}");
     }
     for route in &all {
         let pay = ["/month", "/team", "pay", "overtime", "statement"].iter().any(|w| route.contains(w));
-        assert_eq!(area(route).is_some(), pay, "{route}");
+        let expected = if route.contains("roster") { Some("time.roster") } else { pay.then_some("time.pay") };
+        assert_eq!(area(route), expected, "{route}");
     }
 }

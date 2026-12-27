@@ -19,4 +19,17 @@
     <button type="submit" class="button is-link">{{ tr.t("save") }}</button>
   </form>
 </section>
+{% if nav.roster %}
+<section class="suite-panel time-panel time-form-panel" id="roster" aria-labelledby="sec-roster">
+  <header class="suite-panel-head"><h2 class="suite-panel-title" id="sec-roster">{{ tr.t("nav-roster") }}</h2></header>
+  <form method="post" action="/settings" class="time-form">
+    <input type="hidden" name="part" value="roster">
+    <div class="field">
+      <label class="checkbox"><input type="checkbox" name="roster_for_everyone"{% if roster_for_everyone %} checked{% endif %} aria-describedby="s-roster-help"> {{ tr.t("settings-roster") }}</label>
+      <p class="help" id="s-roster-help">{{ tr.t("settings-roster-help") }}</p>
+    </div>
+    <button type="submit" class="button is-link">{{ tr.t("save") }}</button>
+  </form>
+</section>
+{% endif %}
 {% endblock %}
