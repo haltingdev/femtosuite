@@ -73,8 +73,10 @@ to strangers.
 
 ## Consequences
 
-- A cancelled appointment still looks taken to colleagues and in the
-  comparison of free times until its owner deletes it.
+- A cancelled appointment stays on its owner's page until they delete it,
+  marked as free. Colleagues, the comparison of free times and
+  subscriptions that show only busy time no longer count it. Its source
+  isn't changed, so the owner's own phone still shows it as busy.
 - Someone can fill a page with made-up names, up to 20 times a day. The
   owner can close it with one switch.
 - A reverse proxy has to let `/book/` through without a sign-in of its own,

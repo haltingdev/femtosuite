@@ -595,7 +595,7 @@ pub async fn search_files(state: &AppState, reader: &Reader, params: &SearchPara
             .await?
             .into_iter()
             .collect();
-    let hits = tiny_core::search::search(&state.pool, &params.q, params.limit(), "1", |kind, id| match kind {
+    let hits = tiny_core::search::search(&state.pool, params, "1", |kind, id| match kind {
         "file" if file_folders.get(&id).is_some_and(|f| tree.visible(&reader.viewer, *f)) => Some(format!("/d/{id}")),
         "folder" if tree.visible(&reader.viewer, Some(id)) => Some(format!("/f/{id}")),
         _ => None,

@@ -48,6 +48,7 @@ async fn main() -> anyhow::Result<()> {
         std::process::exit(1);
     }
     tiny_calendar::service::spawn_purge(state.clone());
+    tiny_calendar::service::spawn_fill_search(state.clone());
     tiny_calendar::reminders::spawn(state.clone());
     tiny_calendar::invitations::spawn(state.clone());
     tiny_calendar::outside::spawn(state.clone());

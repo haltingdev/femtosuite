@@ -105,10 +105,12 @@
       <p class="help"><a href="/free?date={{ form.start_date }}">{{ tr.t("guest-find-time") }}</a></p>
     </fieldset>
     {% endif %}
-    {% if !link_groups.is_empty() || link_given.is_some() %}
-    <div class="field">
+    {% if let Some(found) = link_search %}
+    <div class="field" data-record-search{% if found.chosen.is_none() %} hidden{% endif %}>
       <label class="label" for="e-link">{{ tr.t("field-links") }}</label>
-      <div class="select"><select id="e-link" name="link" aria-describedby="e-link-help"><option value="">{{ tr.t("link-none") }}</option>{% if let Some(l) = link_given %}<option value="{{ l.record }}" selected>{{ l.kind }} {{ l.name }}</option>{% endif %}{% for g in link_groups %}<optgroup label="{{ g.label }}">{% for o in g.options %}<option value="{{ o.record }}"{% if o.record.to_string() == form.link %} selected{% endif %}>{{ o.name }}</option>{% endfor %}</optgroup>{% endfor %}</select></div>
+      <input id="e-link" class="input" type="search" name="q" autocomplete="off" placeholder="{{ tr.t("link-search") }}" aria-describedby="e-link-help"
+             hx-get="/records" hx-include="#e-records" hx-trigger="input changed delay:250ms" hx-target="#e-records" hx-sync="this:replace">
+      <div id="e-records" aria-live="polite">{{ found|safe }}</div>
       <p class="help" id="e-link-help">{{ tr.t("link-help") }}</p>
     </div>
     {% endif %}

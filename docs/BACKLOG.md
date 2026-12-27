@@ -393,6 +393,10 @@ page, the website in its own repository, a repository with one commit.
   repository keep earlier snapshots reachable. Add it again then:
   weekly for `github-actions`, `cargo` (limit 3) and `npm` in
   `/crates/tiny-wiki/editor` (limit 3), as ADR 61 and ADR 75 describe.
+- [ ] **Drop the `katex` override** in `crates/tiny-wiki/editor/package.json`
+  once `micromark-extension-math` allows katex 0.18.2 or later itself: its
+  3.1.0 asks for `^0.16.0`, which has an open advisory
+  (GHSA-238p-pmpm-9mq7). The wiki's bundle contains no KaTeX.
 - [ ] **Name** (ADR 53, accepted: FemtoSuite): trademark check (DPMA,
   EUIPO) before public use; a plan for the rename (crates, images, `TINY_*`, cookies,
   databases, volumes, running instances, the default of
@@ -455,8 +459,7 @@ ADR 57, have shipped).
   (ADR 93), calendars kept elsewhere as busy time (ADR 95), and booking
   pages (ADR 96). All steps of the plan are built; what is left:
   - Booking pages: try them with real mail programs, ask for a click in a
-    mail before a time is taken if made-up bookings turn up, let the times
-    of cancelled appointments look free to colleagues too, and offer
+    mail before a time is taken if made-up bookings turn up, and offer
     several kinds of appointment or pages of teams once someone asks.
   - How long the names and messages of visitors are kept: at present as
     long as the event.
@@ -469,8 +472,6 @@ ADR 57, have shipped).
     choose others (needs a wider permission at Google).
   - Send invitations to Gmail, Outlook and Apple Mail, and answer them
     there, for a series and for one date of it. Only fakes have been tried.
-  - A guest who hasn't answered yet reads "changed the time" in the mail
-    about any change, a new title too.
   - Recognise invitations from others in tiny-mail (step 5 of the plan
     covers only our own), and send ours from a person's own account.
   - Try the sync with real devices: an iPhone that signs in with an app
@@ -479,14 +480,11 @@ ADR 57, have shipped).
     the steps on `/devices` with what these programs show.
   - A profile (`.mobileconfig`) could set up iPhones and Macs with one
     tap instead of typing server, name and password.
-  - Choosing a record to link an event with is a list of all of them; with
-    thousands of contacts it should be a search.
+  - Find contacts by the name of their company too when linking an event;
+    the search of tiny-crm doesn't know it.
   - Tasks have no person they are assigned to, so everyone sees all due
     tasks they may read. Give tasks an assignee in tiny-projects, then let
     the switch for due tasks offer "mine" (ADR 94).
-  - Events saved before the search was built are found by their title only,
-    until they are changed next. Fill `events.search_text` once for all of
-    them at a start, from the stored source.
   - Replace the hand-written `.ics` files in its tests by real exports
     from Apple, Google, Outlook and Thunderbird.
 

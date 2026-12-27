@@ -457,3 +457,5 @@ The suite's dates have no box and no colour, only an icon, so that they stay beh
 | The time zone stood below fifty times | public page | it comes before the times |
 | Buttons touched each other | public page on a phone | room between them, and the button is in line with its field |
 | No way back to the free times | cancelled appointment | a link to book a new one |
+
+**Added on 2026-12-27 (searching for a record to link):** the event and the new event, against a running tiny-crm and tiny-projects. `impeccable detect` (4.13.16) at 1280x800 and 390x844 found only the kept *hard-offset-shadow*. By hand: the frame of the focused field covered its label, and the edge of the list cut off the shadow of the button below it, which was also out of reach after many results. All three are fixed.

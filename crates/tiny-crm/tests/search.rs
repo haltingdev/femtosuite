@@ -14,7 +14,7 @@ async fn pool() -> sqlx::SqlitePool {
 }
 
 fn q(s: &str) -> SearchParams {
-    SearchParams { q: s.into(), limit: None }
+    SearchParams { q: s.into(), ..Default::default() }
 }
 
 async fn exec(pool: &sqlx::SqlitePool, sql: &'static str) {

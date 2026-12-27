@@ -736,6 +736,43 @@ pub async fn purge(state: &AppState, now: Timestamp) -> AppResult<()> {
     Ok(())
 }
 
+/// Fills in what the search is to find of events from before it was built.
+/// Safe to run twice, and it goes on where it was stopped.
+pub async fn fill_search(state: &AppState) -> AppResult<()> {
+    let mut done = 0;
+    loop {
+        let rows = db::search_to_fill(&state.pool, 200).await?;
+        if rows.is_empty() {
+            break;
+        }
+        done += rows.len();
+        let mut tx = begin_write(&state.pool).await?;
+        for (id, source) in rows {
+            let text = match Series::parse(&source) {
+                Ok(series) => Some(search_text(&series)),
+                Err(e) => {
+                    tracing::error!(event_id = id, "the search finds an event by its title only: {e}");
+                    None
+                }
+            };
+            db::fill_search(&mut tx, id, &source, text.as_deref()).await?;
+        }
+        tx.commit().await?;
+    }
+    if done > 0 {
+        tracing::info!(events = done, "the search knows older events in full");
+    }
+    Ok(())
+}
+
+pub fn spawn_fill_search(state: AppState) -> tokio::task::JoinHandle<()> {
+    tokio::spawn(async move {
+        if let Err(e) = fill_search(&state).await {
+            tracing::warn!("older events aren't in the search in full yet, trying again at the next start: {e}");
+        }
+    })
+}
+
 pub fn spawn_purge(state: AppState) -> tokio::task::JoinHandle<()> {
     tokio::spawn(async move {
         let mut every = tokio::time::interval(std::time::Duration::from_secs(3600));

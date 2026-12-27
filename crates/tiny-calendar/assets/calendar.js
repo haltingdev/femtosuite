@@ -39,6 +39,16 @@
   if (!form) return;
   var field = form.elements;
 
+  // Searching for a record to link with needs this script. Enter there
+  // must not save the event.
+  var records = form.querySelector("[data-record-search]");
+  if (records) {
+    records.hidden = false;
+    records.querySelector("input[type=search]").addEventListener("keydown", function (e) {
+      if (e.key === "Enter") e.preventDefault();
+    });
+  }
+
   function show(selector, visible) {
     form.querySelectorAll(selector).forEach(function (el) { el.hidden = !visible(el); });
   }

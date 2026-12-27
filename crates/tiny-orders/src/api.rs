@@ -95,7 +95,7 @@ pub async fn search_records(
         (false, true) => "s.kind <> 'order'",
         (false, false) => "s.kind NOT IN ('order', 'quote')",
     };
-    let hits = tiny_core::search::search(pool, &params.q, params.limit(), filter, |kind, id| {
+    let hits = tiny_core::search::search(pool, params, filter, |kind, id| {
         Some(match kind {
             "order" => format!("/orders/{id}"),
             "invoice" => format!("/invoices/{id}"),

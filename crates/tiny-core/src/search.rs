@@ -40,11 +40,24 @@ pub struct SearchParams {
     /// Most hits to return (default 20, at most 50).
     #[serde(default)]
     pub limit: Option<i64>,
+    /// Only these record types, separated by commas, such as
+    /// `contact,deal`. All of them without it.
+    #[serde(default)]
+    pub kinds: Option<String>,
 }
 
 impl SearchParams {
     pub fn limit(&self) -> i64 {
         self.limit.unwrap_or(DEFAULT_LIMIT).clamp(1, MAX_LIMIT)
+    }
+
+    /// The condition on `s.kind`. A kind stands for its parts too, as
+    /// `ticket` for `ticket_message`. Only letters get into the SQL.
+    fn kinds_sql(&self) -> String {
+        let Some(kinds) = &self.kinds else { return "1".into() };
+        let known = |k: &&str| !k.is_empty() && k.chars().all(|c| c.is_ascii_lowercase());
+        let list: Vec<String> = kinds.split(',').map(str::trim).filter(known).map(|k| format!("'{k}'")).collect();
+        format!("substr(s.kind, 1, instr(s.kind || '_', '_') - 1) IN ({})", list.join(", "))
     }
 }
 
@@ -143,7 +156,7 @@ pub struct IndexRow {
     pub body_hit: i64,
 }
 
-/// Run `query` against the app's `search_index`.
+/// Run the query of `params` against the app's `search_index`.
 ///
 /// `filter` is extra SQL ANDed into the WHERE clause, written against
 /// the alias `s` (e.g. the CRM's ticket visibility); pass `"1"` for
@@ -152,14 +165,14 @@ pub struct IndexRow {
 /// best-ranked one wins. `path` maps a hit to its page.
 pub async fn search(
     pool: &SqlitePool,
-    query: &str,
-    limit: i64,
+    params: &SearchParams,
     filter: &str,
     path: impl Fn(&str, i64) -> Option<String>,
 ) -> Result<Vec<SearchHit>, sqlx::Error> {
-    let Some(fts) = fts_query(query) else {
+    let Some(fts) = fts_query(&params.q) else {
         return Ok(Vec::new());
     };
+    let (limit, kinds) = (params.limit(), params.kinds_sql());
     // Fetch more than `limit`: merging duplicates can shrink the list.
     let sql = format!(
         "SELECT s.kind AS kind, CAST(s.record_id AS INTEGER) AS record_id, s.title AS title,
@@ -167,7 +180,7 @@ pub async fn search(
                 snippet(search_index, 4, char(2), char(3), '…', 16) AS snippet,
                 (SELECT COUNT(*) FROM search_index b WHERE b.rowid = s.rowid AND b.body MATCH ?1) AS body_hit
          FROM search_index s
-         WHERE search_index MATCH ?1 AND ({filter})
+         WHERE search_index MATCH ?1 AND ({filter}) AND {kinds}
          ORDER BY bm25(search_index, 0, 0, 0, 10.0, 1.0)
          LIMIT ?2"
     );
@@ -253,7 +266,8 @@ mod tests {
                 .unwrap();
         }
         let path = |k: &str, id: i64| Some(format!("/{k}s/{id}"));
-        let hits = search(&pool, "logi", 10, "1", path).await.unwrap();
+        let q = |q: &str| SearchParams { q: q.into(), ..Default::default() };
+        let hits = search(&pool, &q("logi"), "1", path).await.unwrap();
         assert_eq!(hits.len(), 2, "ticket and its messages merge: {hits:?}");
         assert_eq!((hits[0].kind.as_str(), hits[0].id), ("ticket", 1), "title match ranks first");
         assert_eq!(hits[0].path, "/tickets/1");
@@ -261,12 +275,17 @@ mod tests {
         assert_eq!(hits[1].kind, "contact");
         assert!(hits[1].snippet.iter().any(|p| p.hit && p.text == "login"));
 
-        let hits = search(&pool, "muller", 10, "1", path).await.unwrap();
+        let hits = search(&pool, &q("muller"), "1", path).await.unwrap();
         assert_eq!(hits.len(), 1, "diacritics are folded");
 
-        let hits = search(&pool, "login", 10, "s.kind = 'contact'", path).await.unwrap();
+        let hits = search(&pool, &q("login"), "s.kind = 'contact'", path).await.unwrap();
         assert_eq!(hits.len(), 1, "the app's filter applies");
 
-        assert!(search(&pool, "\"", 10, "1", path).await.unwrap().is_empty());
+        assert!(search(&pool, &q("\""), "1", path).await.unwrap().is_empty());
+
+        for (kinds, found) in [("ticket", 1), ("contact, ticket", 2), ("deal", 0), ("", 0), ("x') OR ('1", 0)] {
+            let params = SearchParams { kinds: Some(kinds.into()), ..q("login") };
+            assert_eq!(search(&pool, &params, "1", path).await.unwrap().len(), found, "{kinds}");
+        }
     }
 }

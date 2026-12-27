@@ -152,15 +152,15 @@ async fn wiki_end_to_end() {
     assert_eq!(http.get(format!("{base}/s/{token}")).send().await.unwrap().status(), 404);
 
     // Search: title and body, diacritics folded, deleted pages gone.
-    let hits = wiki.search(&SearchParams { q: "onboard".into(), limit: None }).await.unwrap();
+    let hits = wiki.search(&SearchParams { q: "onboard".into(), ..Default::default() }).await.unwrap();
     assert_eq!(hits.app, "wiki");
     assert_eq!(hits.hits[0].id, page.id);
     assert_eq!(hits.hits[0].path, format!("/p/{}", page.id));
-    let hits = wiki.search(&SearchParams { q: "appended".into(), limit: None }).await.unwrap();
+    let hits = wiki.search(&SearchParams { q: "appended".into(), ..Default::default() }).await.unwrap();
     assert_eq!(hits.hits.len(), 1);
     assert!(hits.hits[0].snippet.iter().any(|p| p.hit));
     http.delete(format!("{base}/api/v1/pages/{}", child.id)).send().await.unwrap();
-    let hits = wiki.search(&SearchParams { q: "pricing".into(), limit: None }).await.unwrap();
+    let hits = wiki.search(&SearchParams { q: "pricing".into(), ..Default::default() }).await.unwrap();
     assert!(hits.hits.iter().all(|h| h.id != child.id), "trashed pages are not found");
 
     // The web UI pages render.
