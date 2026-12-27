@@ -47,6 +47,9 @@ impl OrdersLink {
     /// seconds). Used by the web UI to hide the buying-history section
     /// when the app is down or not deployed.
     pub async fn is_available(&self) -> bool {
+        if !tiny_core::features::on("orders") {
+            return false;
+        }
         if let Some((at, up)) = *self.available.lock().unwrap() {
             if at.elapsed() < AVAILABILITY_TTL {
                 return up;

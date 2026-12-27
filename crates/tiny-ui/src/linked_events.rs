@@ -41,7 +41,7 @@ struct LinkedEventsTemplate {
 pub async fn linked_events(headers: HeaderMap, Query(query): Query<LinkTarget>) -> Response {
     let nothing = || Html(String::new()).into_response();
     let Ok(record) = Record::parse(&query.target) else { return nothing() };
-    let Some(app) = tiny_core::config::suite_apps().into_iter().find(|a| a.id == "calendar") else { return nothing() };
+    let Some(app) = tiny_core::config::visible_apps().into_iter().find(|a| a.id == "calendar") else { return nothing() };
     let target = urlencode(&record.to_string());
     let path = format!("/api/v1/linked?target={target}");
     let Ok(Some(linked)) = crate::search::ask::<LinkedEvents>(&app.url, &path, session_token(&headers).as_deref()).await else {

@@ -772,7 +772,13 @@ async fn show_address(
     let page = AddressTemplate {
         current: if nav.addresses { ADDRESSES } else { "" },
         holder: holder_name(&tr, a.holder.as_ref()),
-        mailbox_text: mailbox.map(|m| tr.t_enum("mailbox", &m)).unwrap_or_default(),
+        mailbox_text: mailbox
+            .map(|m| {
+                // Without tickets the CRM fetches no mail (ADR 97).
+                let sends_only = m == "none" && !tiny_core::features::on("crm.tickets");
+                tr.t_enum("mailbox", if sends_only { "none-sending" } else { &m })
+            })
+            .unwrap_or_default(),
         holders,
         servers: service.as_ref().map(|s| server_views(&tr, s.imap.clone(), s.smtp.clone())).unwrap_or_default(),
         webmail_url: service.and_then(|s| s.webmail_url).unwrap_or_default(),

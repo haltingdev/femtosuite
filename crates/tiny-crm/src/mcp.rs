@@ -3,8 +3,10 @@
 //! so any MCP client (Claude, Cursor, custom agents, ...) can use it.
 
 use axum::http::request::Parts;
+use rmcp::handler::server::router::tool::ToolRouter;
 use rmcp::handler::server::tool::Extension;
 use rmcp::handler::server::wrapper::{Json, Parameters};
+use rmcp::model::{Implementation, ServerCapabilities, ServerConfig};
 use rmcp::{tool, tool_handler, tool_router, ErrorData, ServerHandler};
 use sqlx::SqlitePool;
 use tiny_auth_client::Caller;
@@ -250,8 +252,7 @@ impl CrmMcp {
         Extension(parts): Extension<Parts>,
         Parameters(params): Parameters<ListTagsParams>,
     ) -> Result<Json<Vec<Tag>>, ErrorData> {
-        let scope = db::TagScope::parse(&params.scope)
-            .ok_or_else(|| invalid(ValidationError::new("tag-scope-invalid").arg("allowed", TAG_SCOPES.join(", "))))?;
+        let scope = db::TagScope::parse_used(&params.scope).map_err(invalid)?;
         Ok(Json(db::list_tags(&self.pool, &viewer(&parts), scope).await.map_err(map_err)?))
     }
 
@@ -337,6 +338,9 @@ impl CrmMcp {
     ) -> Result<Json<Vec<LinkedTask>>, ErrorData> {
         let projects = self.projects.for_request(&parts.headers);
         params.validate().map_err(invalid)?;
+        if params.deal_id.is_some() && !tiny_core::features::on("crm.deals") {
+            return Err(ErrorData::invalid_params("deals are switched off", None));
+        }
         // Degrade to an empty list (with a logged warning) when
         // tiny-projects is unreachable, like the web UI does.
         let tasks = match (params.contact_id, params.deal_id) {
@@ -352,11 +356,72 @@ impl CrmMcp {
     }
 }
 
-#[tool_handler(
-    name = "tiny-crm",
-    instructions = "Tiny CRM: contacts, companies, deals and support tickets with message threads. Use list_* tools to read, create_* tools to add records, add_message to reply to customers, and set_ticket_status, set_ticket_priority and set_ticket_category to triage tickets. Companies, contacts, tickets and deals carry tags (set_company_tags, set_contact_tags, set_ticket_tags, set_deal_tags; list_tags shows those in use)."
-)]
-impl ServerHandler for CrmMcp {}
+/// The tools of the areas that can be switched off (ADR 97).
+const AREA_TOOLS: &[(&str, &[&str])] = &[
+    ("crm.deals", &["list_deals", "create_deal", "set_deal_tags"]),
+    (
+        "crm.tickets",
+        &[
+            "list_tickets",
+            "read_ticket",
+            "create_ticket",
+            "list_ticket_categories",
+            "list_inbox",
+            "read_inbox_mail",
+            "accept_inbox_mail",
+            "accept_inbox_mails",
+            "dismiss_inbox_mail",
+            "dismiss_inbox_mails",
+            "list_blocked_senders",
+            "unblock_sender",
+            "set_ticket_priority",
+            "set_ticket_category",
+            "set_ticket_tags",
+            "set_ticket_status",
+            "add_message",
+        ],
+    ),
+];
+
+impl CrmMcp {
+    /// The tools of what the org uses: the others aren't listed, and
+    /// calling them says that there is no such tool.
+    fn used_tools() -> ToolRouter<Self> {
+        let mut tools = Self::tool_router();
+        for (_, names) in AREA_TOOLS.iter().filter(|(area, _)| !tiny_core::features::on(area)) {
+            names.iter().for_each(|name| tools.remove_route(name));
+        }
+        tools
+    }
+}
+
+fn instructions() -> String {
+    let (deals, tickets) = (tiny_core::features::on("crm.deals"), tiny_core::features::on("crm.tickets"));
+    let mut text = String::from("Tiny CRM: contacts and companies");
+    text.push_str(match (deals, tickets) {
+        (true, true) => ", deals, and support tickets with message threads",
+        (true, false) => ", and deals",
+        (false, true) => ", and support tickets with message threads",
+        (false, false) => "",
+    });
+    text.push_str(". Use list_* tools to read and create_* tools to add records.");
+    if tickets {
+        text.push_str(
+            " Use add_message to reply to customers, and set_ticket_status, set_ticket_priority and set_ticket_category to triage tickets.",
+        );
+    }
+    text.push_str(" Records carry tags: the set_*_tags tools replace them, and list_tags shows those in use.");
+    text
+}
+
+#[tool_handler(router = Self::used_tools())]
+impl ServerHandler for CrmMcp {
+    fn get_info(&self) -> ServerConfig {
+        ServerConfig::new(ServerCapabilities::builder().enable_tools().build())
+            .with_server_info(Implementation::new("tiny-crm", env!("CARGO_PKG_VERSION")))
+            .with_instructions(instructions())
+    }
+}
 
 impl CrmMcp {
     async fn check_category(&self, id: Option<i64>) -> Result<(), ErrorData> {

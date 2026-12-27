@@ -95,6 +95,7 @@ async fn page(
             ("nav-quotes", "#quotes"),
         ]
         .into_iter()
+        .filter(|(_, href)| *href != "#quotes" || tiny_core::features::on("orders.quotes"))
         .map(|(key, href)| tiny_ui::SettingsSection::new(tr.t(key), href))
         .collect()
     };

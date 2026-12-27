@@ -13,6 +13,7 @@ pub mod csv;
 pub mod dates;
 pub mod db;
 pub mod error;
+pub mod features;
 pub mod fmt;
 pub mod headers;
 pub mod health;

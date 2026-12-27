@@ -8,8 +8,10 @@
 //! answer and running stay with people.
 
 use axum::http::request::Parts;
+use rmcp::handler::server::router::tool::ToolRouter;
 use rmcp::handler::server::tool::Extension;
 use rmcp::handler::server::wrapper::{Json, Parameters};
+use rmcp::model::{Implementation, ServerCapabilities, ServerConfig};
 use rmcp::{tool, tool_handler, tool_router, ErrorData, ServerHandler};
 use sqlx::SqlitePool;
 
@@ -166,11 +168,56 @@ impl OrdersMcp {
     }
 }
 
-#[tool_handler(
-    name = "tiny-orders",
-    instructions = "Tiny Orders: orders ingested from configured external sources (fetch or push, ADR 18) plus local invoicing, connected to tiny-crm. Use sync_orders to pull from all fetch sources, list_sources to see configured sources, list_*/get_* tools to read, and create_invoice_draft to prepare an invoice (for an order or a CRM company or contact) that a person then reviews and issues. create_quote_draft prepares a quote the same way; a person finalises and sends it. Customers are tiny-crm contacts matched by email (crm_contact_id)."
-)]
-impl ServerHandler for OrdersMcp {}
+/// The tools of the areas that can be switched off (ADR 97).
+const AREA_TOOLS: &[(&str, &[&str])] = &[
+    ("orders.sources", &["list_orders", "get_order", "sync_orders", "list_sources"]),
+    ("orders.quotes", &["list_quotes", "get_quote", "create_quote_draft"]),
+];
+
+impl OrdersMcp {
+    /// The tools of what the org uses: the others aren't listed, and
+    /// calling them says that there is no such tool.
+    fn used_tools() -> ToolRouter<Self> {
+        let mut tools = Self::tool_router();
+        for (_, names) in AREA_TOOLS.iter().filter(|(area, _)| !tiny_core::features::on(area)) {
+            names.iter().for_each(|name| tools.remove_route(name));
+        }
+        tools
+    }
+}
+
+fn instructions() -> String {
+    let (orders, quotes) = (tiny_core::features::on("orders.sources"), tiny_core::features::on("orders.quotes"));
+    let mut text = String::from("Tiny Orders: ");
+    if orders {
+        text.push_str("orders ingested from configured external sources (fetch or push, ADR 18) plus ");
+    }
+    text.push_str("local invoicing, connected to tiny-crm. ");
+    if orders {
+        text.push_str("Use sync_orders to pull from all fetch sources and list_sources to see configured sources. ");
+    }
+    text.push_str("Use the list_* and get_* tools to read, and create_invoice_draft to prepare an invoice (for ");
+    if orders {
+        text.push_str("an order or ");
+    }
+    text.push_str("a CRM company or contact) that a person then reviews and issues.");
+    if quotes {
+        text.push_str(" create_quote_draft prepares a quote the same way; a person finalises and sends it.");
+    }
+    if orders {
+        text.push_str(" Customers are tiny-crm contacts matched by email (crm_contact_id).");
+    }
+    text
+}
+
+#[tool_handler(router = Self::used_tools())]
+impl ServerHandler for OrdersMcp {
+    fn get_info(&self) -> ServerConfig {
+        ServerConfig::new(ServerCapabilities::builder().enable_tools().build())
+            .with_server_info(Implementation::new("tiny-orders", env!("CARGO_PKG_VERSION")))
+            .with_instructions(instructions())
+    }
+}
 
 fn app_err(e: tiny_core::error::AppError) -> ErrorData {
     use tiny_core::error::AppError;

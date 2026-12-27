@@ -50,6 +50,7 @@
         </select>
       </div>
     </div>
+    {% if tiny_core::features::on("crm.deals") %}
     <div class="control">
       <label class="label" for="task-crm-deal-id">{{ tr.t("task-field-crm-deal") }}</label>
       <div class="select">
@@ -58,6 +59,9 @@
         </select>
       </div>
     </div>
+    {% else %}
+    <input type="hidden" name="crm_deal_id" value="{{ form.crm_deal_id }}">
+    {% endif %}
   </div>
   {% else %}
   <!-- tiny-crm is down: pickers hidden; hidden inputs preserve existing links -->

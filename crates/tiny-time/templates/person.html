@@ -3,6 +3,7 @@
 {% block content %}
 <p class="time-crumbs"><a href="/team">{{ tr.t("team-heading") }}</a></p>
 <h1 class="title is-4 time-person">{{ person }}</h1>
+<p class="mb-4"><a href="/absences?user={{ user_id }}">{{ tr.t("person-absences") }}</a></p>
 {% if !error.is_empty() %}<div class="notification is-danger is-light" role="alert">{{ error }}</div>{% endif %}
 
 <section class="suite-panel time-panel" aria-labelledby="months-heading">
@@ -61,39 +62,6 @@
       {% for d in weekdays %}<label class="checkbox"><input type="checkbox" name="day" value="{{ d.value }}"{% if d.selected %} checked{% endif %}> {{ d.label }}</label>{% endfor %}
     </fieldset>
     <button type="submit" class="button is-small is-link">{{ tr.t("pay-save") }}</button>
-  </form>
-  {% endif %}
-</section>
-
-<section class="suite-panel time-panel" aria-labelledby="absences-heading">
-  <header class="suite-panel-head time-head"><h2 class="suite-panel-title" id="absences-heading">{{ tr.t("person-absences") }} <span class="time-range">{{ year }}</span></h2>
-    <nav class="time-weeknav" aria-label="{{ tr.t("person-years") }}">
-      <a class="button is-small is-light" href="/team/{{ user_id }}?year={{ prev_year }}" aria-label="{{ prev_year }}">‹</a>
-      <a class="button is-small is-light" href="/team/{{ user_id }}?year={{ next_year }}" aria-label="{{ next_year }}">›</a>
-    </nav></header>
-  <table class="table is-fullwidth time-table">
-    <tbody>
-      {% for a in absences %}
-      <tr><td class="time-nowrap">{{ a.date }}</td><td>{{ a.kind }}</td><td>{{ a.note }}</td>
-        {% if can_edit %}<td class="time-row-actions"><form method="post" action="/team/{{ user_id }}/absences/{{ a.id }}/delete"><button type="submit" class="button is-small is-white">{{ tr.t("delete") }}</button></form></td>{% endif %}</tr>
-      {% endfor %}
-      {% if absences.is_empty() %}<tr><td class="time-empty">{{ tr.t("absences-empty") }}</td></tr>{% endif %}
-    </tbody>
-  </table>
-  {% if can_edit %}
-  <form method="post" action="/team/{{ user_id }}/absences" class="time-form time-form-wide">
-    <h3 class="time-subhead">{{ tr.t("absence-new") }}</h3>
-    <div class="time-form-row">
-      <div class="field"><label class="label is-small" for="a-from">{{ tr.t("filter-from") }}</label><input class="input is-small" type="date" id="a-from" name="from" value="{{ today }}" required></div>
-      <div class="field"><label class="label is-small" for="a-to">{{ tr.t("filter-to") }}</label><input class="input is-small" type="date" id="a-to" name="to"></div>
-      <div class="field"><label class="label is-small" for="a-kind">{{ tr.t("absence-kind") }}</label><div class="select is-small is-fullwidth"><select id="a-kind" name="kind">
-        {% for o in absence_kinds %}<option value="{{ o.value }}"{% if o.selected %} selected{% endif %}>{{ o.label }}</option>{% endfor %}
-      </select></div></div>
-      <div class="field"><label class="label is-small" for="a-note">{{ tr.t("absence-note") }}</label><input class="input is-small" id="a-note" name="note" maxlength="1000"></div>
-    </div>
-    <div class="field"><label class="checkbox"><input type="checkbox" name="half_day"> {{ tr.t("half-day") }}</label></div>
-    <p class="help">{{ tr.t("absence-help") }}</p>
-    <button type="submit" class="button is-small is-link">{{ tr.t("absence-save") }}</button>
   </form>
   {% endif %}
 </section>

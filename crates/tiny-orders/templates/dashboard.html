@@ -4,6 +4,7 @@
 <h1 class="title is-4">{{ tr.t("dashboard-title") }}</h1>
 
 <div class="columns is-multiline is-mobile">
+  {% if tiny_core::features::on("orders.sources") %}
   <div class="column is-half-mobile">
     <div class="card"><div class="card-content has-text-centered py-4">
       <p class="title is-4 mb-1">{{ stats.orders_total }}</p>
@@ -20,6 +21,7 @@
       <p class="heading">{{ tr.t("dashboard-stat-revenue") }}</p>
     </div></div>
   </div>
+  {% endif %}
   <div class="column is-half-mobile">
     <div class="card"><div class="card-content has-text-centered py-4">
       <p class="title is-4 mb-1">{{ stats.invoices_open }}</p>
@@ -38,6 +40,7 @@
   </div>
 </div>
 
+{% if tiny_core::features::on("orders.sources") %}
 <section class="suite-panel" aria-labelledby="sec-recent">
 <header class="suite-panel-head"><h2 class="suite-panel-title" id="sec-recent">{{ tr.t("dashboard-recent-orders") }}</h2></header>
 <div class="suite-panel-body is-flush">
@@ -57,4 +60,14 @@
 {% endif %}
 </div>
 </section>
+{% else if !invoices.is_empty() %}
+<section class="suite-panel" aria-labelledby="sec-invoices">
+<header class="suite-panel-head"><h2 class="suite-panel-title" id="sec-invoices">{{ tr.t("dashboard-recent-invoices") }}</h2></header>
+<div class="suite-panel-body is-flush">
+{% include "_invoice_table.html" %}
+</div>
+</section>
+{% else %}
+<p class="suite-empty">{{ tr.t("invoices-empty") }}</p>
+{% endif %}
 {% endblock %}

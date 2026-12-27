@@ -88,7 +88,14 @@ pub async fn search_records(
     pool: &sqlx::SqlitePool,
     params: &tiny_core::search::SearchParams,
 ) -> Result<tiny_core::search::SearchResponse, sqlx::Error> {
-    let hits = tiny_core::search::search(pool, &params.q, params.limit(), "1", |kind, id| {
+    // Kinds of areas that are off are left out before the limit counts.
+    let filter = match (tiny_core::features::record_on("orders", "order"), tiny_core::features::record_on("orders", "quote")) {
+        (true, true) => "1",
+        (true, false) => "s.kind <> 'quote'",
+        (false, true) => "s.kind <> 'order'",
+        (false, false) => "s.kind NOT IN ('order', 'quote')",
+    };
+    let hits = tiny_core::search::search(pool, &params.q, params.limit(), filter, |kind, id| {
         Some(match kind {
             "order" => format!("/orders/{id}"),
             "invoice" => format!("/invoices/{id}"),
@@ -124,6 +131,7 @@ async fn commands(
         specs.push(C::go("go.sources", "/sources", "nav-sources"));
     }
     specs.push(C::go("go.settings", "/settings", "nav-settings"));
+    specs.retain(|s| tiny_core::features::area_of_path("orders", s.path()).is_none_or(|a| tiny_core::features::on(a.id)));
     Json(tiny_ui::command_list(
         "orders",
         &[("en", crate::i18n::ORDERS_FTL_EN), ("de", crate::i18n::ORDERS_FTL_DE)],
@@ -703,6 +711,10 @@ async fn save_seller(State(state): State<AppState>, caller: crate::CallerExt, Js
 // ---- Reverse links (used by tiny-crm's contact buying history) ----
 
 async fn orders_for_contact(State(state): State<AppState>, Path(id): Path<i64>) -> AppResult<Json<Vec<OrderWithCustomer>>> {
+    // The CRM shows the invoices alone then (ADR 97).
+    if !tiny_core::features::on("orders.sources") {
+        return Ok(Json(Vec::new()));
+    }
     let params = ListOrdersParams { status: None, crm_contact_id: Some(id) };
     let orders = db::list_orders(&state.pool, &params).await?;
     Ok(Json(enrich_orders(&state.pool, &state.crm, orders).await))

@@ -66,6 +66,7 @@
 {% endif %}
 </section>
 
+{% if tiny_core::features::on("crm.tickets") %}
 <section class="suite-panel" aria-labelledby="sec-tickets">
 <header class="suite-panel-head">
   <h2 class="suite-panel-title" id="sec-tickets">{{ tr.t("nav-tickets") }}</h2>
@@ -91,6 +92,7 @@
 {% endif %}
 </div>
 </section>
+{% endif %}
 
 {% if projects_up %}
 <section class="suite-panel" aria-labelledby="sec-tasks">
@@ -165,7 +167,7 @@
 </div>
 {% endif %}
 {% if no_history_note %}
-<p class="has-text-grey">{{ tr.t("contact-no-history") }}</p>
+<p class="has-text-grey">{% if tiny_core::features::on("orders.sources") %}{{ tr.t("contact-no-history") }}{% else %}{{ tr.t("contact-no-invoices") }}{% endif %}</p>
 {% endif %}
 </div>
 </section>

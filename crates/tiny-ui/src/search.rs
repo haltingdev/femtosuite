@@ -106,7 +106,7 @@ pub struct HitView {
 /// and the names of apps that could not be asked.
 pub async fn fan_out(headers: &HeaderMap, q: &str, per_app: i64, tr: &Tr) -> (Vec<AppHits>, Vec<String>) {
     let token = tiny_core::web::session_token(headers);
-    let apps: Vec<SuiteApp> = tiny_core::config::suite_apps().into_iter().filter(|a| !NOT_SEARCHED.contains(&a.id)).collect();
+    let apps: Vec<SuiteApp> = tiny_core::config::visible_apps().into_iter().filter(|a| !NOT_SEARCHED.contains(&a.id)).collect();
     let mut set = tokio::task::JoinSet::new();
     for (i, app) in apps.iter().enumerate() {
         let path = format!("/api/v1/search?q={}&limit={per_app}", tiny_core::web::urlencode(q));
@@ -240,7 +240,7 @@ pub async fn wiki_mentions(headers: HeaderMap, Query(query): Query<MentionsQuery
     let Some(target) = tiny_wiki_api::SuiteRef::parse(&query.target) else {
         return Html(String::new()).into_response();
     };
-    let Some(wiki) = tiny_core::config::suite_apps().into_iter().find(|a| a.id == "wiki") else {
+    let Some(wiki) = tiny_core::config::visible_apps().into_iter().find(|a| a.id == "wiki") else {
         return Html(String::new()).into_response();
     };
     if !tiny_core::availability::is_available(&wiki.url).await {

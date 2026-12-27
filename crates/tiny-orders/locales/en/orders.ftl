@@ -45,6 +45,7 @@ dashboard-stat-revenue = Revenue (completed)
 dashboard-stat-open-invoices = Open invoices
 dashboard-stat-outstanding = Outstanding
 dashboard-recent-orders = Recent orders
+dashboard-recent-invoices = Recent invoices
 dashboard-empty = No orders yet.
 dashboard-empty-configure = Configure an order source
 dashboard-empty-fetch-or-push = (fetch or push), then
@@ -80,6 +81,7 @@ order-create-invoice = Create invoice for this order
 invoices-title = Invoices
 invoices-intro-1 = Start an invoice from an order with its “invoice” action on the
 invoices-empty-1 = No invoices yet. Create one from an order on the
+invoices-empty = There are no invoices yet. You create one on the “Invoices” page.
 
 # Invoice edit
 invoice-delete-confirm = Delete this draft invoice?
@@ -184,6 +186,7 @@ invoice-total-gross = Total
 invoice-new-action = New invoice
 invoice-new-heading = New invoice
 invoice-new-intro = Pick who the invoice is for. You add the lines on the next page. Invoices for an order start from the order.
+invoice-new-intro-plain = Pick who the invoice is for. You add the lines on the next page.
 invoice-new-create = Create draft
 order-open-invoice = Open invoice
 invoice-notice-saved = Draft saved.
@@ -564,6 +567,7 @@ billing-unpriced = { $count ->
 billing-nothing = there are no approved, unbilled hours to bill in this period
 billing-conflict = some of these hours were billed meanwhile; look at the preview again
 billing-time-down = tiny-time or an app it needs (such as tiny-projects) can't be reached right now, so hours can't be billed or given back; try again later
+billing-time-off = tiny-time is switched off, so hours can't be billed or given back. An admin can switch the app on again.
 billing-project-hidden = this project does not exist or you may not see it
 billing-entries-fixed = lines can't take other time entries; run a new billing for them
 

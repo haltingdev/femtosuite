@@ -220,6 +220,9 @@ async fn render_page(
     let can_credit = |full| can_issue && balance.is_some_and(|b| tiny_orders_api::check_can_credit(&invoice, &b, full).is_ok());
     let open = balance.map(|b| b.open_cents).unwrap_or(0);
     let number = invoice.display_number();
+    // Links into areas that are switched off lead nowhere (ADR 97).
+    let quote_id = invoice.quote_id.filter(|_| tiny_core::features::on("orders.quotes"));
+    let series_id = invoice.recurring_id.filter(|_| tiny_core::features::on("orders.recurring"));
     let page = InvoicePageTemplate {
         id: invoice.id,
         heading: tr.t_var(if is_credit { "credit-heading" } else { "invoice-heading" }, "number", number.as_str()),
@@ -267,11 +270,11 @@ async fn render_page(
         can_credit_partial: can_credit(false),
         editing,
         recipient,
-        has_order: invoice.order_id.is_some(),
+        has_order: invoice.order_id.is_some() && tiny_core::features::on("orders.sources"),
         order_id: invoice.order_id.unwrap_or(0),
         order_external_id: view.order_external_id.clone(),
-        quote_id: invoice.quote_id.unwrap_or(0),
-        quote_number: match invoice.quote_id {
+        quote_id: quote_id.unwrap_or(0),
+        quote_number: match quote_id {
             Some(qid) => crate::quotes::get(&state.pool, qid).await?.display_number(),
             None => String::new(),
         },
@@ -320,12 +323,12 @@ async fn render_page(
         has_error: !error.is_empty(),
         error,
         notice,
-        series_name: match invoice.recurring_id {
+        series_name: match series_id {
             Some(rid) => crate::recurring::get(&state.pool, rid).await.map(|s| s.name).unwrap_or_default(),
             None => String::new(),
         },
-        series_id: invoice.recurring_id.unwrap_or(0),
-        can_repeat: can_issue && !invoice.is_credit_note(),
+        series_id: series_id.unwrap_or(0),
+        can_repeat: tiny_core::features::on("orders.recurring") && can_issue && !invoice.is_credit_note(),
         tr,
     };
     Ok(HtmlTemplate(page).into_response())

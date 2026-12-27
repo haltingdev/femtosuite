@@ -45,6 +45,7 @@ dashboard-stat-revenue = Umsatz (abgeschlossen)
 dashboard-stat-open-invoices = Offene Rechnungen
 dashboard-stat-outstanding = Ausstehend
 dashboard-recent-orders = Letzte Bestellungen
+dashboard-recent-invoices = Letzte Rechnungen
 dashboard-empty = Noch keine Bestellungen.
 dashboard-empty-configure = Bestellquelle konfigurieren
 dashboard-empty-fetch-or-push = (Abruf oder Push), dann
@@ -80,6 +81,7 @@ order-create-invoice = Rechnung erstellen
 invoices-title = Rechnungen
 invoices-intro-1 = Starte eine Rechnung aus einer Bestellung mit ihrer „Rechnung“-Aktion auf der
 invoices-empty-1 = Noch keine Rechnungen. Erstelle eine aus einer Bestellung auf der
+invoices-empty = Es gibt noch keine Rechnungen. Eine neue legst du auf der Seite „Rechnungen“ an.
 
 # Rechnungsbearbeitung
 invoice-delete-confirm = Diesen Rechnungsentwurf löschen?
@@ -184,6 +186,7 @@ invoice-total-gross = Gesamt
 invoice-new-action = Neue Rechnung
 invoice-new-heading = Neue Rechnung
 invoice-new-intro = Wähl aus, an wen die Rechnung geht. Die Positionen trägst du auf der nächsten Seite ein. Rechnungen zu einer Bestellung startest du in der Bestellung.
+invoice-new-intro-plain = Wähl aus, an wen die Rechnung geht. Die Positionen trägst du auf der nächsten Seite ein.
 invoice-new-create = Entwurf anlegen
 order-open-invoice = Rechnung öffnen
 invoice-notice-saved = Entwurf gespeichert.
@@ -564,6 +567,7 @@ billing-unpriced = { $count ->
 billing-nothing = Im Zeitraum gibt es keine freigegebenen, offenen Stunden zum Abrechnen.
 billing-conflict = Einige dieser Stunden wurden inzwischen abgerechnet; sieh dir die Vorschau noch einmal an.
 billing-time-down = tiny-time oder eine App, die es dafür braucht (etwa tiny-projects), ist gerade nicht erreichbar, daher lassen sich Stunden weder abrechnen noch zurückgeben; versuch es später noch einmal.
+billing-time-off = tiny-time ist ausgeschaltet, daher lassen sich Stunden weder abrechnen noch zurückgeben. Ein Admin kann die App wieder einschalten.
 billing-project-hidden = Dieses Projekt gibt es nicht, oder du darfst es nicht sehen.
 billing-entries-fixed = Positionen können keine anderen Zeiteinträge aufnehmen; rechne sie in einem neuen Lauf ab.
 

@@ -30,8 +30,9 @@ pub struct SuiteDates {
     pub missing: Vec<&'static str>,
 }
 
+/// One of the suite's apps, unless the org doesn't use it (ADR 97).
 fn app<'a>(state: &'a AppState, id: &str) -> Option<&'a SuiteApp> {
-    state.apps.iter().find(|a| a.id == id)
+    state.apps.iter().find(|a| a.id == id && tiny_core::features::on(a.id))
 }
 
 /// Asks the apps behind the layers that are on. Both days are included.
@@ -102,7 +103,8 @@ pub struct RecordOption {
     pub name: String,
 }
 
-/// What an app said about records. `Closed`: it isn't open to this person.
+/// What an app said about records. `Closed`: it isn't open to this person,
+/// or the org doesn't use it.
 enum Found {
     Names(Vec<RecordOption>),
     Closed,
@@ -126,7 +128,7 @@ fn found<T>(kind: (&str, &str), answer: Result<Vec<T>, ApiError>, name: impl Fn(
 
 /// The records of one kind: those with these ids, or all to choose from.
 async fn records(state: &AppState, token: Option<&str>, kind: (&str, &str), ids: Option<&[i64]>) -> Found {
-    let Some(app) = app(state, kind.0) else { return Found::Down };
+    let Some(app) = app(state, kind.0).filter(|_| tiny_core::features::record_on(kind.0, kind.1)) else { return Found::Closed };
     if !tiny_core::availability::is_available(&app.url).await {
         return Found::Down;
     }

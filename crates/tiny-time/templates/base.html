@@ -29,15 +29,21 @@
       <div class="navbar-start">
         <a class="navbar-item" href="/week"{% if nav.current == "week" %} aria-current="page"{% endif %}>{{ tr.t("nav-week") }}</a>
         <a class="navbar-item" href="/entries"{% if nav.current == "entries" %} aria-current="page"{% endif %}>{{ tr.t("nav-entries") }}</a>
-        <a class="navbar-item" href="/month"{% if nav.current == "month" %} aria-current="page"{% endif %}>{{ tr.t("nav-month") }}</a>
+        <details class="navbar-item has-dropdown suite-nav-group">
+          <summary class="navbar-link">{{ tr.t("nav-overviews") }}</summary>
+          <div class="navbar-dropdown">
+        {% if nav.pay %}<a class="navbar-item" href="/month"{% if nav.current == "month" %} aria-current="page"{% endif %}>{{ tr.t("nav-month") }}</a>{% endif %}
         <a class="navbar-item" href="/worktime"{% if nav.current == "worktime" %} aria-current="page"{% endif %}>{{ tr.t("nav-worktime") }}</a>
-        {% if nav.approves || nav.pay_read %}<details class="navbar-item has-dropdown suite-nav-group">
+        <a class="navbar-item" href="/absences"{% if nav.current == "absences" %} aria-current="page"{% endif %}>{{ tr.t("person-absences") }}</a>
+          </div>
+        </details>
+        {% if nav.approves || nav.team %}<details class="navbar-item has-dropdown suite-nav-group">
           <summary class="navbar-link">{{ tr.t("nav-manage") }}</summary>
           <div class="navbar-dropdown">{% endif %}
         <a class="navbar-item" href="/reports"{% if nav.current == "reports" %} aria-current="page"{% endif %}>{{ tr.t("nav-reports") }}</a>
         {% if nav.approves %}<a class="navbar-item" href="/approvals"{% if nav.current == "approvals" %} aria-current="page"{% endif %}>{{ tr.t("nav-approvals") }}</a>{% endif %}
-        {% if nav.pay_read %}<a class="navbar-item" href="/team"{% if nav.current == "team" %} aria-current="page"{% endif %}>{{ tr.t("nav-team") }}</a>{% endif %}
-        {% if nav.approves || nav.pay_read %}</div>
+        {% if nav.team %}<a class="navbar-item" href="/team"{% if nav.current == "team" %} aria-current="page"{% endif %}>{{ tr.t("nav-team") }}</a>{% endif %}
+        {% if nav.approves || nav.team %}</div>
         </details>{% endif %}
       </div>
       <div class="navbar-end">

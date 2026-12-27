@@ -108,6 +108,9 @@ async fn render_settings(state: &AppState, caller: &crate::CallerExt, headers: &
         (db::TagScope::Ticket, "settings-ticket-tags", "sec-ticket-tags", "/tickets"),
         (db::TagScope::Deal, "settings-deal-tags", "sec-deal-tags", "/deals"),
     ] {
+        if !db::TagScope::used().any(|s| s == scope) {
+            continue;
+        }
         let tags = db::list_tags(&state.pool, &crate::viewer(caller), scope)
             .await?
             .into_iter()

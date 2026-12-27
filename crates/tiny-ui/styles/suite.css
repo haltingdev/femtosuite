@@ -2205,6 +2205,12 @@ td.files-num { font-family: var(--suite-mono); font-size: 0.8125rem; }
   .admin-check > span:first-of-type { flex: 1 1 0; min-width: 0; }
   .admin-cap-key { flex-basis: 100%; margin-left: 1.4rem; }
 }
+.admin-area { padding-inline-start: 2.25rem !important; }
+/* As a card on a phone, all of it moves in, not just the name. */
+@media screen and (max-width: 768px) {
+  .table.suite-cards.is-carded tbody tr:has(> .admin-area) { padding-inline-start: 2.25rem; }
+  .table.suite-cards.is-carded td.admin-area { padding-inline-start: 0 !important; }
+}
 .admin-about { display: block; max-width: 60ch; font-weight: 400; color: var(--suite-muted); }
 .settings-access .tag { vertical-align: baseline; }
 

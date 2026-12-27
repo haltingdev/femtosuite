@@ -145,7 +145,15 @@ impl SuiteApp {
     }
 }
 
-/// All suite apps for the app picker, with env-overridden URLs.
+/// The suite's apps the org uses ([`crate::features`]): for everything
+/// that shows apps to people. What is about addresses or safety (allowed
+/// origins, MCP host names, an app's own URL) takes [`suite_apps`].
+pub fn visible_apps() -> Vec<SuiteApp> {
+    suite_apps().into_iter().filter(|a| crate::features::on(a.id)).collect()
+}
+
+/// All suite apps, with env-overridden URLs, whether the org uses them
+/// or not. To show apps to people, take [`visible_apps`].
 pub fn suite_apps() -> Vec<SuiteApp> {
     SUITE_APPS
         .iter()

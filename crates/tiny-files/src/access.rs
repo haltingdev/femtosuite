@@ -115,6 +115,11 @@ impl Records {
         if self.seen.lock().unwrap().get(&key).is_some_and(|at| at.elapsed() < REMEMBER) {
             return Ok(true);
         }
+        // Nobody can read a record of an app or an area the org doesn't use
+        // (ADR 97).
+        if !tiny_core::features::record_on(&target.app, &target.kind) {
+            return Ok(false);
+        }
         let (Some(base), Some(path)) = (self.base_url(&target.app), record_api_path(target)) else {
             return Ok(false);
         };

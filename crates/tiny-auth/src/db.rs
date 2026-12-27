@@ -402,7 +402,10 @@ pub async fn load_access(pool: &SqlitePool, user: &mut User) -> Result<(), sqlx:
     user.capabilities = sqlx::query_scalar(
         "SELECT DISTINCT gc.capability FROM group_capabilities gc
          JOIN group_members gm ON gm.group_id = gc.group_id
-         WHERE gm.user_id = ?1 ORDER BY gc.capability",
+         WHERE gm.user_id = ?1
+           -- What belongs to an app that is switched off rests (ADR 97).
+           AND substr(gc.capability, 1, instr(gc.capability, '.') - 1) NOT IN (SELECT id FROM switched_off)
+         ORDER BY gc.capability",
     )
     .bind(user.id)
     .fetch_all(pool)

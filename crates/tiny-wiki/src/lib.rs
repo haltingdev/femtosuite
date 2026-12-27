@@ -63,6 +63,9 @@ pub fn app_with_auth(pool: SqlitePool, links: SuiteLinks, auth: tiny_auth_client
         // Stack auth (ADR 17); share links under /s/ are public by
         // design and check their own token.
         .layer(axum::middleware::from_fn_with_state(auth.with_open_prefix("/s/"), tiny_auth_client::auth_mw))
+        // Nothing gets past this one while the org doesn't use the app
+        // (ADR 97), so it comes after every route.
+        .layer(axum::middleware::from_fn_with_state("wiki", tiny_ui::features_mw))
         .layer(axum::middleware::from_fn_with_state(
             tiny_ui::DevToolbar::from_env("tiny-wiki", vec![tiny_ui::DevToolbarItem::new("health", "/api/v1/health")]),
             tiny_ui::dev_toolbar_mw,

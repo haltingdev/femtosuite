@@ -308,6 +308,12 @@ async fn draft_period(state: &AppState, row: &Row, from: Date, to: Date) -> Outc
 pub fn spawn_job(state: AppState) -> tokio::task::JoinHandle<()> {
     tokio::spawn(async move {
         loop {
+            // Off: look again soon, so that what was missed is there
+            // shortly after switching on.
+            if !tiny_core::features::job_may_run("orders.recurring").await {
+                tokio::time::sleep(std::time::Duration::from_secs(60)).await;
+                continue;
+            }
             match run_due(&state, crate::clock::today()).await {
                 Ok(run) if !run.drafted.is_empty() => tracing::info!(drafts = run.drafted.len(), "recurring invoices drafted"),
                 Ok(_) => {}

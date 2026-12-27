@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="{{ tr.lang() }}" data-theme="light" data-app="{{ app }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>{{ heading }}</title>
+  <link rel="stylesheet" href="/static/suite.css">
+</head>
+<body>
+  <main class="section" id="main">
+    <div class="container is-max-tablet">
+      <section class="suite-panel">
+        <div class="suite-panel-body">
+          <h1 class="title is-4">{{ heading }}</h1>
+          <p>{{ text }}</p>
+          <p class="mt-4"><a class="button is-light" href="{{ apps_url }}">{{ tr.t("switched-off-apps") }}</a></p>
+        </div>
+      </section>
+    </div>
+  </main>
+  {{ crate::source_footer(tr)|safe }}
+</body>
+</html>

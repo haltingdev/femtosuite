@@ -206,3 +206,18 @@ suite-settings-read-only = Du kannst diese Einstellungen sehen, aber nicht ände
 source-link = Quellcode
 source-licence = freie Software unter der AGPL-3.0
 source-licences = Lizenzen der verwendeten Bibliotheken
+
+# An app the org has switched off (ADR 97)
+switched-off-heading = { $app } ist ausgeschaltet
+switched-off-text = Deine Organisation benutzt diese App zurzeit nicht, deshalb ist hier nichts zu sehen. Es wurde nichts gelöscht, und ein Admin kann die App jederzeit wieder einschalten.
+switched-off-area-heading = Der Bereich „{ $area }“ ist ausgeschaltet
+switched-off-area-text = Deine Organisation benutzt diesen Bereich der App { $app } zurzeit nicht, deshalb ist hier nichts zu sehen. Es wurde nichts gelöscht, und ein Admin kann den Bereich jederzeit wieder einschalten.
+area-crm-deals = Deals
+area-crm-tickets = Tickets
+area-orders-sources = Bestellungen
+area-orders-quotes = Angebote
+area-orders-recurring = Serienrechnungen
+area-orders-bank = Bankabgleich
+area-time-pay = Gehalt und Monatsabrechnung
+area-calendar-booking = Buchungsseiten
+switched-off-apps = Zur Liste der Apps (für Admins)

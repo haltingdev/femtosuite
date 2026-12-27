@@ -33,6 +33,20 @@ pub struct OrgSettings {
     /// integrations.md), e.g. `meeting_links`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub integrations: Vec<String>,
+    /// Ids of the apps and areas an admin switched off (ADR 97), e.g.
+    /// `books` or `crm.deals`. An area is off as well while its app is.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub switched_off: Vec<String>,
+}
+
+/// `PUT /api/v1/org/features/{id}`: use an app or not.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, JsonSchema)]
+pub struct FeatureInput {
+    pub enabled: bool,
+    /// Switch the apps along that this one needs, or that need this one.
+    /// Without it such a change is refused (409) and names them.
+    #[serde(default)]
+    pub with_related: bool,
 }
 
 /// `PUT /api/v1/org/integrations/{id}`.

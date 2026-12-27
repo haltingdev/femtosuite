@@ -45,6 +45,9 @@ pub struct FetchReport {
 
 #[derive(Debug)]
 pub enum FetchError {
+    /// The org doesn't use tickets (ADR 97): what came in would be seen by
+    /// nobody, so it waits at the provider.
+    TicketsOff,
     /// Another fetch of this mailbox is running.
     Busy,
     /// Paused until an admin fixes the login.
@@ -57,6 +60,7 @@ pub enum FetchError {
 impl std::fmt::Display for FetchError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
+            FetchError::TicketsOff => f.write_str("tickets are switched off"),
             FetchError::Busy => f.write_str("a fetch is already running"),
             FetchError::NeedsReconnect => f.write_str("the login was refused; save new credentials or reconnect"),
             FetchError::Login(e) => write!(f, "{e}"),
@@ -85,6 +89,9 @@ impl Drop for BusyGuard<'_> {
 
 /// Fetch new mail of one mailbox now.
 pub async fn fetch_mailbox(pool: &SqlitePool, settings: &MailSettings, mailbox_id: i64) -> Result<FetchReport, FetchError> {
+    if !tiny_core::features::on("crm.tickets") {
+        return Err(FetchError::TicketsOff);
+    }
     if !settings.busy.lock().unwrap().insert(mailbox_id) {
         return Err(FetchError::Busy);
     }
@@ -342,7 +349,12 @@ pub fn spawn_poller(pool: SqlitePool, settings: MailSettings) -> tokio::task::Jo
             if housekeeping.is_some() {
                 import_raw_files(&pool, &settings, first).await;
             }
-            poll_all(&pool, &settings).await;
+            // Nobody would see what comes in while the org doesn't use
+            // tickets (ADR 97); it waits at the provider. Replies that are
+            // written go out all the same (`outbox`).
+            if tiny_core::features::job_may_run("crm.tickets").await {
+                poll_all(&pool, &settings).await;
+            }
             // Retention for dismissed inbox mail.
             if let Some(lease) = housekeeping {
                 if let Err(e) = crate::inbox::strip_expired(&pool, &settings.mail_dir).await {

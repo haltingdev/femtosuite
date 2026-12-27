@@ -4,12 +4,23 @@ use super::*;
 
 // ---- Pages ----
 
-pub(super) async fn dashboard(State(state): State<AppState>, headers: HeaderMap) -> AppResult<HtmlTemplate<DashboardTemplate>> {
+pub(super) async fn dashboard(
+    State(state): State<AppState>,
+    caller: crate::CallerExt,
+    headers: HeaderMap,
+) -> AppResult<HtmlTemplate<DashboardTemplate>> {
     let fmt = Fmt::from_headers(&headers);
     let tr = tr(&headers);
     let stats = db::stats(&state.pool).await?;
-    let params = ListOrdersParams::default();
-    let orders = db::list_orders(&state.pool, &params).await?;
+    let (mut orders, mut invoices) = (Vec::new(), Vec::new());
+    if tiny_core::features::on("orders.sources") {
+        orders = db::list_orders(&state.pool, &ListOrdersParams::default()).await?;
+    } else {
+        invoices = db::list_invoices(&state.pool).await?;
+        invoices.truncate(5);
+    }
+    let invoices = enrich_invoices(&state.pool, &state.crm, invoices).await;
+    let invoices = invoices.iter().map(|i| InvoiceRow::from_invoice(i, "/", &fmt, &tr)).collect();
     let recent: Vec<OrderRow> =
         enrich_orders(&state.pool, &state.crm, orders).await.iter().take(5).map(|o| OrderRow::from_order(o, &fmt, &tr)).collect();
     let has_recent = !recent.is_empty();
@@ -18,7 +29,18 @@ pub(super) async fn dashboard(State(state): State<AppState>, headers: HeaderMap)
     let outstanding_lines: Vec<String> = stats.outstanding.iter().map(|a| fmt.money(a.cents, &a.currency)).collect();
     let has_revenue = !revenue_lines.is_empty();
     let has_outstanding = !outstanding_lines.is_empty();
-    Ok(HtmlTemplate(DashboardTemplate { tr, stats, revenue_lines, has_revenue, outstanding_lines, has_outstanding, recent, has_recent }))
+    Ok(HtmlTemplate(DashboardTemplate {
+        tr,
+        stats,
+        revenue_lines,
+        has_revenue,
+        outstanding_lines,
+        has_outstanding,
+        recent,
+        has_recent,
+        invoices,
+        can_issue: crate::can_issue(&caller),
+    }))
 }
 
 pub(super) async fn orders_page(

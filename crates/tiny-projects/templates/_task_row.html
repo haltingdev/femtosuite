@@ -19,7 +19,7 @@
   </td>
   {% if task.show_crm %}
   <td>{{ task.crm_contact }}</td>
-  <td class="is-hidden-mobile">{{ task.crm_deal }}</td>
+  {% if tiny_core::features::on("crm.deals") %}<td class="is-hidden-mobile">{{ task.crm_deal }}</td>{% endif %}
   {% endif %}
   <td class="actions-cell">
     <a class="button is-small is-light" href="/tasks/{{ task.id }}/edit?edit={{ task.next }}"

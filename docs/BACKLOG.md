@@ -209,6 +209,20 @@ fixed at once and are in
   - time entries in the suite-wide search;
   - CRM company/contact pickers on entries (the fields exist in the
     API).
+- [ ] **Shift rosters in tiny-time**: plan who works when, next to the
+  hours people record. Needs a plan first.
+  - Starting point: a template per person and weekday, weeks that stay a
+    draft until they are published, and people see their own shifts.
+  - Build on what tiny-time has (ADR 38): absences and public holidays
+    show in the roster, contracted hours are compared with the planned
+    ones, and the working-time checks (rest, breaks, daily maximum) warn
+    while planning.
+  - Published shifts appear in tiny-calendar, like absences do.
+  - The roster is an area with a switch of its own (ADR 97), since not
+    every team works in shifts.
+  - Open questions: who may plan (a new capability), shifts without a
+    person yet, swaps between colleagues, several places or teams, and
+    whether a shift can prefill the time entry.
 - [ ] tiny-crm company page (ADR 49 follow-ups): it shows contacts,
   tickets, deals and hours; orders and invoices per company are still
   missing (tiny-orders needs a lookup by CRM company).
@@ -401,6 +415,10 @@ ADR 57, have shipped).
   amount and name, and record the payment once a person confirms.
   Importing the same file twice adds nothing. Receipts match the same
   way once they exist. No live bank connection for now.
+- [ ] **Try calendar programs against a tiny-calendar that is off** (ADR
+  97, [plans/switch-apps.md](plans/switch-apps.md) step 5): Apple,
+  Thunderbird and DAVx⁵ in sync, and subscribed calendars, must keep their
+  copy and carry on afterwards. Folder sync with rclone does.
 - [ ] **Phone use**: make the suite installable as a web app (manifest,
   icons), and check the main phone tasks: photograph a receipt, start
   and stop the timer, answer a ticket. No native apps for now.
@@ -549,11 +567,19 @@ office documents, payroll.
   org-wide export is the app's own feature for users who leave or want
   a copy, in the app's own formats; host moves and backups don't use it
   (a hosting platform copies the SQLite files).
-- [ ] Customizable dashboards: CRM and projects have fixed dashboard
-  pages today. Idea: users pick, order and size widgets (open tickets,
-  hours this week, unpaid invoices, …), maybe widgets from several
-  apps on one suite start page. Open questions first: per user or per
-  org, which widgets, how apps provide them (an API per app?).
+- [ ] **Homespace**: one start page for the suite with overviews from all
+  apps, which people adapt to their needs. CRM and projects have fixed
+  dashboard pages today, and there is no page across apps. Needs a plan
+  first.
+  - People pick, order and size widgets: open tickets, due tasks, today's
+    appointments, hours this week, unpaid invoices, …
+  - A widget shows only what the person may see, and those of apps or
+    areas that are switched off are gone (ADR 97). The page itself can be
+    switched off as well.
+  - Open questions: per user or per org (perhaps a default from the org
+    that each person changes), which widgets come first, how apps provide
+    them (an API per app?), where the page lives, and whether it replaces
+    the dashboards in CRM and projects.
 
 ## Operations
 

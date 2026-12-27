@@ -206,6 +206,7 @@ webmail-link = Mails im Browser lesen
 
 mailbox-heading = Gemeinsames Postfach im CRM
 mailbox-none = Diese Adresse ist noch nicht mit dem CRM verbunden. Wenn du sie verbindest, werden neue Mails zu Tickets, die alle sehen, die mit dem CRM arbeiten. In den Einstellungen des Postfachs im CRM kannst du das auf einzelne Gruppen beschränken.
+mailbox-none-sending = Diese Adresse ist noch nicht mit dem CRM verbunden. Wenn du sie verbindest, können die Apps der Suite aus ihr Mails verschicken, zum Beispiel Rechnungen und Einladungen. Neue Mails holt das CRM nicht ab, solange deine Organisation keine Tickets benutzt.
 mailbox-waiting = Das Postfach ist da, aber noch ausgeschaltet, weil der Mailanbieter das neue Passwort noch nicht übernommen hatte. Versuche es in ein paar Minuten noch einmal, um es einzuschalten.
 mailbox-connected = Diese Adresse ist mit dem CRM verbunden. Falls das CRM meldet, dass es sich nicht am Postfach anmelden kann, verbinde sie hier neu, und sie bekommt ein neues Passwort.
 mailbox-connect = Mit dem CRM verbinden

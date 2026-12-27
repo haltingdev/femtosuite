@@ -296,11 +296,11 @@ record-project = Project
 records-contact = Contacts
 records-deal = Deals
 records-project = Projects
-link-choose = Choose a contact, a deal or a project
+link-choose = Choose a record
 link-none = Nothing
 link-add = Link
 link-remove = No longer link with { $name }
-link-help = The event then also shows on the page of the contact, deal or project, but only to people who may read it here.
+link-help = The event then also shows on the page of that record, but only to people who may read it here.
 link-target-invalid = “{ $value }” isn't a contact, a deal or a project that an event can be linked with.
 links-too-many = An event can be linked with at most { $max } contacts, deals and projects.
 
@@ -496,11 +496,13 @@ settings-title = Calendar settings
 settings-saved = The settings have been saved.
 settings-mail = Invitations by mail
 settings-mail-intro = People without an account in the suite receive invitations from a mailbox of tiny-crm. Their answers come back there too and are noted on the event, without becoming a ticket.
+settings-mail-intro-one-way = People without an account in the suite receive invitations from a mailbox of tiny-crm. As your organisation doesn't use tickets at the moment, no mail is fetched there, so only answers given through the link in the invitation show up on the event.
 settings-mailbox = Mailbox
 settings-mailbox-none = None, everyone sends invitations themselves
 settings-mailbox-help = You can choose from the mailboxes that tiny-crm can send mail from. All members can then invite people in its name.
 settings-mailbox-unknown = Mailbox no. { $id }
 settings-crm-down = tiny-crm isn't answering at the moment, so the mailboxes can't be shown.
+settings-crm-off = Mail to people outside goes through the mailboxes of tiny-crm, and that app is switched off at the moment. That is why people outside the organisation don't get invitations right now.
 settings-providers = Calendars at Google and Microsoft
 settings-providers-intro = Before your colleagues can connect their accounts there, the suite needs an app that your organisation creates with the provider.
 

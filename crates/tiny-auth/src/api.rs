@@ -58,6 +58,7 @@ pub fn router() -> Router<AppState> {
         .route("/admin/capabilities", get(admin_capabilities))
         .route("/org", get(org_settings).put(org_save))
         .route("/org/integrations/{id}", put(org_integration_save))
+        .route("/org/features/{id}", put(org_feature_save))
         .route("/org/logo", get(org_logo).put(org_logo_save).delete(org_logo_remove))
 }
 
@@ -89,6 +90,20 @@ async fn org_integration_save(
 ) -> Result<Json<tiny_auth_api::OrgSettings>, AppError> {
     let admin = require_admin(&state, &headers).await?;
     Ok(Json(crate::org::set_integration(&state, &admin, &id, input.enabled).await?))
+}
+
+/// `PUT /api/v1/org/features/{id}` — use an app or an area or not (ADR 97); an
+/// admin session only, like the other org settings.
+async fn org_feature_save(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    axum::extract::Path(id): axum::extract::Path<String>,
+    Json(input): Json<tiny_auth_api::FeatureInput>,
+) -> Result<Json<tiny_auth_api::OrgSettings>, AppError> {
+    use crate::org::Along;
+    let admin = require_admin(&state, &headers).await?;
+    let along = if input.with_related { Along::All } else { Along::These(&[]) };
+    Ok(Json(crate::org::set_feature(&state, &admin, &id, input.enabled, along).await?))
 }
 
 /// `GET /api/v1/org/logo` — the image, public like the settings. An
@@ -148,6 +163,7 @@ async fn commands(
         if info.user.is_admin() {
             specs.push(C::new("admin.users", "/admin"));
             specs.push(C::new("admin.groups", "/admin/groups"));
+            specs.push(C::new("admin.apps", "/admin/apps"));
         }
     }
     Json(tiny_ui::command_list(

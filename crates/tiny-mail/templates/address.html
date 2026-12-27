@@ -38,7 +38,7 @@
 {% endif %}
 
 {% if manages %}
-{% if to_team && ready %}
+{% if to_team && ready && tiny_core::features::on("crm") %}
 <section class="suite-panel" aria-labelledby="mb-title">
   <header class="suite-panel-head"><h2 class="suite-panel-title" id="mb-title">{{ tr.t("mailbox-heading") }}</h2></header>
   <div class="suite-panel-body">

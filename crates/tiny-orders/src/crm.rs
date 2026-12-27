@@ -65,6 +65,9 @@ impl CrmLink {
     /// Whether tiny-crm is reachable right now (cached for a few
     /// seconds).
     pub async fn is_available(&self) -> bool {
+        if !tiny_core::features::on("crm") {
+            return false;
+        }
         if let Some((at, up)) = *self.available.lock().unwrap() {
             if at.elapsed() < AVAILABILITY_TTL {
                 return up;
@@ -94,8 +97,12 @@ impl CrmLink {
         self.client.set_deal_stage(id, input).await
     }
 
-    /// One deal; `None` when it is gone or the CRM is down.
+    /// One deal; `None` when it is gone, the CRM is down or the org
+    /// doesn't use deals (ADR 97).
     pub async fn deal(&self, id: i64) -> Option<tiny_crm_client::api::Deal> {
+        if !tiny_core::features::on("crm.deals") {
+            return None;
+        }
         match self.client.list_deals_by_ids(&[id]).await {
             Ok(deals) => deals.into_iter().find(|d| d.id == id),
             Err(e) => {

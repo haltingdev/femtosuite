@@ -377,6 +377,7 @@ fn flash_text(f: &MailboxFlash, tr: &Tr) -> (String, bool) {
             "mailbox-oauth-client-required",
             "mailbox-fetch-failed",
             "mailbox-fetch-busy",
+            "mailbox-tickets-off",
             "mailbox-daily-limit-reached",
             "mailbox-needs-reconnect",
             "mailbox-delete-restricted",
@@ -608,6 +609,7 @@ pub(super) async fn fetch_mailbox_web(
             r.queued,
             r.dropped + r.skipped_too_large + r.failed
         ),
+        Err(fetch::FetchError::TicketsOff) => "/mailboxes?failed=mailbox-tickets-off".into(),
         Err(fetch::FetchError::Busy) => "/mailboxes?failed=mailbox-fetch-busy".into(),
         Err(fetch::FetchError::NeedsReconnect) => "/mailboxes?failed=mailbox-needs-reconnect".into(),
         // The detail is on the mailbox row (last_error).
