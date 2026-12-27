@@ -32,8 +32,9 @@ pub struct SuiteDates {
     pub missing: Vec<&'static str>,
 }
 
+/// One of the suite's apps, unless the org doesn't use it (ADR 97).
 fn app<'a>(state: &'a AppState, id: &str) -> Option<&'a SuiteApp> {
-    state.apps.iter().find(|a| a.id == id)
+    state.apps.iter().find(|a| a.id == id && tiny_core::features::on(a.id))
 }
 
 /// Asks the apps behind the layers that are on. Both days are included.
@@ -104,7 +105,8 @@ pub struct RecordOption {
     pub name: String,
 }
 
-/// What an app said about records. `Closed`: it isn't open to this person.
+/// What an app said about records. `Closed`: it isn't open to this person,
+/// or the org doesn't use it.
 enum Found {
     Names(Vec<RecordOption>),
     Closed,
@@ -128,7 +130,7 @@ fn found<T>(kind: (&str, &str), answer: Result<Vec<T>, ApiError>, name: impl Fn(
 
 /// The names of the records of one kind with these ids.
 async fn records(state: &AppState, token: Option<&str>, kind: (&str, &str), ids: &[i64]) -> Found {
-    let Some(app) = app(state, kind.0) else { return Found::Down };
+    let Some(app) = app(state, kind.0).filter(|_| tiny_core::features::record_on(kind.0, kind.1)) else { return Found::Closed };
     if !tiny_core::availability::is_available(&app.url).await {
         return Found::Down;
     }
@@ -242,7 +244,8 @@ pub async fn choose(state: &AppState, token: Option<&str>, tr: &Tr, q: &str, exc
     let mut choice = Choice::default();
     let ask = |id: &'static str| async move {
         let app = app(state, id)?;
-        let kinds: Vec<&str> = Record::KINDS.iter().filter(|k| k.0 == id).map(|k| k.1).collect();
+        let kinds: Vec<&str> =
+            Record::KINDS.iter().filter(|k| k.0 == id && tiny_core::features::record_on(k.0, k.1)).map(|k| k.1).collect();
         let path = format!("/api/v1/search?q={}&limit={MOST}&kinds={}", urlencode(q), kinds.join(","));
         Some((app.name, tiny_ui::search::ask::<SearchResponse>(&app.url, &path, token).await))
     };

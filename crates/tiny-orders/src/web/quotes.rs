@@ -448,7 +448,7 @@ async fn render_quote(
         None => String::new(),
     };
     let token = tiny_core::web::session_token(headers);
-    let app_url = |id: &str| tiny_core::config::suite_apps().into_iter().find(|a| a.id == id).map(|a| a.public_url);
+    let app_url = |id: &str| tiny_core::config::visible_apps().into_iter().find(|a| a.id == id).map(|a| a.public_url);
     let deal_url = q.crm_deal_id.zip(app_url("crm")).map(|(id, url)| format!("{url}/deals/{id}/edit"));
     let deal_title = match q.crm_deal_id {
         Some(id) if state.crm.is_available().await => state.crm.deal(id).await.map(|d| d.title),
@@ -461,7 +461,8 @@ async fn render_quote(
     };
     let can_invoice = !live_invoice && q.validate_invoice().is_ok() && crate::can_issue(caller);
     let billed_twice = match q.project_id {
-        Some(id) if can_invoice => match crate::quote_links::billable_minutes(id).await {
+        // Without tiny-time there is no billing run to clash with.
+        Some(id) if can_invoice && tiny_core::features::on("time") => match crate::quote_links::billable_minutes(id).await {
             Some(0) => String::new(),
             Some(minutes) => tr.t_var("quote-billed-twice", "hours", hours(minutes, &fmt)),
             None => tr.t("quote-billed-twice-unknown"),
@@ -517,7 +518,7 @@ async fn render_quote(
                 })
                 .collect()
         },
-        has_deal: q.crm_deal_id.is_some(),
+        has_deal: q.crm_deal_id.is_some() && tiny_core::features::on("crm.deals"),
         deal_title: deal_title.or(q.crm_deal_id.map(|id| format!("#{id}"))).unwrap_or_default(),
         deal_url: deal_url.unwrap_or_default(),
         has_project: q.project_id.is_some(),

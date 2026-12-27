@@ -206,6 +206,7 @@ webmail-link = Read mail in the browser
 
 mailbox-heading = Shared mailbox in the CRM
 mailbox-none = This address isn't connected to the CRM yet. When you connect it, new mail becomes tickets that everyone who works with the CRM can see. You can limit that to some groups in the CRM, in the settings of the mailbox.
+mailbox-none-sending = This address isn't connected to the CRM yet. When you connect it, the apps of the suite can send mail from it, for example invoices and invitations. The CRM doesn't fetch new mail while your organisation doesn't use tickets.
 mailbox-waiting = The mailbox is there but still switched off, because the mail provider hadn't accepted the new password yet. Try again in a few minutes to switch it on.
 mailbox-connected = This address is connected to the CRM. If the CRM reports that it can't sign in to the mailbox, connect it again here and it gets a new password.
 mailbox-connect = Connect to the CRM

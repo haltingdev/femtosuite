@@ -5,7 +5,7 @@
 <section class="suite-panel" aria-labelledby="sec-new">
 <header class="suite-panel-head"><h1 class="suite-panel-title" id="sec-new">{{ tr.t("invoice-new-heading") }}</h1></header>
 <div class="suite-panel-body">
-  <p class="has-text-grey mb-3">{{ tr.t("invoice-new-intro") }}</p>
+  <p class="has-text-grey mb-3">{% if tiny_core::features::on("orders.sources") %}{{ tr.t("invoice-new-intro") }}{% else %}{{ tr.t("invoice-new-intro-plain") }}{% endif %}</p>
   {% if crm_down %}<p class="has-text-warning-dark mb-3">{{ tr.t("invoice-crm-down") }}</p>{% endif %}
   {% if has_error %}<p class="notification is-danger is-light" role="alert">{{ error }}</p>{% endif %}
   <form method="post" action="/invoices/new">

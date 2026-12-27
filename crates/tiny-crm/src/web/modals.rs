@@ -345,10 +345,10 @@ pub(super) async fn deal_quotes(
 ) -> AppResult<Response> {
     db::get_deal(&state.pool, id).await?;
     let empty = || axum::response::Html(String::new()).into_response();
-    let Some(orders) = tiny_core::config::suite_apps().into_iter().find(|a| a.id == "orders") else {
+    let Some(orders) = tiny_core::config::visible_apps().into_iter().find(|a| a.id == "orders") else {
         return Ok(empty());
     };
-    if !state.orders.is_available().await {
+    if !tiny_core::features::on("orders.quotes") || !state.orders.is_available().await {
         return Ok(empty());
     }
     let quotes = match state.orders.quotes_for_deal(id).await {

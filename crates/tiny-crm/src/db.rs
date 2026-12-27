@@ -805,6 +805,20 @@ impl TagScope {
         }
     }
 
+    /// Every scope, without those of areas that are switched off (ADR 97).
+    pub fn used() -> impl Iterator<Item = TagScope> {
+        let all = [TagScope::Company, TagScope::Contact, TagScope::Ticket, TagScope::Deal];
+        all.into_iter().filter(|s| tiny_core::features::record_on("crm", s.as_str()))
+    }
+
+    /// One of the scopes in use, or what is allowed instead.
+    pub fn parse_used(s: &str) -> Result<TagScope, tiny_crm_api::ValidationError> {
+        TagScope::parse(s).filter(|scope| TagScope::used().any(|u| u == *scope)).ok_or_else(|| {
+            let allowed: Vec<&str> = TagScope::used().map(TagScope::as_str).collect();
+            tiny_crm_api::ValidationError::new("tag-scope-invalid").arg("allowed", allowed.join(", "))
+        })
+    }
+
     pub fn as_str(self) -> &'static str {
         match self {
             TagScope::Company => "company",
@@ -1101,6 +1115,8 @@ pub async fn delete_message(pool: &SqlitePool, mail_dir: &std::path::Path, id: i
 
 // ---- Stats ----
 
+/// The dashboard's figures; those of an area that is switched off
+/// (ADR 97) are zero.
 pub async fn stats(pool: &SqlitePool, viewer: &Viewer) -> Result<Stats, sqlx::Error> {
     let companies = sqlx::query_scalar("SELECT COUNT(*) FROM companies").fetch_one(pool).await?;
     let contacts = sqlx::query_scalar("SELECT COUNT(*) FROM contacts").fetch_one(pool).await?;
@@ -1131,7 +1147,14 @@ pub async fn stats(pool: &SqlitePool, viewer: &Viewer) -> Result<Stats, sqlx::Er
     )))
     .fetch_one(pool)
     .await?;
-    Ok(Stats { companies, contacts, deals, open_deal_value, tickets_open, tickets_pending, tickets_closed })
+    let mut stats = Stats { companies, contacts, deals, open_deal_value, tickets_open, tickets_pending, tickets_closed };
+    if !tiny_core::features::on("crm.deals") {
+        (stats.deals, stats.open_deal_value) = (0, Vec::new());
+    }
+    if !tiny_core::features::on("crm.tickets") {
+        (stats.tickets_open, stats.tickets_pending, stats.tickets_closed) = (0, 0, 0);
+    }
+    Ok(stats)
 }
 
 // ---- Mailboxes ----

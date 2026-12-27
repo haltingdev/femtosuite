@@ -92,7 +92,7 @@ async fn page(
         Err(_) => (Vec::new(), true),
     };
     let projects = crate::rates::projects().await;
-    let projects_down = projects.is_none();
+    let projects_down = projects.is_none() && tiny_core::features::on("projects");
     let projects = projects.unwrap_or_default();
     let company_name = |id: i64| companies.iter().find(|c| c.id == id).map(|c| c.name.clone()).unwrap_or_else(|| format!("#{id}"));
     let project_name = |id: i64| projects.iter().find(|p| p.id == id).map(|p| p.name.clone()).unwrap_or_else(|| format!("#{id}"));

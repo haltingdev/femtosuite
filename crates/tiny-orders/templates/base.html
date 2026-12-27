@@ -24,10 +24,10 @@
     </div>
     <div class="navbar-menu" id="navbar-menu">
       <div class="navbar-start">
-        <a class="navbar-item" href="/orders">{{ tr.t("nav-orders") }}</a>
-        <a class="navbar-item" href="/quotes">{{ tr.t("nav-quotes") }}</a>
+        {% if tiny_core::features::on("orders.sources") %}<a class="navbar-item" href="/orders">{{ tr.t("nav-orders") }}</a>{% endif %}
+        {% if tiny_core::features::on("orders.quotes") %}<a class="navbar-item" href="/quotes">{{ tr.t("nav-quotes") }}</a>{% endif %}
         <a class="navbar-item" href="/invoices">{{ tr.t("nav-invoices") }}</a>
-        <a class="navbar-item" href="/sources">{{ tr.t("nav-sources") }}</a>
+        {% if tiny_core::features::on("orders.sources") %}<a class="navbar-item" href="/sources">{{ tr.t("nav-sources") }}</a>{% endif %}
       </div>
       <div class="navbar-end">
         {{ tiny_ui::search_bar(tr)|safe }}

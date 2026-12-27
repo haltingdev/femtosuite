@@ -12,8 +12,15 @@ pub(super) async fn dashboard(
     let fmt = Fmt::from_headers(&headers);
     let tr = tr(&headers);
     let stats = db::stats(&state.pool).await?;
-    let params = ListOrdersParams::default();
-    let orders = db::list_orders(&state.pool, &params).await?;
+    let (mut orders, mut invoices) = (Vec::new(), Vec::new());
+    if tiny_core::features::on("orders.sources") {
+        orders = db::list_orders(&state.pool, &ListOrdersParams::default()).await?;
+    } else {
+        invoices = db::list_invoices(&state.pool).await?;
+        invoices.truncate(5);
+    }
+    let invoices = enrich_invoices(&state.pool, &state.crm, invoices).await;
+    let invoices = invoices.iter().map(|i| InvoiceRow::from_invoice(i, "/", &fmt, &tr)).collect();
     let recent: Vec<OrderRow> =
         enrich_orders(&state.pool, &state.crm, orders).await.iter().take(5).map(|o| OrderRow::from_order(o, &fmt, &tr)).collect();
     let has_recent = !recent.is_empty();
@@ -23,8 +30,6 @@ pub(super) async fn dashboard(
     let has_revenue = !revenue_lines.is_empty();
     let has_outstanding = !outstanding_lines.is_empty();
     Ok(HtmlTemplate(DashboardTemplate {
-        can_issue: crate::can_issue(&caller),
-        can_manage_sources: caller.as_ref().is_some_and(|c| c.0.can("orders.sources.manage")),
         tr,
         stats,
         revenue_lines,
@@ -33,6 +38,9 @@ pub(super) async fn dashboard(
         has_outstanding,
         recent,
         has_recent,
+        invoices,
+        can_issue: crate::can_issue(&caller),
+        can_manage_sources: caller.as_ref().is_some_and(|c| c.0.can("orders.sources.manage")),
     }))
 }
 

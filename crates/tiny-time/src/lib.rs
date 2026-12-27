@@ -94,6 +94,9 @@ pub fn app_with_auth(state: AppState, auth: tiny_auth_client::AuthClient) -> Rou
         .nest_service("/mcp", mcp_service)
         .merge(tiny_ui::suite_routes())
         .layer(axum::middleware::from_fn_with_state(auth, tiny_auth_client::auth_mw))
+        // Nothing gets past this one while the org doesn't use the app
+        // (ADR 97), so it comes after every route.
+        .layer(axum::middleware::from_fn_with_state("time", tiny_ui::features_mw))
         .layer(axum::middleware::from_fn_with_state(
             tiny_ui::DevToolbar::from_env("tiny-time", vec![tiny_ui::DevToolbarItem::new("health", "/api/v1/health")]),
             tiny_ui::dev_toolbar_mw,

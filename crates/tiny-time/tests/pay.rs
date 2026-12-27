@@ -266,7 +266,8 @@ async fn hourly_pay_team_page_and_web_forms() {
     assert!(statement.contains("/team/5/2026-11/close"));
 
     // Absences from the web, and the holiday list.
-    let (s, _) = w.form(ADMIN, "/team/5/absences", &[("from", "2026-12-21"), ("to", "2026-12-31"), ("kind", "vacation")], false).await;
+    let (s, _) =
+        w.form(ADMIN, "/absences", &[("user_id", "5"), ("from", "2026-12-21"), ("to", "2026-12-31"), ("kind", "vacation")], false).await;
     assert_eq!(s, 303);
     let days = w.json(OLE, "/api/v1/absences?from=2026-12-01&to=2026-12-31").await;
     // Mon–Wed only, without Christmas holidays: 21, 22, 23, 28, 29, 30.

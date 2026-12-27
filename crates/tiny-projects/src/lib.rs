@@ -67,6 +67,9 @@ pub fn app_with_auth(pool: SqlitePool, crm: CrmLink, auth: tiny_auth_client::Aut
         // against tiny-auth; fails closed. Disabled when TINY_AUTH_URL
         // is unset (local dev without the auth app).
         .layer(axum::middleware::from_fn_with_state(auth, tiny_auth_client::auth_mw))
+        // Nothing gets past this one while the org doesn't use the app
+        // (ADR 97), so it comes after every route.
+        .layer(axum::middleware::from_fn_with_state("projects", tiny_ui::features_mw))
         // Dev toolbar (ADR 19): fixed bottom bar on every page when
         // TINY_DEV=1 — dev-mode indicator + per-app tools. Injected
         // into HTML responses only; JSON/partials pass through.

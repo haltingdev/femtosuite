@@ -19,9 +19,9 @@ use crate::{quotes, AppState};
 /// Move the quote's deal on (Q10): to `proposal` for an open quote that
 /// was sent, to `won` for an accepted one. `Some(false)` if tiny-crm
 /// didn't take it; `None` if there was nothing to change, also because
-/// the deal is further along already.
+/// the deal is further along already or the org doesn't use deals.
 pub async fn follow_deal(state: &AppState, token: Option<String>, quote: &Quote, by: &str) -> Option<bool> {
-    let deal = quote.crm_deal_id?;
+    let deal = quote.crm_deal_id.filter(|_| tiny_core::features::on("crm.deals"))?;
     let input = match quote.status.as_str() {
         "open" => SetDealStage { stage: "proposal".into(), only_from: vec!["lead".into(), "qualified".into(), "proposal".into()] },
         "accepted" => SetDealStage { stage: "won".into(), only_from: vec![] },

@@ -383,6 +383,7 @@ See [Auth](#auth-tiny-auth) below.
 | `TINY_DEFAULT_LOCALE` | all | `en` | UI language when neither the language switch, the user's setting nor the browser picks one (`en`, `de`; ADR 30) |
 | `TINY_TZ` | all | *(= `TINY_INVOICE_TZ`, else UTC)* | Display time zone for users without their own setting (ADR 30) |
 | `TINY_DEFAULT_CURRENCY` | all | `EUR` | Currency for new deals and invoices created without one (ADR 30) |
+| `TINY_SWITCHED_OFF` | tiny-auth | *(empty)* | Apps and areas a new organisation starts without, separated by commas, such as `wiki,books,crm.deals,crm.tickets` (ADR 97; the ids are in `tiny_core::features`). Read at a start only while there is no account yet; from then on admins decide under Admin → Apps |
 | `TINY_CRM_SECRET_KEY` | tiny-crm | *(unset — mailbox secrets can't be saved)* | At least 32 characters (`openssl rand -hex 32`). Encrypts mailbox passwords and OAuth tokens at rest; required, and checked at startup, once any mailbox has a stored secret. Back it up separately (ADR 24, 32) |
 | `TINY_CALENDAR_SECRET_KEY` | tiny-calendar | *(unset — calendars kept elsewhere can't be connected)* | At least 32 characters (`openssl rand -hex 32`). Encrypts the addresses of other calendars and the sign-ins with Google and Microsoft; required, and checked at startup, once one is stored. Back it up separately (ADR 95) |
 | `TINY_MAIL_PROVISIONER_URL`, `TINY_MAIL_PROVISIONER_TOKEN` | tiny-mail | *(unset — no email addresses in the suite)* | The service that creates email addresses, and the org's token for it (ADR 82). Both or neither; `https://`, or `http://` to a local host |
@@ -702,7 +703,8 @@ get in.
 **Pay** (step 2): admins give each person a pay model from a date on,
 hourly or a fixed salary with contracted hours, working days, a German
 state for public holidays and an optional overtime cap, and record
-absences and overtime paid out ("Team"). "My month" shows each person
+overtime paid out ("Team"). They record absences on a page of their own
+("Absences"), where everyone sees their own days. "My month" shows each person
 their own statement: hours by project and day, and the pay (hourly) or
 target, difference and overtime balance (fixed). Admins close a month,
 which locks it and keeps its statement; CSV and a print view (save as
@@ -1174,6 +1176,14 @@ stacks.
   grant only admins may). Changes apply in every app within a minute.
   Guests see only what is shared with their groups; apps that don't
   support guests yet turn them away.
+- **Apps the org uses** (ADR 97): admins switch apps off and on at
+  `/admin/apps` or with `PUT /api/v1/org/features/{id}`
+  (`{"enabled", "with_related"?}`). An app that is off answers 404 (sync
+  programs and shops 503), disappears from the other apps within a minute
+  and keeps its data. Areas have a switch of their own: `crm.deals`,
+  `crm.tickets` (without them no mail is fetched), `orders.sources`,
+  `orders.quotes`, `orders.recurring`, `orders.bank`, `time.pay` and
+  `calendar.booking`. `TINY_SWITCHED_OFF` is what a new org starts without.
 - **Invite-only**: the initial admin comes from `TINY_ADMIN_EMAIL`;
   everyone else is invited from the admin page (`/admin` on tiny-auth)
   or `POST /api/v1/admin/invites`, with the role the account gets
@@ -1261,6 +1271,14 @@ stacks.
 8. Mount the auth middleware (ADR 17):
    `.layer(axum::middleware::from_fn_with_state(tiny_auth_client::AuthClient::from_env(), tiny_auth_client::auth_mw))`
    and depend on `tiny-auth-client`
+9. Make the app and its parts switchable (ADR 97), which is part of every
+   new app and not a later step: mount `tiny_ui::features_mw` after every
+   route, add the app to `tiny_core::features::FEATURES` and its texts to
+   tiny-auth (`app-about-…`, `app-loss-…`), and use `tests/switched_off.rs`.
+   Give each part that not everyone needs an entry in `AREAS`, with its
+   name in tiny-ui (`area-…`) and a test like
+   `crates/tiny-orders/tests/areas.rs`. Then look at what the other apps
+   show of it: links, panels, search and commands have to do without it
 10. Add an interop test like `crates/tiny-projects/tests/interop.rs`
 
 ## Licence

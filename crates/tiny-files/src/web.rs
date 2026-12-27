@@ -657,9 +657,13 @@ pub(crate) struct FileTemplate {
 }
 
 /// Where a record lives in the web UI of its app (as tiny-wiki's
-/// `links::record_path`).
+/// `links::record_path`); empty while the org doesn't use that app or the
+/// area it is in.
 pub fn record_url(t: &Target) -> String {
-    let Some(app) = tiny_core::config::suite_apps().into_iter().find(|a| a.id == t.app) else {
+    if !tiny_core::features::record_on(&t.app, &t.kind) {
+        return String::new();
+    }
+    let Some(app) = tiny_core::config::visible_apps().into_iter().find(|a| a.id == t.app) else {
         return String::new();
     };
     let path = match (t.app.as_str(), t.kind.as_str()) {

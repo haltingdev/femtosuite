@@ -379,7 +379,8 @@ impl AuthClient {
                 tiny_core::org::set(Some(
                     tiny_core::org::OrgDefaults::parse(&org.default_locale, &org.time_zone, &org.default_currency)
                         .with_brand(&org.display_name, logo_url)
-                        .with_integrations(org.integrations),
+                        .with_integrations(org.integrations)
+                        .with_switched_off(org.switched_off),
                 ));
                 true
             }
@@ -399,6 +400,7 @@ impl AuthClient {
         if !self.enabled {
             return None;
         }
+        tiny_core::org::expect();
         let client = self.clone();
         Some(tokio::spawn(async move {
             loop {

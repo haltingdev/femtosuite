@@ -84,6 +84,7 @@
         <input class="input" id="mb-folder" name="imap_folder" value="{{ form.imap_folder }}" placeholder="INBOX">
       </div>
     </div>
+    <div{% if !tiny_core::features::on("crm.tickets") %} hidden{% endif %}>
     <div class="columns mb-0">
       <div class="column field mb-0">
         <label class="label" for="mb-after">{{ tr.t("field-after-import") }}</label>
@@ -95,6 +96,7 @@
         <label class="label" for="mb-move">{{ tr.t("field-move-folder") }}</label>
         <input class="input" id="mb-move" name="move_folder" value="{{ form.move_folder }}" placeholder="Tickets/Imported">
       </div>
+    </div>
     </div>
   </fieldset>
 
@@ -147,8 +149,8 @@
 
   </section>
 
-  <section data-wizard-step id="mb-step-access" data-wizard-title="{{ tr.t("mailbox-step-access") }}">
-  <fieldset class="mb-4">
+  <section data-wizard-step id="mb-step-access" data-wizard-title="{% if tiny_core::features::on("crm.tickets") %}{{ tr.t("mailbox-step-access") }}{% else %}{{ tr.t("mailbox-step-access-sending") }}{% endif %}">
+  <fieldset class="mb-4"{% if !tiny_core::features::on("crm.tickets") %} hidden{% endif %}>
     <legend class="label">{{ tr.t("mailbox-access-legend") }}</legend>
     <div class="field">
       <label class="label" for="mb-visibility">{{ tr.t("field-mailbox-visibility") }}</label>
@@ -175,8 +177,9 @@
   </fieldset>
 
   <div class="field">
-    <label class="checkbox"><input type="checkbox" name="enabled" value="1"{% if form.enabled %} checked{% endif %}> {{ tr.t("mailbox-field-enabled") }}</label>
+    <label class="checkbox"><input type="checkbox" name="enabled" value="1"{% if form.enabled %} checked{% endif %}> {% if tiny_core::features::on("crm.tickets") %}{{ tr.t("mailbox-field-enabled") }}{% else %}{{ tr.t("mailbox-field-enabled-sending") }}{% endif %}</label>
   </div>
+  <div{% if !tiny_core::features::on("crm.tickets") %} hidden{% endif %}>
   <div class="field">
     <label class="checkbox"><input type="checkbox" name="auto_create_contacts" value="1"{% if form.auto_create_contacts %} checked{% endif %}> {{ tr.t("mailbox-field-auto-create") }}</label>
   </div>
@@ -186,6 +189,7 @@
       {% for o in form.triage_options %}<option value="{{ o.value }}"{% if o.selected %} selected{% endif %}>{{ o.label }}</option>{% endfor %}
     </select></div></div>
     <p class="help" id="mailbox-triage-help">{{ tr.t("mailbox-triage-help") }}</p>
+  </div>
   </div>
   </section>
 

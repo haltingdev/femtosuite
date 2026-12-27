@@ -55,6 +55,7 @@
   </div>
 </div>
 </section>
+{% if tiny_core::features::on("orders.quotes") %}
 <section class="suite-panel" id="quotes" aria-labelledby="sec-quotes">
 <header class="suite-panel-head"><h2 class="suite-panel-title" id="sec-quotes">{{ tr.t("nav-quotes") }}</h2></header>
 <div class="suite-panel-body">
@@ -63,6 +64,11 @@
   <div class="field"><label class="label" for="s-quote-after">{{ tr.t("quote-text-after") }}</label><textarea class="textarea" id="s-quote-after" name="quote_text_after" rows="3" maxlength="4000">{{ quote.quote_text_after }}</textarea><p class="help">{{ tr.t("seller-quote-texts-help") }}</p></div>
 </div>
 </section>
+{% else %}
+<input type="hidden" name="quote_valid_days" value="{{ quote_days }}">
+<textarea name="quote_text_before" hidden>{{ quote.quote_text_before }}</textarea>
+<textarea name="quote_text_after" hidden>{{ quote.quote_text_after }}</textarea>
+{% endif %}
 <div class="buttons"><button class="button is-link" type="submit">{{ tr.t("button-save") }}</button></div>
 </form>
 {% else %}

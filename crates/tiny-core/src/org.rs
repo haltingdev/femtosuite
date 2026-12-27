@@ -14,6 +14,7 @@
 //! deliberately not one of them: invoice numbers and dates must not
 //! move because someone changed a setting mid-year.
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::RwLock;
 
 use jiff::tz::TimeZone;
@@ -34,6 +35,8 @@ pub struct OrgDefaults {
     pub logo_url: Option<String>,
     /// The integrations an admin switched on ([`crate::integrations`]).
     pub integrations: Vec<String>,
+    /// The apps an admin switched off ([`crate::features`]).
+    pub switched_off: Vec<String>,
 }
 
 impl OrgDefaults {
@@ -48,6 +51,7 @@ impl OrgDefaults {
             name: None,
             logo_url: None,
             integrations: Vec::new(),
+            switched_off: Vec::new(),
         }
     }
 
@@ -64,9 +68,28 @@ impl OrgDefaults {
         self.integrations = ids;
         self
     }
+
+    /// Adds the apps that are switched off.
+    pub fn with_switched_off(mut self, ids: Vec<String>) -> Self {
+        self.switched_off = ids;
+        self
+    }
 }
 
 static CURRENT: RwLock<Option<OrgDefaults>> = RwLock::new(None);
+
+/// Whether this process reads the org settings from tiny-auth.
+static EXPECTED: AtomicBool = AtomicBool::new(false);
+
+/// Says that the org settings will arrive (`spawn_org_refresh`).
+pub fn expect() {
+    EXPECTED.store(true, Ordering::Relaxed);
+}
+
+/// Whether they are expected and haven't arrived once.
+pub fn is_awaited() -> bool {
+    EXPECTED.load(Ordering::Relaxed) && CURRENT.read().is_ok_and(|c| c.is_none())
+}
 
 /// Replaces what this process knows. `None`: back to the environment.
 pub fn set(defaults: Option<OrgDefaults>) {

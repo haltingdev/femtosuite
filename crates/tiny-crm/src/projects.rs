@@ -41,6 +41,9 @@ impl ProjectsLink {
     /// seconds). Used by the web UI to hide projects-dependent sections
     /// (e.g. "Linked tasks") when the app is down.
     pub async fn is_available(&self) -> bool {
+        if !tiny_core::features::on("projects") {
+            return false;
+        }
         if let Some((at, up)) = *self.available.lock().unwrap() {
             if at.elapsed() < AVAILABILITY_TTL {
                 return up;

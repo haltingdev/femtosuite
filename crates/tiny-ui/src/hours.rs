@@ -63,7 +63,7 @@ pub async fn time_hours(headers: HeaderMap, Query(q): Query<HoursQuery>) -> Resp
         (None, Some(c)) => (format!("crm_company_id={c}"), format!("customer={c}&group=project")),
         _ => return empty(),
     };
-    let Some(time) = tiny_core::config::suite_apps().into_iter().find(|a| a.id == "time") else {
+    let Some(time) = tiny_core::config::visible_apps().into_iter().find(|a| a.id == "time") else {
         return empty();
     };
     if !tiny_core::availability::is_available(&time.url).await {

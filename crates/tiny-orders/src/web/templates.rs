@@ -8,7 +8,7 @@ use super::*;
 #[template(path = "dashboard.html")]
 pub(super) struct DashboardTemplate {
     pub(super) tr: Tr,
-    pub(super) can_issue: bool,
+    /// May set up order sources.
     pub(super) can_manage_sources: bool,
     pub(super) stats: Stats,
     /// Per-currency totals, pre-formatted (ADR 15: currencies are
@@ -19,6 +19,10 @@ pub(super) struct DashboardTemplate {
     pub(super) has_outstanding: bool,
     pub(super) recent: Vec<OrderRow>,
     pub(super) has_recent: bool,
+    /// The latest invoices, for orgs without orders (ADR 97).
+    pub(super) invoices: Vec<InvoiceRow>,
+    /// `orders.invoices.issue`: edit and delete buttons.
+    pub(super) can_issue: bool,
 }
 
 #[derive(Template)]

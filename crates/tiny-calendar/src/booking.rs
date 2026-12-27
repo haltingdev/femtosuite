@@ -440,7 +440,8 @@ async fn contact(state: &AppState, b: &BookingRow, now: Timestamp) -> AppResult<
 /// Does what is due.
 pub async fn run(state: &AppState, now: Timestamp) -> AppResult<()> {
     for b in db::bookings_due(&state.pool, &stamp(now)).await? {
-        if b.contact {
+        // The contact is made up for once the org uses tiny-crm (again).
+        if b.contact && tiny_core::features::on("crm") {
             if let Err(e) = contact(state, &b, now).await {
                 tracing::warn!(event_id = b.event_id, "the contact of a booking has to wait: {e}");
             }

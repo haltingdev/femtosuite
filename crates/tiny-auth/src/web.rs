@@ -44,6 +44,8 @@ pub fn router() -> Router<AppState> {
         .route("/admin/organization", get(org_page).post(org_save))
         .route("/admin/organization/logo", post(org_logo_upload))
         .route("/admin/organization/logo/delete", post(org_logo_remove))
+        .route("/admin/apps", get(apps_page))
+        .route("/admin/apps/{id}", get(app_switch_page).post(app_switch))
         .route("/admin/integrations", get(integrations_page))
         .route("/admin/integrations/{id}", post(integration_save))
 }
@@ -607,6 +609,8 @@ struct CapabilityOption {
 
 struct CapabilityApp {
     name: String,
+    /// Switched off: what is granted here rests until it is on again.
+    off: bool,
     capabilities: Vec<CapabilityOption>,
 }
 
@@ -712,7 +716,7 @@ async fn render_group(state: &AppState, tr: Tr, id: i64, notice: String, error: 
         let name = tiny_core::config::SUITE_APPS.iter().find(|(id, ..)| id == app).map(|(_, n, ..)| n.to_string()).unwrap_or_default();
         match apps.iter_mut().find(|a| a.name == name) {
             Some(a) => a.capabilities.push(option),
-            None => apps.push(CapabilityApp { name, capabilities: vec![option] }),
+            None => apps.push(CapabilityApp { name, off: !tiny_core::features::on(app), capabilities: vec![option] }),
         }
     }
     HtmlTemplate(GroupTemplate { tr, id, name: detail.group.name, members, apps, notice, error }).into_response()
@@ -924,7 +928,7 @@ impl SettingsTemplate {
             }
         }
         if !user.is_guest() {
-            for app in tiny_core::config::suite_apps() {
+            for app in tiny_core::config::visible_apps() {
                 let Some(page) = app.settings_page() else { continue };
                 let changes = user.is_admin() || page.capability.is_some_and(|c| user.can(c));
                 if !changes && !page.everyone_reads {
@@ -1202,6 +1206,175 @@ pub async fn require_session_mw(req: axum::extract::Request, next: axum::middlew
     next.run(req).await
 }
 
+// ---- Which apps the org uses (ADR 97) ----
+
+/// An app, or below it one of its areas.
+struct AppRow {
+    id: &'static str,
+    name: String,
+    area: bool,
+    about: String,
+    enabled: bool,
+    /// It answers its health check.
+    running: bool,
+    /// Switching it on changes others as well, so that is asked first.
+    asks: bool,
+    action: String,
+    action_named: String,
+}
+
+#[derive(Template)]
+#[template(path = "apps.html")]
+struct AppsTemplate {
+    tr: Tr,
+    apps: Vec<AppRow>,
+    notice: String,
+}
+
+/// The page before a switch that takes something away or others along.
+#[derive(Template)]
+#[template(path = "app_switch.html")]
+struct AppSwitchTemplate {
+    tr: Tr,
+    id: &'static str,
+    enable: bool,
+    /// The apps that change with it, as the page names them.
+    along: String,
+    heading: String,
+    paragraphs: Vec<String>,
+    action: String,
+}
+
+async fn apps_page(State(state): State<AppState>, headers: HeaderMap, Query(q): Query<OrgQuery>) -> Response {
+    if let Err(r) = require_admin_web(&state, &headers).await {
+        return r;
+    }
+    let tr = tr(&headers);
+    let off = match crate::org::settings(&state.pool).await {
+        Ok(s) => s.switched_off,
+        Err(_) => return (StatusCode::INTERNAL_SERVER_ERROR, tr.t("error-unknown")).into_response(),
+    };
+    // All at once: one that doesn't answer takes a second.
+    let mut checks = tokio::task::JoinSet::new();
+    for app in tiny_core::config::suite_apps() {
+        checks.spawn(async move { (app.id, tiny_core::availability::is_running(&app.url).await) });
+    }
+    let running: std::collections::HashMap<&str, bool> = checks.join_all().await.into_iter().collect();
+    let is_on = |id: &str| !off.iter().any(|o| o == id);
+    let row = |id: &'static str, name: String, area: bool, running: bool| {
+        let enabled = is_on(id);
+        let action = if enabled { "integrations-switch-off" } else { "integrations-switch-on" };
+        AppRow {
+            id,
+            about: tr.t_enum("app-about", &text_key(id)),
+            enabled,
+            running,
+            asks: !crate::org::related(id, true, &off).is_empty(),
+            action: tr.t(action),
+            action_named: tr.t_var(&format!("{action}-named"), "name", name.as_str()),
+            name,
+            area,
+        }
+    };
+    let mut apps = Vec::new();
+    for (id, name, ..) in tiny_core::config::SUITE_APPS.iter().filter(|(id, ..)| tiny_core::features::is_feature(id)) {
+        apps.push(row(id, name.to_string(), false, running.get(id).copied().unwrap_or_default()));
+        // Of an app that is off nothing is there, whatever its areas say.
+        if is_on(id) {
+            apps.extend(tiny_core::features::areas_of(id).map(|a| row(a.id, tiny_ui::area_name(&tr, a.id), true, true)));
+        }
+    }
+    let notice = match q.done.as_deref() {
+        Some("on") => tr.t("apps-switched-on"),
+        Some("off") => tr.t("apps-switched-off"),
+        Some("area-on") => tr.t("apps-area-switched-on"),
+        Some("area-off") => tr.t("apps-area-switched-off"),
+        _ => String::new(),
+    };
+    HtmlTemplate(AppsTemplate { tr, apps, notice }).into_response()
+}
+
+/// How message keys spell the id of an area (`crm.deals`).
+fn text_key(id: &str) -> String {
+    id.replace('.', "-")
+}
+
+async fn app_switch_page(State(state): State<AppState>, headers: HeaderMap, Path(id): Path<String>) -> Response {
+    if let Err(r) = require_admin_web(&state, &headers).await {
+        return r;
+    }
+    let tr = tr(&headers);
+    let area = tiny_core::features::area(&id);
+    let app = || tiny_core::config::SUITE_APPS.iter().find(|(a, ..)| *a == id && tiny_core::features::is_feature(a));
+    let Some((id, name)) =
+        area.map(|a| (a.id, tiny_ui::area_name(&tr, a.id))).or_else(|| app().map(|(id, name, ..)| (*id, name.to_string())))
+    else {
+        return (StatusCode::NOT_FOUND, tr.t("error-unknown")).into_response();
+    };
+    let off = match crate::org::settings(&state.pool).await {
+        Ok(s) => s.switched_off,
+        Err(_) => return (StatusCode::INTERNAL_SERVER_ERROR, tr.t("error-unknown")).into_response(),
+    };
+    let enable = off.iter().any(|o| o == id);
+    let along = crate::org::related(id, enable, &off);
+    let mut paragraphs = Vec::new();
+    if !enable {
+        paragraphs.push(tr.t_enum("app-loss", &text_key(id)));
+    }
+    if !along.is_empty() {
+        let args = [("name".to_string(), name.clone()), ("apps".to_string(), crate::org::app_names(&along))];
+        paragraphs.push(tr.t_code(if enable { "apps-on-along" } else { "apps-off-along" }, &args));
+    }
+    if !enable {
+        paragraphs.push(tr.t(if area.is_some() { "apps-area-off-stays" } else { "apps-off-stays" }));
+    }
+    let page = AppSwitchTemplate {
+        id,
+        enable,
+        along: along.join(","),
+        heading: tr.t_var(if enable { "apps-on-heading" } else { "apps-off-heading" }, "name", name.as_str()),
+        paragraphs,
+        action: tr.t(match (enable, along.is_empty()) {
+            (true, true) => "integrations-switch-on",
+            (true, false) => "apps-switch-on-together",
+            (false, true) => "integrations-switch-off",
+            (false, false) => "apps-switch-off-together",
+        }),
+        tr,
+    };
+    HtmlTemplate(page).into_response()
+}
+
+#[derive(Deserialize)]
+struct AppSwitchForm {
+    enabled: bool,
+    /// The apps the page said would change along.
+    #[serde(default)]
+    along: String,
+}
+
+async fn app_switch(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<String>,
+    Form(form): Form<AppSwitchForm>,
+) -> Response {
+    let admin = match require_admin_web(&state, &headers).await {
+        Ok(u) => u,
+        Err(r) => return r,
+    };
+    let along: Vec<&str> = form.along.split(',').collect();
+    match crate::org::set_feature(&state, &admin, &id, form.enabled, crate::org::Along::These(&along)).await {
+        Ok(_) => {
+            let area = if tiny_core::features::area(&id).is_some() { "area-" } else { "" };
+            redirect_response(&headers, &format!("/admin/apps?done={area}{}", if form.enabled { "on" } else { "off" }))
+        }
+        // Someone else changed an app in between: ask again.
+        Err(crate::AppError::ConflictCode { .. }) => redirect_response(&headers, &format!("/admin/apps/{}", urlencode(&id))),
+        Err(e) => e.into_response(),
+    }
+}
+
 // ---- Integrations (plan integrations.md, step 1) ----
 
 struct IntegrationRow {
@@ -1243,6 +1416,8 @@ async fn integrations_page(State(state): State<AppState>, headers: HeaderMap, Qu
     }
     let integrations = tiny_core::integrations::INTEGRATIONS
         .iter()
+        // One that lives in an app the org doesn't use has no place here.
+        .filter(|id| !tiny_core::integrations::SETUP_PAGES.iter().any(|(i, app, _)| i == *id && !tiny_core::features::on(app)))
         .map(|id| IntegrationRow {
             state: states.remove(id).filter(|s| s == "setup" || s == "attention").unwrap_or_default(),
             id: id.to_string(),
@@ -1473,6 +1648,7 @@ async fn org_save(State(state): State<AppState>, headers: HeaderMap, Form(form):
                 default_currency: input.default_currency,
                 logo_path: current.logo_path,
                 integrations: current.integrations,
+                switched_off: current.switched_off,
             };
             let mut t = OrgTemplate::new(tr, &entered, false);
             t.error = msg;

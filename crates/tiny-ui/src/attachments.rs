@@ -111,7 +111,7 @@ pub async fn attachments_panel(headers: HeaderMap, Query(q): Query<AttachmentsQu
     let Ok(target) = Target::parse(&q.target) else {
         return empty();
     };
-    let Some(files) = tiny_core::config::suite_apps().into_iter().find(|a| a.id == "files") else {
+    let Some(files) = tiny_core::config::visible_apps().into_iter().find(|a| a.id == "files") else {
         return empty();
     };
     if !tiny_core::availability::is_available(&files.url).await {

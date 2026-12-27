@@ -47,8 +47,8 @@ pub fn router() -> Router<AppState> {
         .route("/team/{user}", get(person_page))
         .route("/team/{user}/pay-models", post(add_pay_model))
         .route("/team/{user}/pay-models/{id}/delete", post(delete_pay_model_web))
-        .route("/team/{user}/absences", post(add_absence))
-        .route("/team/{user}/absences/{id}/delete", post(delete_absence_web))
+        .route("/absences", get(absences_page).post(add_absence))
+        .route("/absences/{id}/delete", post(delete_absence_web))
         .route("/team/{user}/overtime", post(add_overtime))
         .route("/team/{user}/overtime/{id}/delete", post(delete_overtime_web))
         .route("/team/{user}/{month}", get(team_statement))
@@ -72,14 +72,18 @@ impl<T: Template> IntoResponse for HtmlTemplate<T> {
 pub struct Nav {
     pub current: &'static str,
     pub approves: bool,
-    pub pay_read: bool,
+    /// Everyone's pay (`time.pay.read`), and whether the org keeps track of
+    /// pay at all (ADR 97).
+    pub team: bool,
+    pub pay: bool,
     /// The settings gear (`time.settings.manage`).
     pub settings: bool,
 }
 
 impl Nav {
     fn of(me: &Me, current: &'static str) -> Nav {
-        Nav { current, approves: me.approves, pay_read: me.pay_read, settings: me.settings }
+        let pay = tiny_core::features::on("time.pay");
+        Nav { current, approves: me.approves, team: pay && me.pay_read, pay, settings: me.settings }
     }
 }
 
@@ -375,7 +379,10 @@ async fn render_week(
         })
         .collect();
     let summary = service::summarize(&week, user, monday.to_string(), sunday.to_string(), &entries);
-    let target = crate::pay::week_target(&state.pool, user, monday).await?;
+    let target = match tiny_core::features::on("time.pay") {
+        true => crate::pay::week_target(&state.pool, user, monday).await?,
+        false => None,
+    };
     for row in rows.iter_mut() {
         for cell in row.cells.iter_mut() {
             let date = cell.name.rsplit('_').next().unwrap_or("");
@@ -433,7 +440,8 @@ async fn render_week(
         service_options: crate::service_types::options(&services, None, tr.t("service-none")),
         approval_required: settings.approval_required,
         error,
-        projects_up: names.projects_up,
+        // Switched off isn't a fault to report (ADR 97).
+        projects_up: names.projects_up || !tiny_core::features::on("projects"),
         week,
         tr,
     })
@@ -1483,6 +1491,7 @@ async fn reports_page(
     let (report, error) = match service::report(&state.pool, &me, &p, &names, &tr.t("report-none")).await {
         Ok(r) => (Some(r), String::new()),
         Err(AppError::BadRequestCode { code, .. }) => (None, tr.t(&code)),
+        Err(AppError::Unavailable(_)) if !tiny_core::features::on("projects") => (None, tr.t("report-projects-off")),
         Err(AppError::Unavailable(_)) => (None, tr.t("report-projects-down")),
         Err(e) => return Err(e),
     };
@@ -1803,52 +1812,26 @@ pub struct PersonTemplate {
     pub can_edit: bool,
     pub error: String,
     pub models: Vec<ModelRow>,
-    pub absences: Vec<AbsenceRow>,
     pub bookings: Vec<BookingRow>,
     pub months: Vec<MonthRow>,
-    pub year: i16,
-    pub prev_year: i16,
-    pub next_year: i16,
     pub today: String,
     pub this_month: String,
     pub states: Vec<SelectOption>,
-    pub absence_kinds: Vec<SelectOption>,
     pub weekdays: Vec<SelectOption>,
 }
 
-#[derive(Deserialize, Default)]
-pub struct YearQuery {
-    #[serde(default)]
-    year: Option<i16>,
-}
-
-async fn person_page(
-    State(state): State<AppState>,
-    c: CallerExt,
-    headers: HeaderMap,
-    Path(user): Path<i64>,
-    Query(q): Query<YearQuery>,
-) -> AppResult<Response> {
-    let page = render_person(&state, &c, &headers, user, q.year, String::new()).await?;
+async fn person_page(State(state): State<AppState>, c: CallerExt, headers: HeaderMap, Path(user): Path<i64>) -> AppResult<Response> {
+    let page = render_person(&state, &c, &headers, user, String::new()).await?;
     Ok(HtmlTemplate(page).into_response())
 }
 
-async fn render_person(
-    state: &AppState,
-    c: &CallerExt,
-    headers: &HeaderMap,
-    user: i64,
-    year: Option<i16>,
-    error: String,
-) -> AppResult<PersonTemplate> {
+async fn render_person(state: &AppState, c: &CallerExt, headers: &HeaderMap, user: i64, error: String) -> AppResult<PersonTemplate> {
     let me = Me::of(caller(c))?;
     me.require_pay_read()?;
     me.read_pay(user)?;
     let tr = tr(headers);
     let fmt = Fmt::from_headers(headers);
     let (names, today) = pay_context(state, c, headers).await;
-    let year = year.filter(|y| (1900..=2200).contains(y)).unwrap_or(today.year());
-    let german = tr.lang() == "de";
     let models = db::pay_models(&state.pool, user).await?;
     let state_name = |code: &str| STATES.iter().find(|(c, _)| *c == code).map(|(_, n)| n.to_string()).unwrap_or_else(|| tr.t("state-none"));
     let model_rows = models
@@ -1867,20 +1850,6 @@ async fn render_person(
                 .join(" "),
             state: state_name(&m.state),
             cap: m.overtime_cap_minutes.map(format_minutes).unwrap_or_default(),
-        })
-        .collect();
-    let absences = db::absences(&state.pool, user, &format!("{year}-01-01"), &format!("{year}-12-31")).await?;
-    let absences = absences
-        .iter()
-        .map(|a| AbsenceRow {
-            id: a.id,
-            date: fmt.date(&a.date),
-            kind: if a.half_day {
-                format!("{} ({})", tr.t_enum("absence", &a.kind), tr.t("half-day"))
-            } else {
-                tr.t_enum("absence", &a.kind)
-            },
-            note: a.note.clone(),
         })
         .collect();
     let bookings = db::overtime_bookings(&state.pool, user)
@@ -1910,7 +1879,6 @@ async fn render_person(
         selected: current_state == *code,
     }));
     let current_days = crate::pay::model_on(&models, &today.to_string()).map(|m| m.working_days.clone()).unwrap_or_else(|| "12345".into());
-    let _ = german;
     Ok(PersonTemplate {
         nav: Nav::of(&me, "team"),
         user_id: user,
@@ -1918,19 +1886,11 @@ async fn render_person(
         can_edit: me.admin,
         error,
         models: model_rows,
-        absences,
         bookings,
         months,
-        year,
-        prev_year: year - 1,
-        next_year: year + 1,
         today: today.to_string(),
         this_month,
         states,
-        absence_kinds: ABSENCE_KINDS
-            .iter()
-            .map(|k| SelectOption { value: k.to_string(), label: tr.t_enum("absence", k), selected: *k == "vacation" })
-            .collect(),
         weekdays: (1..=7)
             .map(|d| SelectOption {
                 value: d.to_string(),
@@ -1942,14 +1902,18 @@ async fn render_person(
     })
 }
 
+/// What a failed form says about it; other errors stay errors.
+fn form_error(headers: &HeaderMap, e: AppError) -> AppResult<String> {
+    match &e {
+        AppError::BadRequestCode { code, .. } => Ok(tr(headers).t(code)),
+        AppError::Conflict(_) => Ok(tr(headers).t("month-locked")),
+        _ => Err(e),
+    }
+}
+
 /// A failed form on the person page: the page again with the message.
 async fn person_error(state: &AppState, c: &CallerExt, headers: &HeaderMap, user: i64, e: AppError) -> AppResult<Response> {
-    let msg = match &e {
-        AppError::BadRequestCode { code, .. } => tr(headers).t(code),
-        AppError::Conflict(_) => tr(headers).t("month-locked"),
-        _ => return Err(e),
-    };
-    let page = render_person(state, c, headers, user, None, msg).await?;
+    let page = render_person(state, c, headers, user, form_error(headers, e)?).await?;
     Ok((StatusCode::UNPROCESSABLE_ENTITY, HtmlTemplate(page)).into_response())
 }
 
@@ -2027,8 +1991,119 @@ async fn delete_pay_model_web(
     }
 }
 
+// ---- Absences ----
+//
+// A page of their own and not part of the person page: the calendar and the
+// booking pages need them, whether the org keeps track of pay or not
+// (ADR 97).
+
+#[derive(Template)]
+#[template(path = "absences.html")]
+pub struct AbsencesTemplate {
+    pub tr: Tr,
+    pub nav: Nav,
+    pub user_id: i64,
+    pub person: String,
+    pub own: bool,
+    /// Who else may be looked at; empty without `time.pay.read`.
+    pub people: Vec<SelectOption>,
+    pub can_edit: bool,
+    pub error: String,
+    pub absences: Vec<AbsenceRow>,
+    pub year: i16,
+    pub prev_year: i16,
+    pub next_year: i16,
+    pub today: String,
+    pub absence_kinds: Vec<SelectOption>,
+}
+
+#[derive(Deserialize, Default)]
+pub struct AbsencesQuery {
+    #[serde(default)]
+    user: Option<i64>,
+    #[serde(default)]
+    year: Option<i16>,
+}
+
+async fn absences_page(
+    State(state): State<AppState>,
+    c: CallerExt,
+    headers: HeaderMap,
+    Query(q): Query<AbsencesQuery>,
+) -> AppResult<Response> {
+    Ok(HtmlTemplate(render_absences(&state, &c, &headers, q, String::new()).await?).into_response())
+}
+
+async fn render_absences(
+    state: &AppState,
+    c: &CallerExt,
+    headers: &HeaderMap,
+    q: AbsencesQuery,
+    error: String,
+) -> AppResult<AbsencesTemplate> {
+    let me = Me::of(caller(c))?;
+    let own = me.own()?;
+    let user = q.user.unwrap_or(own);
+    let tr = tr(headers);
+    let fmt = Fmt::from_headers(headers);
+    let (names, today) = pay_context(state, c, headers).await;
+    let year = q.year.filter(|y| (1900..=2200).contains(y)).unwrap_or(today.year());
+    let absences = crate::pay::absences(&state.pool, &me, user, &format!("{year}-01-01"), &format!("{year}-12-31")).await?;
+    let absences = absences
+        .iter()
+        .map(|a| AbsenceRow {
+            id: a.id,
+            date: fmt.date(&a.date),
+            kind: if a.half_day {
+                format!("{} ({})", tr.t_enum("absence", &a.kind), tr.t("half-day"))
+            } else {
+                tr.t_enum("absence", &a.kind)
+            },
+            note: a.note.clone(),
+        })
+        .collect();
+    // Also people who haven't booked anything yet.
+    let mut people = Vec::new();
+    if me.pay_read {
+        let mut ids: std::collections::BTreeSet<i64> = db::known_users(&state.pool).await?.into_iter().collect();
+        ids.extend(names.users.keys().filter(|id| **id != crate::access::DEV_USER));
+        ids.extend([own, user]);
+        people.extend(ids.into_iter().map(|id| SelectOption { value: id.to_string(), label: names.user(id), selected: id == user }));
+        people.sort_by_key(|o| o.label.to_lowercase());
+    }
+    let pay = tiny_core::features::on("time.pay");
+    Ok(AbsencesTemplate {
+        nav: Nav::of(&me, "absences"),
+        user_id: user,
+        person: names.user(user),
+        own: user == own,
+        people,
+        can_edit: me.admin,
+        error,
+        absences,
+        year,
+        prev_year: year - 1,
+        next_year: year + 1,
+        today: today.to_string(),
+        // Overtime is only counted along with pay.
+        absence_kinds: ABSENCE_KINDS
+            .iter()
+            .filter(|k| pay || **k != "overtime_off")
+            .map(|k| SelectOption { value: k.to_string(), label: tr.t_enum("absence", k), selected: *k == "vacation" })
+            .collect(),
+        tr,
+    })
+}
+
+/// A failed form: the page again with the message.
+async fn absences_error(state: &AppState, c: &CallerExt, headers: &HeaderMap, q: AbsencesQuery, e: AppError) -> AppResult<Response> {
+    let page = render_absences(state, c, headers, q, form_error(headers, e)?).await?;
+    Ok((StatusCode::UNPROCESSABLE_ENTITY, HtmlTemplate(page)).into_response())
+}
+
 #[derive(Deserialize)]
 pub struct AbsenceForm {
+    user_id: i64,
     from: String,
     #[serde(default)]
     to: String,
@@ -2039,32 +2114,32 @@ pub struct AbsenceForm {
     note: String,
 }
 
-async fn add_absence(
-    State(state): State<AppState>,
-    c: CallerExt,
-    headers: HeaderMap,
-    Path(user): Path<i64>,
-    Form(f): Form<AbsenceForm>,
-) -> AppResult<Response> {
+async fn add_absence(State(state): State<AppState>, c: CallerExt, headers: HeaderMap, Form(f): Form<AbsenceForm>) -> AppResult<Response> {
+    let user = f.user_id;
     let to = Some(f.to.trim().to_string()).filter(|t| !t.is_empty() && *t != f.from);
     let input =
         AbsenceInput { user_id: user, from: f.from.trim().to_string(), to, kind: f.kind, half_day: f.half_day.is_some(), note: f.note };
     let year = input.from.get(..4).and_then(|y| y.parse::<i16>().ok());
     match crate::pay::add_absences(&state.pool, &Me::of(caller(&c))?, &input).await {
-        Ok(_) => Ok(Redirect::to(&format!("/team/{user}{}", year.map(|y| format!("?year={y}")).unwrap_or_default())).into_response()),
-        Err(e) => person_error(&state, &c, &headers, user, e).await,
+        Ok(_) => {
+            let year = year.map(|y| format!("&year={y}")).unwrap_or_default();
+            Ok(Redirect::to(&format!("/absences?user={user}{year}")).into_response())
+        }
+        Err(e) => absences_error(&state, &c, &headers, AbsencesQuery { user: Some(user), year }, e).await,
     }
 }
 
-async fn delete_absence_web(
-    State(state): State<AppState>,
-    c: CallerExt,
-    headers: HeaderMap,
-    Path((user, id)): Path<(i64, i64)>,
-) -> AppResult<Response> {
-    match crate::pay::delete_absence(&state.pool, &Me::of(caller(&c))?, id).await {
-        Ok(a) => Ok(Redirect::to(&format!("/team/{user}?year={}", &a.date[..4])).into_response()),
-        Err(e) => person_error(&state, &c, &headers, user, e).await,
+async fn delete_absence_web(State(state): State<AppState>, c: CallerExt, headers: HeaderMap, Path(id): Path<i64>) -> AppResult<Response> {
+    let me = Me::of(caller(&c))?;
+    match crate::pay::delete_absence(&state.pool, &me, id).await {
+        Ok(a) => Ok(Redirect::to(&format!("/absences?user={}&year={}", a.user_id, &a.date[..4])).into_response()),
+        Err(e) => {
+            // Back to the page it was on; that is only refused to admins.
+            let a = db::get_absence(&state.pool, id).await.ok().filter(|_| me.admin);
+            let Some(a) = a else { return Err(e) };
+            let q = AbsencesQuery { user: Some(a.user_id), year: a.date.get(..4).and_then(|y| y.parse().ok()) };
+            absences_error(&state, &c, &headers, q, e).await
+        }
     }
 }
 

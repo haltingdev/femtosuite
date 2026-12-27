@@ -167,6 +167,9 @@ pub fn app_with(pool: SqlitePool, crm: CrmLink, auth: tiny_auth_client::AuthClie
         // handler authenticates callers with the source's ingest
         // token itself. (Verified by tests/ingest_auth.rs.)
         .route("/api/v1/sources/{id}/ingest", axum::routing::post(api::ingest_orders))
+        // Nothing gets past this one while the org doesn't use the app
+        // (ADR 97), so it comes after every route.
+        .layer(axum::middleware::from_fn_with_state("orders", tiny_ui::features_mw))
         // Dev toolbar (ADR 19): fixed bottom bar on every page when
         // TINY_DEV=1 — dev-mode indicator + per-app tools. Injected
         // into HTML responses only; JSON/partials pass through.

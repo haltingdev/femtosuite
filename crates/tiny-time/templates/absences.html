@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}{{ tr.t("person-absences") }} {{ year }} · Tiny Time{% endblock %}
+{% block content %}
+{% if !error.is_empty() %}<div class="notification is-danger is-light" role="alert">{{ error }}</div>{% endif %}
+<section class="suite-panel time-panel" aria-labelledby="absences-heading">
+  <header class="suite-panel-head time-head"><h1 class="suite-panel-title" id="absences-heading">{{ tr.t("person-absences") }} <span class="time-range">{% if !own %}{{ person }} · {% endif %}{{ year }}</span></h1>
+    <nav class="time-weeknav" aria-label="{{ tr.t("person-years") }}">
+      <a class="button is-small is-light" href="/absences?user={{ user_id }}&amp;year={{ prev_year }}" aria-label="{{ prev_year }}">‹</a>
+      <a class="button is-small is-light" href="/absences?user={{ user_id }}&amp;year={{ next_year }}" aria-label="{{ next_year }}">›</a>
+    </nav></header>
+  {% if !people.is_empty() %}
+  <form method="get" action="/absences" class="time-close time-person-pick">
+    <input type="hidden" name="year" value="{{ year }}">
+    <label class="label is-small" for="ab-user">{{ tr.t("field-person") }}</label>
+    <div class="select is-small"><select id="ab-user" name="user" data-autosubmit>
+      {% for o in people %}<option value="{{ o.value }}"{% if o.selected %} selected{% endif %}>{{ o.label }}</option>{% endfor %}
+    </select></div>
+    <button type="submit" class="button is-small is-light">{{ tr.t("wt-show") }}</button>
+  </form>
+  {% endif %}
+  <table class="table is-fullwidth time-table">
+    <tbody>
+      {% for a in absences %}
+      <tr><td class="time-nowrap">{{ a.date }}</td><td>{{ a.kind }}</td><td>{{ a.note }}</td>
+        {% if can_edit %}<td class="time-row-actions"><form method="post" action="/absences/{{ a.id }}/delete"><button type="submit" class="button is-small is-white">{{ tr.t("delete") }}</button></form></td>{% endif %}</tr>
+      {% endfor %}
+      {% if absences.is_empty() %}<tr><td class="time-empty">{{ tr.t("absences-empty") }}</td></tr>{% endif %}
+    </tbody>
+  </table>
+  {% if can_edit %}
+  <form method="post" action="/absences" class="time-form time-form-wide">
+    <input type="hidden" name="user_id" value="{{ user_id }}">
+    <h2 class="time-subhead">{{ tr.t("absence-new") }}</h2>
+    <div class="time-form-row">
+      <div class="field"><label class="label is-small" for="a-from">{{ tr.t("filter-from") }}</label><input class="input is-small" type="date" id="a-from" name="from" value="{{ today }}" required></div>
+      <div class="field"><label class="label is-small" for="a-to">{{ tr.t("filter-to") }}</label><input class="input is-small" type="date" id="a-to" name="to"></div>
+      <div class="field"><label class="label is-small" for="a-kind">{{ tr.t("absence-kind") }}</label><div class="select is-small is-fullwidth"><select id="a-kind" name="kind">
+        {% for o in absence_kinds %}<option value="{{ o.value }}"{% if o.selected %} selected{% endif %}>{{ o.label }}</option>{% endfor %}
+      </select></div></div>
+      <div class="field"><label class="label is-small" for="a-note">{{ tr.t("absence-note") }}</label><input class="input is-small" id="a-note" name="note" maxlength="1000"></div>
+    </div>
+    <div class="field"><label class="checkbox"><input type="checkbox" name="half_day"> {{ tr.t("half-day") }}</label></div>
+    <p class="help mb-3">{% if tiny_core::features::on("time.pay") %}{{ tr.t("absence-help") }}{% else %}{{ tr.t("absence-help-plain") }}{% endif %}</p>
+    <button type="submit" class="button is-small is-link">{{ tr.t("absence-save") }}</button>
+  </form>
+  {% endif %}
+</section>
+{% endblock %}

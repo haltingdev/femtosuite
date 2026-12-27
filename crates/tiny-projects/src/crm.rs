@@ -43,6 +43,9 @@ impl CrmLink {
     /// seconds). Used by the web UI to hide CRM-dependent fields when
     /// the CRM is down, instead of rendering empty pickers/columns.
     pub async fn is_available(&self) -> bool {
+        if !tiny_core::features::on("crm") {
+            return false;
+        }
         if let Some((at, up)) = *self.available.lock().unwrap() {
             if at.elapsed() < AVAILABILITY_TTL {
                 return up;
@@ -76,8 +79,12 @@ impl CrmLink {
         self.client.list_companies().await
     }
 
-    /// All CRM deals (for form pickers).
+    /// All CRM deals (for form pickers); none while the org doesn't use
+    /// deals (ADR 97).
     pub async fn deals(&self) -> Result<Vec<Deal>, ApiError> {
+        if !tiny_core::features::on("crm.deals") {
+            return Ok(Vec::new());
+        }
         self.client.list_deals().await
     }
 
@@ -88,6 +95,9 @@ impl CrmLink {
 
     /// Targeted lookup: only the deals with the given ids (ADR 16).
     pub async fn deals_by_ids(&self, ids: &[i64]) -> Result<Vec<Deal>, ApiError> {
+        if !tiny_core::features::on("crm.deals") {
+            return Ok(Vec::new());
+        }
         self.client.list_deals_by_ids(ids).await
     }
 

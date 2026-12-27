@@ -338,6 +338,12 @@ pub fn spawn_checks(state: AppState) -> tokio::task::JoinHandle<()> {
                 }
             }
             round = round.wrapping_add(1);
+            // The addresses work on while the org doesn't use the app (ADR
+            // 97), so people are still told when theirs end. Checking the
+            // domains can wait.
+            if !tiny_core::features::job_may_run("mail").await {
+                continue;
+            }
             if let Err(e) = run_due(&state, Timestamp::now()).await {
                 tracing::warn!("checking the mail domains failed: {e}");
             }

@@ -110,7 +110,7 @@ async fn settings_page(
         ahead: choices(&tr, BOOKING_DAYS_AHEAD, 24 * 60, page.days_ahead),
         days: WEEKDAYS.iter().enumerate().map(day).collect(),
         zone,
-        has_crm: state.apps.iter().any(|a| a.id == "crm"),
+        has_crm: tiny_core::features::on("crm") && state.apps.iter().any(|a| a.id == "crm"),
         no_mailbox,
         saved,
         page,
