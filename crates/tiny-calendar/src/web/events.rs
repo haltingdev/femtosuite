@@ -68,6 +68,9 @@ struct EventTemplate {
     /// Whom one could invite as well.
     people: Vec<PersonChoice>,
     may_invite: bool,
+    /// A refused invitation, to correct it.
+    invite_open: bool,
+    invite_emails: String,
     /// The person's own invitation, if that is how the event came here.
     invitation: Option<OwnInvitation>,
     invited_by: String,
@@ -161,10 +164,20 @@ pub async fn show(
     Path(id): Path<i64>,
     Query(q): Query<EventQuery>,
 ) -> AppResult<Response> {
-    page(&state, &c, &headers, id, &q, String::new()).await
+    page(&state, &c, &headers, id, &q, String::new(), None).await
 }
 
-async fn page(state: &AppState, c: &CallerExt, headers: &HeaderMap, id: i64, q: &EventQuery, error: String) -> AppResult<Response> {
+/// `invite`: the people ticked and the addresses typed into an invitation
+/// that was refused.
+async fn page(
+    state: &AppState,
+    c: &CallerExt,
+    headers: &HeaderMap,
+    id: i64,
+    q: &EventQuery,
+    error: String,
+    invite: Option<(&HashMap<String, String>, &str)>,
+) -> AppResult<Response> {
     let (tr, zone) = (tr(headers), display_tz(headers));
     let r = reader(state, c).await?;
     let (_, series) = service::series(&r, id).await?;
@@ -178,7 +191,7 @@ async fn page(state: &AppState, c: &CallerExt, headers: &HeaderMap, id: i64, q: 
     let may_invite = event.can_edit && is_member(c);
     let mut except: Vec<i64> = event.guests.iter().filter_map(|g| g.person_id).collect();
     except.extend(r.owner_of(event.calendar_id));
-    let people = if may_invite { people(state, &except, &HashMap::new()).await } else { Vec::new() };
+    let people = if may_invite { people(state, &except, invite.map_or(&HashMap::new(), |(people, _)| people)).await } else { Vec::new() };
     let invited_by = match &event.invitation {
         Some(i) => {
             let users = invitations::users(state).await;
@@ -221,6 +234,8 @@ async fn page(state: &AppState, c: &CallerExt, headers: &HeaderMap, id: i64, q: 
             guests,
             people,
             may_invite,
+            invite_open: invite.is_some(),
+            invite_emails: invite.map(|(_, emails)| emails.to_string()).unwrap_or_default(),
             invitation: event.invitation,
             invited_by,
             booking,
@@ -232,7 +247,7 @@ async fn page(state: &AppState, c: &CallerExt, headers: &HeaderMap, id: i64, q: 
             id,
             occurrence: known.unwrap_or_default().to_string(),
             etag: event.etag,
-            title: e.title,
+            title: if e.title.is_empty() { tr.t("event-untitled") } else { e.title },
             calendar: calendar_label(&tr, &calendar),
             color: calendar.color,
             when,
@@ -359,7 +374,9 @@ pub async fn invite(
         }
         Err(e) => {
             let error = form_error(e, &tr(&headers))?;
-            page(&state, &c, &headers, id, &EventQuery { occurrence: form.occurrence, view: form.view, ..Default::default() }, error).await
+            let typed = form.remove.is_empty().then_some((&form.rest, form.guests.as_str()));
+            let q = EventQuery { occurrence: form.occurrence.clone(), view: form.view.clone(), ..Default::default() };
+            page(&state, &c, &headers, id, &q, error, typed).await
         }
     }
 }
@@ -390,7 +407,8 @@ pub async fn link(
         }
         Err(e) => {
             let error = form_error(e, &tr(&headers))?;
-            page(&state, &c, &headers, id, &EventQuery { occurrence: form.occurrence, view: form.view, ..Default::default() }, error).await
+            let q = EventQuery { occurrence: form.occurrence, view: form.view, ..Default::default() };
+            page(&state, &c, &headers, id, &q, error, None).await
         }
     }
 }
@@ -678,6 +696,7 @@ pub async fn create(State(state): State<AppState>, c: CallerExt, headers: Header
                     event.id,
                     &EventQuery { occurrence: String::new(), view: form.view, ..Default::default() },
                     error,
+                    Some((&form.rest, &form.guests)),
                 )
                 .await
             }
@@ -793,7 +812,8 @@ pub async fn delete(
         Ok(()) => Ok(Redirect::to(&format!("/{}?date={}", view_name(&form.view), urlencode(&form.date))).into_response()),
         Err(e) => {
             let error = form_error(e, &tr(&headers))?;
-            page(&state, &c, &headers, id, &EventQuery { occurrence: form.occurrence, view: form.view, ..Default::default() }, error).await
+            let q = EventQuery { occurrence: form.occurrence, view: form.view, ..Default::default() };
+            page(&state, &c, &headers, id, &q, error, None).await
         }
     }
 }

@@ -49,8 +49,9 @@ pub(super) async fn view_page(
     let page = r.get_page(id).await?;
     let canonical = page_path(page.id, &page.slug);
     if format!("/p/{key}") != canonical {
-        // Old slug or bare id: one canonical URL per page.
-        return Ok(Redirect::permanent(&canonical).into_response());
+        // Old slug or bare id: one canonical URL per page. Not permanent:
+        // browsers remember that, and a page renamed back would loop.
+        return Ok(Redirect::temporary(&canonical).into_response());
     }
     Ok(page_view(&state, &c, &headers, &r, page, None).await?.into_response())
 }
@@ -103,6 +104,7 @@ async fn page_view(
         parent_id: page.parent_id.map(|p| p.to_string()).unwrap_or_default(),
         access,
         trash_blocked,
+        error: String::new(),
     }))
 }
 
@@ -154,8 +156,11 @@ pub(super) async fn set_access(
         Ok(page) => Ok(Redirect::to(&page_path(page.id, &page.slug)).into_response()),
         Err(service::AccessError::App(e)) => Err(e),
         Err(service::AccessError::Code(code, args)) => {
-            let msg = tr(&headers).t_code(code, &args);
-            Ok((StatusCode::UNPROCESSABLE_ENTITY, msg).into_response())
+            let r = reader(&state, &c).await?;
+            let page = r.get_page(id).await?;
+            let mut view = page_view(&state, &c, &headers, &r, page, None).await?;
+            view.0.error = view.0.tr.t_code(code, &args);
+            Ok((StatusCode::UNPROCESSABLE_ENTITY, view).into_response())
         }
     }
 }
@@ -286,7 +291,7 @@ pub(super) async fn new_page(
             is_template: false,
             parent_options: parent_options(&pages, None, q.parent, &tr),
             base_revision_id: 0,
-            cancel_url: "/".into(),
+            cancel_url: q.parent.map(|p| format!("/p/{p}")).unwrap_or_else(|| "/".into()),
             error: String::new(),
             template_options: template_options(&r, &tr, &selected).await?,
             conflict: None,
@@ -349,7 +354,7 @@ pub(super) async fn create_page(
                 is_template: input.is_template,
                 parent_options: parent_options(&pages, None, input.parent_id, &tr),
                 base_revision_id: 0,
-                cancel_url: "/".into(),
+                cancel_url: input.parent_id.map(|p| format!("/p/{p}")).unwrap_or_else(|| "/".into()),
                 error: message,
                 template_options: Vec::new(),
                 conflict: None,
@@ -599,6 +604,7 @@ async fn render_share(r: &Reader, headers: &HeaderMap, id: i64, error: String) -
         path: page_path(page.id, &page.slug),
         title: page.title,
         links,
+        today: today(),
         new_url: String::new(),
         error,
         tr,

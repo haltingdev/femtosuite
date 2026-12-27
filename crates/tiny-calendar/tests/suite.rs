@@ -292,7 +292,7 @@ async fn a_record_shows_only_events_its_reader_may_read() {
     assert!(mine.can_add);
     let next = mine.events[0].clone();
     assert!(next.repeating && !next.over && next.starts_at.as_str() > "2026-12", "the next occurrence, not the first: {next:?}");
-    assert_eq!(next.path, format!("/events/{}", call.id));
+    assert!(next.path.starts_with(&format!("/events/{}?occurrence=20", call.id)), "to that date: {}", next.path);
     assert_eq!(titles(mine), ["Weekly call", "Far off", "Yesterday's talk", "Long ago"]);
 
     // Colleagues who only see that she is busy learn nothing.
@@ -354,7 +354,10 @@ async fn the_search_finds_what_someone_may_read() {
         }
     }
     let hit = mara.search(&SearchParams { q: "jour".into(), ..Default::default() }).await.unwrap().hits.remove(0);
-    assert_eq!((hit.kind.as_str(), hit.path), ("event", format!("/events/{}", event.id)));
+    assert_eq!(hit.kind, "event");
+    assert!(hit.path.starts_with(&format!("/events/{}?occurrence=20", event.id)), "to its next date: {}", hit.path);
+    let (status, page) = w.page(MARA, &hit.path).await;
+    assert!(status == 200 && page.contains("name=\"occurrence\" value=\"20"), "{page}");
     assert!(!hit.snippet[0].text.is_empty(), "says when it is");
 
     // Shared, a private one still isn't found, nor does it take a place.

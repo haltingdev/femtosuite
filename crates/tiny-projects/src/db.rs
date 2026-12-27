@@ -82,13 +82,14 @@ pub async fn list_tasks(pool: &SqlitePool, params: &ListTasksParams) -> Result<V
     qb.build_query_as::<Task>().fetch_all(pool).await
 }
 
-/// Overdue tasks: due date in the past and not done.
-pub async fn list_overdue(pool: &SqlitePool, limit: i64) -> Result<Vec<Task>, sqlx::Error> {
+/// Overdue tasks: due before `today` (`YYYY-MM-DD`) and not done.
+pub async fn list_overdue(pool: &SqlitePool, today: &str, limit: i64) -> Result<Vec<Task>, sqlx::Error> {
     sqlx::query_as(
         "SELECT * FROM tasks
-         WHERE due_date IS NOT NULL AND due_date < date('now') AND status != 'done'
+         WHERE due_date IS NOT NULL AND due_date < ? AND status != 'done'
          ORDER BY due_date LIMIT ?",
     )
+    .bind(today)
     .bind(limit)
     .fetch_all(pool)
     .await
@@ -178,7 +179,7 @@ pub async fn delete_project(pool: &SqlitePool, id: i64) -> Result<(), sqlx::Erro
 
 // ---- Stats ----
 
-pub async fn stats(pool: &SqlitePool) -> Result<Stats, sqlx::Error> {
+pub async fn stats(pool: &SqlitePool, today: &str) -> Result<Stats, sqlx::Error> {
     let projects_active = sqlx::query_scalar("SELECT COUNT(*) FROM projects WHERE status = 'active'").fetch_one(pool).await?;
     let projects_archived = sqlx::query_scalar("SELECT COUNT(*) FROM projects WHERE status = 'archived'").fetch_one(pool).await?;
     let tasks_todo = sqlx::query_scalar("SELECT COUNT(*) FROM tasks WHERE status = 'todo'").fetch_one(pool).await?;
@@ -186,8 +187,9 @@ pub async fn stats(pool: &SqlitePool) -> Result<Stats, sqlx::Error> {
     let tasks_done = sqlx::query_scalar("SELECT COUNT(*) FROM tasks WHERE status = 'done'").fetch_one(pool).await?;
     let tasks_overdue = sqlx::query_scalar(
         "SELECT COUNT(*) FROM tasks
-         WHERE due_date IS NOT NULL AND due_date < date('now') AND status != 'done'",
+         WHERE due_date IS NOT NULL AND due_date < ? AND status != 'done'",
     )
+    .bind(today)
     .fetch_one(pool)
     .await?;
     Ok(Stats { projects_active, projects_archived, tasks_todo, tasks_doing, tasks_done, tasks_overdue })

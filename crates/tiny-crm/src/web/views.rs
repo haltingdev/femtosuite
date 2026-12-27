@@ -11,6 +11,7 @@ pub(super) struct ContactRow {
     pub(super) id: i64,
     pub(super) name: String,
     pub(super) company: String,
+    pub(super) company_id: Option<i64>,
     pub(super) email: String,
     pub(super) phone: String,
     pub(super) tags: Vec<String>,
@@ -27,6 +28,7 @@ impl ContactRow {
             consent: if c.marketing_consent == CONSENT_UNKNOWN { String::new() } else { c.marketing_consent },
             id: c.id,
             name: c.name,
+            company_id: c.company_id,
             company: c.company_name.unwrap_or_default(),
             email: c.email,
             phone: c.phone,
@@ -115,6 +117,7 @@ pub(super) struct DealRow {
     pub(super) id: i64,
     pub(super) title: String,
     pub(super) contact: String,
+    pub(super) contact_id: Option<i64>,
     pub(super) value: String,
     pub(super) stage: String,
     pub(super) tags: Vec<String>,
@@ -128,6 +131,7 @@ impl DealRow {
             id: d.id,
             title: d.title,
             contact: d.contact_name.unwrap_or_default(),
+            contact_id: d.contact_id,
             value: fmt.money(d.value_cents, &d.currency),
             stage: d.stage,
             tags: d.tags,
@@ -172,6 +176,13 @@ impl MessageView {
             (false, _, _) if !m.author_label.trim().is_empty() => m.author_label.clone(),
             (false, _, _) => tr.t("direction-you"),
         };
+        // Our own reasons in the reader's language; a server's answer as it came.
+        let delivery_error = match m.delivery_error.as_str() {
+            crate::mail::outbox::INTERRUPTED => tr.t("delivery-error-interrupted"),
+            crate::mail::outbox::MAILBOX_DELETED => tr.t("delivery-error-mailbox-deleted"),
+            crate::mail::outbox::NO_SMTP_SERVER => tr.t("delivery-error-no-smtp"),
+            _ => m.delivery_error,
+        };
         let delivery_status = if m.delivery_status == "none" { String::new() } else { m.delivery_status.clone() };
         Self {
             id: m.id,
@@ -187,13 +198,13 @@ impl MessageView {
             },
             delivery_label: if delivery_status.is_empty() { String::new() } else { tr.t_enum("delivery", &delivery_status) },
             can_retry: delivery_status == "failed",
-            retry_note: if delivery_status == "queued" && !m.delivery_error.is_empty() {
-                format!("{} · {}", m.delivery_error, tr.t_var("message-delivery-attempts", "count", m.attempts))
+            retry_note: if delivery_status == "queued" && !delivery_error.is_empty() {
+                format!("{} · {}", delivery_error, tr.t_var("message-delivery-attempts", "count", m.attempts))
             } else {
                 String::new()
             },
             delivery_status,
-            delivery_error: m.delivery_error,
+            delivery_error,
             has_raw: m.message_id.is_some() && inbound,
             created_at: fmt.datetime(&m.created_at),
             next: String::new(),

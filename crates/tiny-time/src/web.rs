@@ -297,6 +297,7 @@ async fn render_week(
     // Rows without hours yet are only for projects the person sees:
     // nothing new is booked on the others (`Sight`).
     let offered = |k: &(Option<i64>, Option<i64>)| k.0.is_none_or(|p| names.sees_project(p));
+    let mut copied: Vec<String> = Vec::new();
     if q.copy.is_some() {
         let last = clock::week_bounds(&clock::shift_week(&week, -1).unwrap_or_default());
         if let Some((m, s)) = last {
@@ -304,6 +305,7 @@ async fn render_week(
             for e in db::list_entries(&state.pool, Some(user), &p).await? {
                 if offered(&(e.project_id, e.task_id)) {
                     push((e.project_id, e.task_id));
+                    copied.push(row_key(e.project_id, e.task_id));
                 }
             }
         }
@@ -311,6 +313,14 @@ async fn render_week(
     for a in &q.add {
         if let Some(k) = parse_row_key(a).filter(offered) {
             push(k);
+        }
+    }
+    // Both forms on the page carry these on, so copied rows stay when
+    // another row is added.
+    let mut added: Vec<String> = q.add.iter().filter(|a| parse_row_key(a).is_some_and(|k| offered(&k))).cloned().collect();
+    for key in copied {
+        if !added.contains(&key) {
+            added.push(key);
         }
     }
     let mut rows: Vec<GridRow> = keys
@@ -417,7 +427,7 @@ async fn render_week(
         status: summary.status,
         return_note: summary.return_note,
         add_options: work_options(&names, &tr, None),
-        added: q.add.iter().filter(|a| parse_row_key(a).is_some_and(|k| offered(&k))).cloned().collect(),
+        added,
         timer,
         start_options: work_options(&names, &tr, Some((None, None))),
         service_options: crate::service_types::options(&services, None, tr.t("service-none")),
@@ -576,7 +586,7 @@ fn back_to_week(week: &str) -> Redirect {
     }
 }
 
-async fn start_timer(State(state): State<AppState>, c: CallerExt, headers: HeaderMap, Form(f): Form<StartForm>) -> AppResult<Redirect> {
+async fn start_timer(State(state): State<AppState>, c: CallerExt, headers: HeaderMap, Form(f): Form<StartForm>) -> AppResult<Response> {
     let (project_id, task_id) = parse_row_key(&f.work).unwrap_or((None, None));
     let input = StartTimer {
         description: f.description,
@@ -585,14 +595,28 @@ async fn start_timer(State(state): State<AppState>, c: CallerExt, headers: Heade
         billable: f.billable.is_some(),
         service_id: crate::service_types::parse(&f.service),
     };
-    service::start_timer(&state.pool, &Me::of(caller(&c))?, &sight(&state, &headers), &input).await?;
-    Ok(back_to_week(&f.week))
+    match service::start_timer(&state.pool, &Me::of(caller(&c))?, &sight(&state, &headers), &input).await {
+        // Conflict: one already runs, started in another tab. The week shows it.
+        Ok(_) | Err(AppError::Conflict(_)) => Ok(back_to_week(&f.week).into_response()),
+        Err(e) => week_error(&state, &c, &headers, f.week, e).await,
+    }
 }
 
-async fn stop_timer(State(state): State<AppState>, c: CallerExt, Form(f): Form<WeekForm>) -> AppResult<Redirect> {
+async fn stop_timer(State(state): State<AppState>, c: CallerExt, headers: HeaderMap, Form(f): Form<WeekForm>) -> AppResult<Response> {
     let tz = clock::zone(caller(&c));
-    service::stop_timer(&state.pool, &Me::of(caller(&c))?, &tz).await?;
-    Ok(back_to_week(&f.week))
+    match service::stop_timer(&state.pool, &Me::of(caller(&c))?, &tz).await {
+        // Not found: stopped in another tab. The week shows the entry.
+        Ok(_) | Err(AppError::NotFound(_)) => Ok(back_to_week(&f.week).into_response()),
+        Err(e) => week_error(&state, &c, &headers, f.week, e).await,
+    }
+}
+
+/// The week again, with an error it can explain in place.
+async fn week_error(state: &AppState, c: &CallerExt, headers: &HeaderMap, week: String, e: AppError) -> AppResult<Response> {
+    let Some(msg) = message(headers, &e) else { return Err(e) };
+    let q = WeekQuery { week: Some(week), ..Default::default() };
+    let page = render_week(state, c, headers, &q, HashMap::new(), msg).await?;
+    Ok((StatusCode::UNPROCESSABLE_ENTITY, HtmlTemplate(page)).into_response())
 }
 
 async fn discard_timer(State(state): State<AppState>, c: CallerExt, Form(f): Form<WeekForm>) -> AppResult<Redirect> {
@@ -753,9 +777,10 @@ pub struct EntryForm {
     description: String,
     #[serde(default)]
     work: String,
-    /// A tiny-crm company id, for hours without a project.
+    /// A tiny-crm company id, for hours without a project. Absent when
+    /// the form had no picker (tiny-crm down): the entry keeps its own.
     #[serde(default)]
-    customer: String,
+    customer: Option<String>,
     /// A tiny-orders service type id, empty for none. Absent when the
     /// form had no picker (tiny-orders down): the entry keeps its type.
     #[serde(default)]
@@ -776,7 +801,7 @@ impl EntryForm {
             project_id,
             task_id,
             // A project's hours count for the project's customer.
-            crm_company_id: if project_id.is_none() { self.customer.trim().parse().ok() } else { None },
+            crm_company_id: if project_id.is_none() { self.customer.as_deref().and_then(|c| c.trim().parse().ok()) } else { None },
             billable: self.billable.is_some(),
             service_id: self.service.as_deref().and_then(crate::service_types::parse),
             ..Default::default()
@@ -811,7 +836,7 @@ async fn entry_form(
         nav: Nav::of(me, "entries"),
         work_options,
         customer_options: {
-            let current: Option<i64> = form.customer.trim().parse().ok();
+            let current: Option<i64> = form.customer.as_deref().and_then(|c| c.trim().parse().ok());
             let mut v: Vec<SelectOption> = names
                 .companies
                 .iter()
@@ -819,6 +844,10 @@ async fn entry_form(
                 .collect();
             v.sort_by_key(|o| o.label.to_lowercase());
             if !v.is_empty() {
+                // A customer the list doesn't have (deleted, say) stays chosen.
+                if let Some(id) = current.filter(|_| !v.iter().any(|o| o.selected)) {
+                    v.push(SelectOption { value: id.to_string(), label: format!("#{id}"), selected: true });
+                }
                 v.insert(0, SelectOption { value: String::new(), label: tr.t("entry-customer-none"), selected: current.is_none() });
             }
             v
@@ -843,6 +872,8 @@ fn message(headers: &HeaderMap, e: &AppError) -> Option<String> {
         AppError::BadRequestCode { code, .. } => Some(tr(headers).t(code)),
         // Only a booking on a project asks another app (`Sight`).
         AppError::Unavailable(_) => Some(tr(headers).t("entry-project-unavailable")),
+        // Handlers catch the other conflicts first; what is left is a closed month.
+        AppError::Conflict(_) => Some(tr(headers).t("month-locked")),
         _ => None,
     }
 }
@@ -864,7 +895,7 @@ async fn new_entry(State(state): State<AppState>, c: CallerExt, headers: HeaderM
         end_time: String::new(),
         description: String::new(),
         work: row_key(None, None),
-        customer: String::new(),
+        customer: None,
         service: None,
         billable: Some("on".into()),
     };
@@ -888,6 +919,29 @@ async fn create_entry(State(state): State<AppState>, c: CallerExt, headers: Head
     }
 }
 
+/// Minutes between two clock times; `None` without both.
+fn clock_span(start: &Option<String>, end: &Option<String>) -> Option<i64> {
+    let clock = |t: &Option<String>| t.as_deref().and_then(|t| parse_clock(t).ok());
+    Some(span(clock(start)?, clock(end)?))
+}
+
+/// The length of an entry whose times were changed while the duration
+/// was left as the form showed it: the new span, keeping what the old one
+/// differed by (a break taken off, the timer's rounding). `None`: the form
+/// says it itself.
+fn minutes_after_new_times(stored: &Entry, form: &EntryForm) -> Option<i64> {
+    let same = |a: &Option<String>, b: &str| a.as_deref().unwrap_or("") == b.trim();
+    if form.duration.trim() != format_minutes(stored.minutes)
+        || (same(&stored.start_time, &form.start_time) && same(&stored.end_time, &form.end_time))
+    {
+        return None;
+    }
+    let old = clock_span(&stored.start_time, &stored.end_time)?;
+    let new = clock_span(&Some(form.start_time.clone()), &Some(form.end_time.clone()))?;
+    let kept = new - (old - stored.minutes);
+    Some(if (1..=MAX_MINUTES).contains(&kept) { kept } else { new })
+}
+
 async fn edit_entry(State(state): State<AppState>, c: CallerExt, headers: HeaderMap, Path(id): Path<i64>) -> AppResult<Response> {
     let me = Me::of(caller(&c))?;
     let e = service::entry(&state.pool, &me, id).await?;
@@ -896,12 +950,12 @@ async fn edit_entry(State(state): State<AppState>, c: CallerExt, headers: Header
     }
     let form = EntryForm {
         date: e.date.clone(),
-        duration: if e.start_time.is_some() { String::new() } else { format_minutes(e.minutes) },
+        duration: if clock_span(&e.start_time, &e.end_time) == Some(e.minutes) { String::new() } else { format_minutes(e.minutes) },
         start_time: e.start_time.clone().unwrap_or_default(),
         end_time: e.end_time.clone().unwrap_or_default(),
         description: e.description.clone(),
         work: row_key(e.project_id, e.task_id),
-        customer: e.crm_company_id.map(|c| c.to_string()).unwrap_or_default(),
+        customer: Some(e.crm_company_id.map(|c| c.to_string()).unwrap_or_default()),
         service: Some(e.service_id.map(|s| s.to_string()).unwrap_or_default()),
         billable: e.billable.then(|| "on".to_string()),
     };
@@ -918,13 +972,25 @@ async fn save_entry(
     c: CallerExt,
     headers: HeaderMap,
     Path(id): Path<i64>,
-    Form(form): Form<EntryForm>,
+    Form(mut form): Form<EntryForm>,
 ) -> AppResult<Response> {
     let me = Me::of(caller(&c))?;
-    let mut input = form.input();
-    // Without a picker (tiny-orders down or no types), keep the type.
+    let stored = service::entry(&state.pool, &me, id).await?;
+    // A picker the form didn't have (tiny-orders or tiny-crm down) keeps
+    // what the entry has.
     if form.service.is_none() {
-        input.service_id = crate::db::get_entry(&state.pool, id).await.ok().and_then(|e| e.service_id);
+        form.service = Some(stored.service_id.map(|s| s.to_string()).unwrap_or_default());
+    }
+    if form.customer.is_none() {
+        form.customer = Some(stored.crm_company_id.map(|c| c.to_string()).unwrap_or_default());
+    }
+    let mut input = form.input();
+    input.minutes = minutes_after_new_times(&stored, &form);
+    // Set over the API only; the form doesn't show it.
+    input.crm_contact_id = stored.crm_contact_id;
+    if stored.status != "open" {
+        // Submitted in another tab, for example: the list shows where it stands.
+        return Err(AppError::Conflict("only your own open entries can be changed".into()));
     }
     match service::update(&state.pool, &me, &sight(&state, &headers), id, &input).await {
         Ok(e) => Ok(Redirect::to(&format!("/entries?from={0}&to={0}", e.date)).into_response()),
@@ -953,6 +1019,9 @@ pub struct WeekRow {
     pub person: String,
     pub week: String,
     pub range: String,
+    /// First and last day, for the link to its entries.
+    pub from: String,
+    pub to: String,
     pub total: String,
     pub lines: Vec<(String, String)>,
     /// The reader's own week: shown, but without approve and send back.
@@ -998,6 +1067,8 @@ async fn week_rows(
             own: me.is_own_week(user),
             user_id: user,
             range: format!("{} – {}", fmt.date(&m.to_string()), fmt.date(&s.to_string())),
+            from: m.to_string(),
+            to: s.to_string(),
             week,
             total: format_minutes(entries.iter().map(|e| e.minutes).sum()),
             lines: by_work.into_iter().map(|(k, v)| (k, format_minutes(v))).collect(),

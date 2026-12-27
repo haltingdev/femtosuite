@@ -124,7 +124,7 @@ async fn health(draining: tiny_core::serve::Draining) -> impl axum::response::In
 }
 
 async fn get_stats(State(state): State<AppState>, c: CallerExt) -> AppResult<Json<Stats>> {
-    Ok(Json(reader(&state, &c).await?.stats().await?))
+    Ok(Json(reader(&state, &c).await?.stats(&tiny_core::fmt::Fmt::server_default().today()).await?))
 }
 
 // ---- Projects ----

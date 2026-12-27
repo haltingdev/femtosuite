@@ -96,6 +96,7 @@ event-edit = Termin ändern
 event-untitled = Ohne Titel
 event-changed-meanwhile = Der Termin wurde inzwischen von jemand anderem geändert. Bitte öffne ihn neu und wiederhole deine Änderung, damit die andere nicht verloren geht.
 event-time-required = Der Termin braucht Beginn und Ende, jeweils mit Datum und, wenn er nicht ganztägig ist, mit Uhrzeit.
+event-repeat-end-before-start = Die Serie wäre zu Ende, bevor der erste Termin stattfindet. Wähle einen späteren letzten Tag.
 event-repeat-end-required = Es fehlt die Angabe, an welchem Tag oder nach wie vielen Malen die Serie endet.
 event-move-needs-all = Ein einzelner Termin einer Serie kann nicht in einen anderen Kalender. Ändere die ganze Serie, oder lass den Kalender, wie er ist.
 event-move-exists = Dieser Termin steht schon im anderen Kalender.
@@ -153,7 +154,10 @@ repeats-yearly-every = Alle { $n } Jahre
 repeats-custom = Nach einer Regel aus einem anderen Programm
 repeats-on = { $repeat }: { $days }
 repeats-until = { $repeat }, bis { $date }
-repeats-times = { $repeat }, { $n }-mal
+repeats-times = { $n ->
+    [one] { $repeat }, einmal
+   *[other] { $repeat }, { $n }-mal
+}
 nth-1 = erster { $day }
 nth-2 = zweiter { $day }
 nth-3 = dritter { $day }
@@ -492,6 +496,8 @@ public-declined = Sie haben abgesagt. Bis der Termin vorbei ist, können Sie Ihr
 public-date-accepted = Für { $when } haben Sie zugesagt.
 public-date-maybe = Für { $when } haben Sie „Vielleicht“ geantwortet.
 public-date-declined = Für { $when } haben Sie abgesagt.
+public-closed = Einladung
+public-not-there = Unter dieser Adresse gibt es keine Einladung mehr. Vielleicht wurde der Termin abgesagt, oder in der Adresse fehlt ein Zeichen.
 public-thanks = Vielen Dank, Ihre Antwort ist angekommen.
 public-file = Termin für den eigenen Kalender herunterladen
 

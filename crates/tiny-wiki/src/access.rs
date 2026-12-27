@@ -181,7 +181,7 @@ impl Reader {
 
     pub async fn list_share_links(&self, id: i64) -> AppResult<Vec<ShareLink>> {
         self.check(id)?;
-        Ok(db::list_share_links(&self.pool, id).await?)
+        Ok(db::list_share_links(&self.pool, id, &crate::web::today()).await?)
     }
 
     /// Pages linked by id that the reader sees.

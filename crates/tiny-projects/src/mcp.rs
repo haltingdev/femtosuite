@@ -114,7 +114,7 @@ impl ProjectsMcp {
 
     #[tool(description = "Get an overview of tiny-projects: project and task counts, including overdue tasks")]
     async fn stats(&self, Extension(parts): Extension<Parts>) -> Result<Json<Stats>, ErrorData> {
-        Ok(Json(self.reader(&parts).await?.stats().await.map_err(map_err)?))
+        Ok(Json(self.reader(&parts).await?.stats(&tiny_core::fmt::Fmt::server_default().today()).await.map_err(map_err)?))
     }
 }
 

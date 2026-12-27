@@ -39,6 +39,7 @@ admin-invite-role = Rolle
 admin-invite-role-hint = Ein Gast sieht nur, was für seine Gruppen freigegeben ist.
 admin-table-role = Rolle
 admin-sign-out-everywhere = Überall abmelden
+admin-sign-out-everywhere-confirm = { $email } überall abmelden? Alle Sitzungen enden, und die verbundenen Geräte müssen danach neu eingerichtet werden.
 admin-sign-out-everywhere-title = Alle Sitzungen dieses Benutzers beenden und seine Geräte entfernen
 admin-remove-user = Benutzer entfernen
 admin-remove-user-aria = {$email} entfernen

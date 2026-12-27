@@ -136,6 +136,7 @@ mode-push = Push
 mode-both = Abruf + Push
 
 # Flash-Nachrichten
+sync-failed = Die Synchronisierung hat nicht geklappt. Versuche es in ein paar Minuten noch einmal.
 sync-complete = Sync abgeschlossen: {$created} neu, {$updated} aktualisiert, {$failed} fehlgeschlagen
 
 # Rechnungsseite (ADR 39)
@@ -186,6 +187,7 @@ invoice-new-heading = Neue Rechnung
 invoice-new-intro = Wähl aus, an wen die Rechnung geht. Die Positionen trägst du auf der nächsten Seite ein. Rechnungen zu einer Bestellung startest du in der Bestellung.
 invoice-new-create = Entwurf anlegen
 order-open-invoice = Rechnung öffnen
+invoice-edit-not-draft = Diese Rechnung ist kein Entwurf mehr, weil sie inzwischen ausgestellt wurde. Deine Änderungen wurden nicht gespeichert.
 invoice-notice-saved = Entwurf gespeichert.
 invoice-notice-issued = Rechnung gestellt.
 invoice-notice-paid = Als bezahlt markiert.
@@ -475,6 +477,7 @@ rates-price = Preis
 rates-valid-from = Gültig ab
 rates-used = verwendet
 rates-used-help = Eine Rechnungsposition hat diesen Preis verwendet, deshalb bleibt er. Für einen neuen Preis leg einen ab einem späteren Datum an.
+rates-delete-confirm = Diesen Preis löschen? Neue Rechnungen rechnen dann mit dem nächsten Preis, der passt.
 rates-delete = Preis löschen
 rates-all-customers = Alle Kunden
 rates-no-project = Kein Projekt
@@ -611,6 +614,7 @@ recurring-drafted = { $count ->
     [one] 1 Entwurf angelegt.
    *[other] { $count } Entwürfe angelegt.
 }
+recurring-notice-saved = Die Serie wurde gespeichert.
 recurring-notice-deleted = Die Serie wurde gelöscht; ihre Rechnungen bleiben.
 recurring-schedule = Rhythmus
 recurring-next-heading = Nächster Entwurf

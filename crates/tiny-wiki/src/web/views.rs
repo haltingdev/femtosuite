@@ -217,6 +217,8 @@ pub(crate) struct PageTemplate {
     pub access: AccessView,
     /// Set when the trash just refused the page.
     pub trash_blocked: Option<TrashBlockedView>,
+    /// Why a change to the page was just refused; empty without one.
+    pub error: String,
 }
 
 /// Why the trash refused a page: the subpages in the way that the
@@ -436,6 +438,8 @@ pub(crate) struct ShareTemplate {
     pub title: String,
     pub path: String,
     pub links: Vec<ShareRow>,
+    /// The first day a link can expire on.
+    pub today: String,
     /// The address of the link this request created, shown once.
     pub new_url: String,
     pub error: String,

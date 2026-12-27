@@ -4,6 +4,7 @@
 use std::collections::HashMap;
 
 use jiff::civil::Date;
+use jiff::ToSpan;
 use serde::Deserialize;
 use tiny_calendar_api::*;
 
@@ -69,6 +70,23 @@ fn is_last(d: Date) -> bool {
 
 fn weekday_name(d: Date) -> String {
     super::text::WEEKDAYS[d.weekday().to_monday_zero_offset() as usize].to_ascii_uppercase()
+}
+
+/// The weekdays of a series that moves by some days. If that takes only
+/// some of them into another week, it changes which weeks they fall in, so
+/// with weeks left out in between they stay for the person to choose.
+fn weekdays_moved(on: [bool; 7], by: i32, every: u32) -> [bool; 7] {
+    let to = |i: usize| i as i32 + by;
+    let mut weeks = (0..7).filter(|i| on[*i]).map(|i| to(i).div_euclid(7));
+    let first = weeks.next();
+    if every > 1 && weeks.any(|w| Some(w) != first) {
+        return on;
+    }
+    let mut moved = [false; 7];
+    for i in (0..7).filter(|i| on[*i]) {
+        moved[to(i).rem_euclid(7) as usize] = true;
+    }
+    moved
 }
 
 /// Whom a form invites: a checkbox for each colleague, and addresses with
@@ -146,6 +164,12 @@ impl EventForm {
         }
     }
 
+    /// How many days later the event starts in `new`.
+    fn days_to(&self, new: &EventForm) -> i32 {
+        let day = |f: &EventForm| f.start_date.trim().parse::<Date>().ok();
+        day(self).zip(day(new)).and_then(|(old, new)| old.until(new).ok()).map_or(0, |s| s.get_days())
+    }
+
     /// Everything but the repeat.
     pub fn fields(&self) -> Result<EventFields, ValidationError> {
         let all_day = !self.all_day.is_empty();
@@ -175,7 +199,8 @@ impl EventForm {
     }
 
     /// `start` is the first day, `current` how the event repeats now, and
-    /// `shown` the form the person was given.
+    /// `shown` the form the person was given. What was left alone in it
+    /// moves along when the event goes to another day.
     pub fn repeats(
         &self,
         start: &str,
@@ -186,7 +211,13 @@ impl EventForm {
             let days = f.days().map(|d| !d.is_empty());
             (f.repeat.clone(), f.every.clone(), days, f.ends.clone(), f.until.clone(), f.count.clone())
         };
-        if self.repeat == KEEP || shown.is_some_and(|s| chosen(s) == chosen(self)) {
+        let moved = shown.map_or(0, |s| s.days_to(self));
+        let by_weekday = |f: &EventForm| match f.repeat.as_str() {
+            "weekly" => f.days().iter().any(|d| !d.is_empty()),
+            other => other == MONTHLY_NTH || other == MONTHLY_LAST,
+        };
+        let untouched = shown.is_some_and(|s| chosen(s) == chosen(self));
+        if self.repeat == KEEP || (untouched && (moved == 0 || !by_weekday(self))) {
             return Ok(current.cloned());
         }
         if self.repeat.is_empty() {
@@ -198,8 +229,12 @@ impl EventForm {
         let first = start.get(..10).and_then(|d| d.parse::<Date>().ok());
         let (frequency, days) = match (self.repeat.as_str(), first) {
             ("weekly", _) => {
-                let all = super::text::WEEKDAYS.iter().zip(self.days());
-                ("weekly", all.filter(|(_, on)| !on.is_empty()).map(|(d, _)| d.to_ascii_uppercase()).collect())
+                let mut on = self.days().map(|d| !d.is_empty());
+                if shown.is_some_and(|s| s.days().map(|d| !d.is_empty()) == on) {
+                    on = weekdays_moved(on, moved, every);
+                }
+                let all = super::text::WEEKDAYS.iter().zip(on);
+                ("weekly", all.filter(|(_, on)| *on).map(|(d, _)| d.to_ascii_uppercase()).collect())
             }
             (MONTHLY_NTH, Some(d)) => ("monthly", vec![format!("{}{}", nth(d), weekday_name(d))]),
             (MONTHLY_LAST, Some(d)) => ("monthly", vec![format!("-1{}", weekday_name(d))]),
@@ -208,7 +243,16 @@ impl EventForm {
         let (until, count) = match self.ends.as_str() {
             "until" if self.until.trim().is_empty() => return Err(ValidationError::new("event-repeat-end-required")),
             "count" if self.count.trim().is_empty() => return Err(ValidationError::new("event-repeat-end-required")),
-            "until" => (Some(self.until.trim().to_string()), None),
+            "until" => {
+                let until = self.until.trim();
+                let day = until.parse::<Date>().ok();
+                let same = shown.is_some_and(|s| (&s.ends, &s.until) == (&self.ends, &self.until));
+                let last = day.filter(|_| same).and_then(|d| d.checked_add(moved.days()).ok()).or(day);
+                if last.zip(first).is_some_and(|(last, first)| last < first) {
+                    return Err(ValidationError::new("event-repeat-end-before-start"));
+                }
+                (Some(last.map_or_else(|| until.to_string(), |d| d.to_string())), None)
+            }
             "count" => (None, Some(number(&self.count)?)),
             _ => (None, None),
         };
@@ -250,6 +294,38 @@ mod tests {
             assert_eq!(form.repeat, shown);
             assert_eq!(form.repeats("2026-03-31", Some(&r), None).unwrap(), Some(r));
         }
+    }
+
+    #[test]
+    fn a_series_takes_its_weekdays_along() {
+        let on = |frequency: &str, days: &[&str]| EventRepeat {
+            frequency: frequency.into(),
+            interval: Some(1),
+            days: days.iter().map(|d| d.to_string()).collect(),
+            until: Some("2026-06-30".into()),
+            ..Default::default()
+        };
+        // From Tuesday, 31 March, by some days.
+        let to = |r: &EventRepeat, day: &str| {
+            let shown = EventForm::of(&event(r.clone()));
+            let sent = EventForm { start_date: day.into(), ..shown.clone() };
+            sent.repeats(day, Some(r), Some(&shown)).unwrap().unwrap()
+        };
+        let moved = to(&on("weekly", &["TU"]), "2026-04-02");
+        assert_eq!((moved.days, moved.until.as_deref()), (vec!["TH".to_string()], Some("2026-07-02")));
+        assert_eq!(to(&on("weekly", &["TU", "SU"]), "2026-04-01").days, ["MO", "WE"]);
+        assert_eq!(to(&on("weekly", &["TU"]), "2026-04-07").days, ["TU"]);
+        assert_eq!(to(&on("monthly", &["5TU"]), "2026-04-02").days, ["1TH"]);
+        // Every other week, Sunday would come a week too early or late.
+        let other = EventRepeat { interval: Some(2), ..on("weekly", &["TU", "SU"]) };
+        assert_eq!(to(&other, "2026-04-01").days, ["TU", "SU"]);
+        // Other weekdays chosen: as chosen.
+        let r = on("weekly", &["TU"]);
+        let shown = EventForm::of(&event(r.clone()));
+        let sent = EventForm { start_date: "2026-04-02".into(), fr: "1".into(), th: "1".into(), tu: String::new(), ..shown.clone() };
+        assert_eq!(sent.repeats("2026-04-02", Some(&r), Some(&shown)).unwrap().unwrap().days, ["TH", "FR"]);
+        let early = EventForm { until: "2026-03-01".into(), ..shown.clone() };
+        assert_eq!(early.repeats("2026-03-31", Some(&r), Some(&shown)).unwrap_err().code, "event-repeat-end-before-start");
     }
 
     #[test]

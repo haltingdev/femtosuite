@@ -11,8 +11,8 @@ pub(super) async fn dashboard(
 ) -> AppResult<HtmlTemplate<DashboardTemplate>> {
     let fmt = Fmt::from_headers(&headers);
     let r = reader(&state, &c).await?;
-    let stats = r.stats().await?;
-    let overdue = state.crm.enrich(&r, r.list_overdue(5).await?).await;
+    let stats = r.stats(&fmt.today()).await?;
+    let overdue = state.crm.enrich(&r, r.list_overdue(&fmt.today(), 5).await?).await;
     let overdue = build_task_rows(&state, &r, overdue, "/", &fmt).await?;
     let has_overdue = !overdue.is_empty();
     let crm_up = crm_shown(&state, &r).await;
@@ -114,7 +114,9 @@ pub(super) async fn tasks_page(
     params.validate().map_err(|e| AppError::bad_request(tr(&headers).t_code(e.code, &e.args)))?;
     let r = reader(&state, &c).await?;
     let tasks = state.crm.enrich(&r, r.list_tasks(&params).await?).await;
-    let tasks = build_task_rows(&state, &r, tasks, "/tasks", &fmt).await?;
+    // Back to the same filter after a save or a delete (a checked value).
+    let next = params.status.as_deref().map(|s| format!("/tasks?status={s}")).unwrap_or_else(|| "/tasks".into());
+    let tasks = build_task_rows(&state, &r, tasks, &next, &fmt).await?;
     let crm_up = crm_shown(&state, &r).await;
-    Ok(HtmlTemplate(TasksTemplate { tr: tr(&headers), tasks, crm_up, status_filter: params.status.clone().unwrap_or_default() }))
+    Ok(HtmlTemplate(TasksTemplate { tr: tr(&headers), tasks, crm_up, next, status_filter: params.status.clone().unwrap_or_default() }))
 }

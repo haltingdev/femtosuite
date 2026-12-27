@@ -128,22 +128,26 @@ pub(super) async fn save_task_edit(
         r.crm_links(Some(&task), parse_optional_id(&input.crm_contact_id), parse_optional_id(&input.crm_deal_id))?;
 
     let in_modal = is_htmx(&headers);
-    if let Err(e) = update.validate() {
-        let form = build_task_edit_form(&state, &r, &tr, &task, &next, in_modal, tr.t_code(e.code, &e.args)).await?;
-        // Re-render with the submitted values so the user doesn't lose input.
-        let mut form = form;
-        form.title = update.title.clone();
-        form.notes = update.notes.clone();
-        form.due_date = update.due_date.clone().unwrap_or_default();
-        return Ok(if in_modal {
-            HtmlTemplate(TaskEditModalTemplate { tr, form }).into_response()
-        } else {
-            HtmlTemplate(TaskEditPageTemplate { tr, form }).into_response()
-        });
-    }
-    if !r.sees_task_in(update.project_id) {
-        let key = if update.project_id.is_none() { "task-project-required" } else { "task-project-not-found" };
-        let form = build_task_edit_form(&state, &r, &tr, &task, &next, in_modal, tr.t(key)).await?;
+    let error = match update.validate() {
+        Err(e) => Some(tr.t_code(e.code, &e.args)),
+        Ok(()) if r.sees_task_in(update.project_id) => None,
+        Ok(()) if update.project_id.is_none() => Some(tr.t("task-project-required")),
+        Ok(()) => Some(tr.t("task-project-not-found")),
+    };
+    if let Some(error) = error {
+        // Re-render with everything the user entered.
+        let draft = Task {
+            title: update.title,
+            project_id: update.project_id,
+            status: update.status,
+            priority: update.priority,
+            due_date: update.due_date,
+            notes: update.notes,
+            crm_contact_id: update.crm_contact_id,
+            crm_deal_id: update.crm_deal_id,
+            ..task
+        };
+        let form = build_task_edit_form(&state, &r, &tr, &draft, &next, in_modal, error).await?;
         return Ok(if in_modal {
             HtmlTemplate(TaskEditModalTemplate { tr, form }).into_response()
         } else {
@@ -275,9 +279,15 @@ pub(super) async fn save_project_edit(
     let in_modal = is_htmx(&headers);
     if let Err(e) = budget.and_then(|_| update.validate()) {
         let companies = crm_companies(&state).await;
-        let mut form = build_project_edit_form(&tr, &project, &companies, &next, in_modal, tr.t_code(e.code, &e.args));
-        form.name = update.name.clone();
-        form.description = update.description.clone();
+        // Re-render with everything the user entered.
+        let draft = Project {
+            name: update.name,
+            description: update.description,
+            status: update.status,
+            crm_company_id: update.crm_company_id,
+            ..project
+        };
+        let mut form = build_project_edit_form(&tr, &draft, &companies, &next, in_modal, tr.t_code(e.code, &e.args));
         form.budget = input.budget.clone();
         return Ok(if in_modal {
             HtmlTemplate(ProjectEditModalTemplate { tr, form }).into_response()

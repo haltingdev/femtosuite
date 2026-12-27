@@ -22,11 +22,11 @@
 </form>
 <a class="button is-small is-light" href="/bank/{{ r.id }}/split">{{ tr.t("bank-split") }}</a>
 {% if r.assigned %}{% call undo(tr, r) %}{% endif %}
-<form method="post" action="/bank/{{ r.id }}/set-aside"><button class="button is-small is-light" type="submit" hx-post="/bank/{{ r.id }}/set-aside" hx-confirm="{{ tr.t("bank-set-aside-confirm") }}">{{ tr.t("bank-set-aside") }}</button></form>
+<form method="post" action="/bank/{{ r.id }}/set-aside"><button class="button is-small is-light" type="submit" hx-post="/bank/{{ r.id }}/set-aside" hx-target="body" hx-confirm="{{ tr.t("bank-set-aside-confirm") }}">{{ tr.t("bank-set-aside") }}</button></form>
 {% endmacro %}
 
 {% macro undo(tr, r) %}
-<form method="post" action="/bank/{{ r.id }}/undo"><button class="button is-small is-light" type="submit" hx-post="/bank/{{ r.id }}/undo" hx-confirm="{{ tr.t("bank-undo-confirm") }}">{{ tr.t("bank-undo") }}</button></form>
+<form method="post" action="/bank/{{ r.id }}/undo"><button class="button is-small is-light" type="submit" hx-post="/bank/{{ r.id }}/undo" hx-target="body" hx-confirm="{{ tr.t("bank-undo-confirm") }}">{{ tr.t("bank-undo") }}</button></form>
 {% endmacro %}
 
 {% macro other(tr, r) %}

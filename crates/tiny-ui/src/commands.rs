@@ -475,8 +475,13 @@ pub async fn command_pick(headers: HeaderMap, Query(query): Query<PickQuery>) ->
     let mut picks = Vec::new();
     if q.chars().count() >= 2 && tiny_core::search::fts_query(&q).is_some() {
         if let Some(source) = tiny_core::config::suite_apps().into_iter().find(|a| a.id == arg.app) {
-            // The search has no kind filter; ask for more and keep the kind.
-            let url = format!("{}/api/v1/search?q={}&limit=50", source.url, tiny_core::web::urlencode(&q));
+            // The kind is checked again below: an app may not know the filter.
+            let url = format!(
+                "{}/api/v1/search?q={}&kinds={}&limit=50",
+                source.url,
+                tiny_core::web::urlencode(&q),
+                tiny_core::web::urlencode(&arg.kind)
+            );
             let token = tiny_core::web::session_token(&headers);
             if let Some(r) = crate::search::get_json::<SearchResponse>(url, token.as_deref()).await {
                 picks = r

@@ -48,7 +48,8 @@ From ADR 36 and the code (`crates/tiny-files/src/api.rs`, `service.rs`,
   - `Content-Security-Policy: default-src 'none'; img-src 'self';
     style-src 'unsafe-inline'; object-src 'self'; sandbox`;
   - `ETag` = the SHA-256;
-  - `Cache-Control: private, max-age=3600`.
+  - `Cache-Control: private, no-cache` with an `ETag`, so a new version
+    shows at once and an unchanged file is answered with 304.
 - **No HTTP Range support:** the whole blob is streamed. Video and audio
   can't be scrubbed without it, and large PDFs can't load in parts.
 - Caddy sets `X-Frame-Options: DENY` for every app (`deploy/Caddyfile`).

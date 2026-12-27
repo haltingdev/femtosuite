@@ -29,6 +29,7 @@ fn next_or(next: &Option<String>, default: &str) -> String {
 fn new_project_form(
     tr: &Tr,
     draft: &CreateProject,
+    status: &str,
     companies: &[(i64, String)],
     next: &str,
     in_modal: bool,
@@ -38,7 +39,7 @@ fn new_project_form(
         id: 0,
         name: draft.name.clone(),
         description: draft.description.clone(),
-        status: PROJECT_STATUSES[0].to_string(),
+        status: status.to_string(),
         created_at: String::new(),
         group_ids: Vec::new(),
         crm_company_id: draft.crm_company_id,
@@ -62,7 +63,7 @@ pub(super) async fn new_project(
     let in_modal = is_htmx(&headers);
     let companies = crm_companies(&state).await;
     let draft = CreateProject { name: title_of(&query), ..CreateProject::default() };
-    let form = new_project_form(&tr, &draft, &companies, &next_or(&query.next, "/projects"), in_modal, String::new());
+    let form = new_project_form(&tr, &draft, PROJECT_STATUSES[0], &companies, &next_or(&query.next, "/projects"), in_modal, String::new());
     Ok(if in_modal {
         HtmlTemplate(ProjectEditModalTemplate { tr, form }).into_response()
     } else {
@@ -87,9 +88,17 @@ pub(super) async fn create_project_web(
         crm_company_id: parse_customer(&input.customer).flatten(),
         budget_minutes: budget.clone().ok().flatten(),
     };
-    if let Err(e) = budget.and_then(|_| create.validate()) {
+    // Creating always starts as active; another status follows as a change.
+    let with_status = UpdateProject {
+        name: create.name.clone(),
+        description: create.description.clone(),
+        status: input.status.clone(),
+        crm_company_id: create.crm_company_id,
+        budget_minutes: create.budget_minutes,
+    };
+    if let Err(e) = budget.and_then(|_| create.validate()).and_then(|()| with_status.validate()) {
         let companies = crm_companies(&state).await;
-        let mut form = new_project_form(&tr, &create, &companies, &next, in_modal, tr.t_code(e.code, &e.args));
+        let mut form = new_project_form(&tr, &create, &input.status, &companies, &next, in_modal, tr.t_code(e.code, &e.args));
         form.budget = input.budget.clone();
         return Ok(if in_modal {
             HtmlTemplate(ProjectEditModalTemplate { tr, form }).into_response()
@@ -97,7 +106,10 @@ pub(super) async fn create_project_web(
             HtmlTemplate(ProjectEditPageTemplate { tr, form }).into_response()
         });
     }
-    db::create_project(&state.pool, &create).await?;
+    let project = db::create_project(&state.pool, &create).await?;
+    if project.status != with_status.status {
+        db::update_project(&state.pool, project.id, &with_status).await?;
+    }
     Ok(redirect_response(&headers, &next))
 }
 

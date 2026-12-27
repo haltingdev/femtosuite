@@ -85,8 +85,26 @@
     start = now;
   }
 
+  // An event that ends at midnight doesn't take up the day that begins
+  // then, so as an all-day event it ends the day before.
+  var cut = false;
+  function endDay(days) {
+    var end = Date.parse(field.end_date.value + "T00:00Z");
+    if (!isNaN(end)) field.end_date.value = new Date(end + days * 864e5).toISOString().slice(0, 10);
+  }
+  function midnight() {
+    if (field.all_day.checked) {
+      cut = field.end_time.value === "00:00" && field.end_date.value > field.start_date.value;
+      if (cut) endDay(-1);
+    } else if (cut) {
+      cut = false;
+      endDay(1);
+    }
+  }
+
   form.addEventListener("change", function (e) {
     if (e.target === field.start_date || e.target === field.start_time) follow();
+    if (e.target === field.all_day) midnight();
     if (e.target === field.all_day) start = at("start");
     update();
   });

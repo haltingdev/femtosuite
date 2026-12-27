@@ -48,15 +48,17 @@ pub(super) async fn contacts_page(
     let tag = q.tag.unwrap_or_default().trim().to_string();
     // An unknown value filters nothing, as in the ticket list.
     let consent = q.consent.filter(|c| CONSENT_STATUSES.contains(&c.as_str())).unwrap_or_default();
+    let next = with_filters("/contacts", &[("tag", &tag), ("consent", &consent)]);
     let contacts = db::list_contacts_filtered(&state.pool, Some(&tag), Some(&consent))
         .await?
         .into_iter()
-        .map(|c| ContactRow::from_contact(c, "/contacts"))
+        .map(|c| ContactRow::from_contact(c, &next))
         .collect();
     Ok(HtmlTemplate(ContactsTemplate {
         contacts,
         consent_filter: consent_options(&tr, &consent, true),
         filtered: !tag.is_empty() || !consent.is_empty(),
+        next,
         tag,
         tr,
     }))
@@ -169,9 +171,10 @@ pub(super) async fn deals_page(
 ) -> AppResult<HtmlTemplate<DealsTemplate>> {
     let fmt = Fmt::from_headers(&headers);
     let tag = q.tag.unwrap_or_default().trim().to_string();
+    let next = with_filters("/deals", &[("tag", &tag)]);
     let deals =
-        db::list_deals_with_contact(&state.pool, Some(&tag)).await?.into_iter().map(|d| DealRow::from_deal(d, "/deals", &fmt)).collect();
-    Ok(HtmlTemplate(DealsTemplate { tr: tr(&headers), deals, tag }))
+        db::list_deals_with_contact(&state.pool, Some(&tag)).await?.into_iter().map(|d| DealRow::from_deal(d, &next, &fmt)).collect();
+    Ok(HtmlTemplate(DealsTemplate { tr: tr(&headers), deals, tag, next }))
 }
 
 #[derive(Deserialize)]
@@ -223,16 +226,33 @@ pub(super) async fn tickets_page(
     }));
     let tag_filter = tag_filter_options(&state, &crate::viewer(&caller), tag, &tr).await?;
     let filtered = priority.is_some() || category_id.is_some() || tag.is_some() || by_priority;
+    // The list as it is filtered now, and the same filters for the mailbox tabs.
+    let category = category_id.map(|c| c.to_string()).unwrap_or_default();
+    let list_url = |mailbox: &str| {
+        with_filters(
+            "/tickets",
+            &[
+                ("mailbox", mailbox),
+                ("category", &category),
+                ("priority", priority.unwrap_or("")),
+                ("tag", tag.unwrap_or("")),
+                ("sort", if by_priority { "priority" } else { "" }),
+            ],
+        )
+    };
+    let next = list_url(&mailbox_filter);
     let tickets = db::list_tickets_where(&state.pool, &crate::viewer(&caller), &ticket_filter)
         .await?
         .into_iter()
-        .map(|t| TicketRow::from_ticket(t, "/tickets", &fmt, &tr))
+        .map(|t| TicketRow::from_ticket(t, &next, &fmt, &tr))
         .collect();
     let mailboxes = db::list_visible_mailboxes(&state.pool, &crate::viewer(&caller)).await?;
     let mut mailbox_tabs = Vec::new();
     if !mailboxes.is_empty() {
-        mailbox_tabs.extend(mailboxes.into_iter().map(|m| FilterTab { value: m.id.to_string(), label: m.name }));
-        mailbox_tabs.push(FilterTab { value: TICKETS_WITHOUT_MAILBOX.to_string(), label: tr.t("tickets-mailbox-none") });
+        let tab = |value: String, label: String| MailboxTab { href: list_url(&value), current: mailbox_filter == value, label };
+        mailbox_tabs.push(tab(String::new(), tr.t("tickets-mailbox-all")));
+        mailbox_tabs.extend(mailboxes.into_iter().map(|m| tab(m.id.to_string(), m.name)));
+        mailbox_tabs.push(tab(TICKETS_WITHOUT_MAILBOX.to_string(), tr.t("tickets-mailbox-none")));
     }
     Ok(HtmlTemplate(TicketsTemplate {
         tr,
@@ -244,6 +264,7 @@ pub(super) async fn tickets_page(
         tag_filter,
         sort_options,
         filtered,
+        next,
     }))
 }
 
@@ -395,10 +416,8 @@ pub(super) async fn companies_page(
 ) -> AppResult<HtmlTemplate<CompaniesTemplate>> {
     let fmt = Fmt::from_headers(&headers);
     let tag = q.tag.unwrap_or_default().trim().to_string();
-    let companies = db::list_companies_tagged(&state.pool, Some(&tag))
-        .await?
-        .into_iter()
-        .map(|c| CompanyRow::from_company(c, "/companies", &fmt))
-        .collect();
-    Ok(HtmlTemplate(CompaniesTemplate { tr: tr(&headers), companies, tag }))
+    let next = with_filters("/companies", &[("tag", &tag)]);
+    let companies =
+        db::list_companies_tagged(&state.pool, Some(&tag)).await?.into_iter().map(|c| CompanyRow::from_company(c, &next, &fmt)).collect();
+    Ok(HtmlTemplate(CompaniesTemplate { tr: tr(&headers), companies, tag, next }))
 }

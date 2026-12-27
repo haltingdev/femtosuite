@@ -25,6 +25,7 @@ use tiny_core::access::Viewer;
 use tiny_core::error::{AppError, AppResult};
 use tiny_core::fmt::Fmt;
 use tiny_core::search::{self, SearchHit, SearchParams, SnippetPart};
+use tiny_core::web::urlencode;
 use tiny_ical::{Details, Moment, Series, When, Zone};
 
 use crate::convert::{ical_err, stamp, time_of};
@@ -358,6 +359,7 @@ impl Reader {
             if let Ok((_, e)) = next(&row, Timestamp::now(), zone) {
                 let day = if e.time.all_day { fmt.date(&e.time.start) } else { fmt.datetime(&e.starts_at) };
                 let gap = if hit.snippet.is_empty() { "" } else { " · " };
+                hit.path = e.path;
                 hit.snippet.insert(0, SnippetPart { text: format!("{day}{gap}"), hit: false });
             }
         }
@@ -821,6 +823,8 @@ fn next(row: &EventRow, now: Timestamp, zone: &TimeZone) -> AppResult<(Timestamp
     if found.is_none() {
         found = series.occurrences(before, now, zone).map_err(ical_err)?.into_iter().last();
     }
+    // The address leads to the date that is shown, not to the first one.
+    let at = found.as_ref().filter(|_| series.is_repeating()).map(|o| urlencode(&o.id.to_string()));
     let (when, title, location) = match found {
         Some(o) => (o.when, o.details.title.clone(), o.details.location.clone()),
         None => (series.when().map_err(ical_err)?, series.details().title, series.details().location),
@@ -834,7 +838,7 @@ fn next(row: &EventRow, now: Timestamp, zone: &TimeZone) -> AppResult<(Timestamp
         over: end < now,
         time: time_of(&when),
         starts_at: stamp(start),
-        path: format!("/events/{}", row.id),
+        path: format!("/events/{}{}", row.id, at.map(|at| format!("?occurrence={at}")).unwrap_or_default()),
     };
     Ok((start, event))
 }

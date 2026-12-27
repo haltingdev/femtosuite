@@ -193,7 +193,7 @@ pub struct Stored {
 }
 
 /// Like [`receive`]; other short text fields before the files (like
-/// `return_to`) are collected into `fields`.
+/// `return_to`) are collected into `fields`, and `folder_id` too.
 pub async fn receive_with_fields(
     state: &AppState,
     mut form: Multipart,
@@ -211,6 +211,7 @@ pub async fn receive_with_fields(
         match field.name().unwrap_or_default() {
             "folder_id" => {
                 let text = text_field(field).await?;
+                fields.push(("folder_id".into(), text.clone()));
                 folder_id = match text.trim() {
                     "" => None,
                     v => {

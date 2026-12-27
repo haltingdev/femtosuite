@@ -250,7 +250,7 @@ struct RedeemTemplate {
 async fn redeem_confirm(headers: HeaderMap, Query(q): Query<RedeemQuery>) -> Response {
     let token = q.token.unwrap_or_default();
     if token.trim().is_empty() {
-        return Redirect::to("/login?error=invalid+or+expired+link%2Fcode").into_response();
+        return Redirect::to("/login?error=link-invalid").into_response();
     }
     HtmlTemplate(RedeemTemplate { tr: tr(&headers), token, next: q.next.unwrap_or_default() }).into_response()
 }
@@ -289,7 +289,11 @@ async fn redeem_code(State(state): State<AppState>, headers: HeaderMap, Form(for
 async fn finish_redeem(state: &AppState, input: RedeemInput, next: Option<String>) -> Response {
     match service::redeem(state, &input).await {
         Ok(result) => signed_in(state, &result.token, result.next, next),
-        Err(e) => Redirect::to(&format!("/login?error={}", error_param(&e))).into_response(),
+        Err(e) => {
+            // Where the person was going comes along to the next link.
+            let next = next.filter(|n| !n.is_empty()).map(|n| format!("&next={}", urlencode(&n))).unwrap_or_default();
+            Redirect::to(&format!("/login?error={}{next}", error_param(&e))).into_response()
+        }
     }
 }
 
@@ -347,6 +351,11 @@ struct AdminTemplate {
     roles: Vec<String>,
     /// The roles this admin may grant with an invitation (ADR 59).
     invite_roles: Vec<String>,
+    /// What a refused invitation had typed; the form is then open.
+    invite_open: bool,
+    invite_email: String,
+    invite_name: String,
+    invite_role: String,
 }
 
 /// Admin pages require an admin session cookie; everyone else is sent
@@ -397,6 +406,10 @@ fn admin_template(
         invite_locales,
         roles: tiny_auth_api::ROLES.iter().map(|r| r.to_string()).collect(),
         invite_roles: service::grantable_roles(admin).iter().map(|r| r.to_string()).collect(),
+        invite_open: false,
+        invite_email: String::new(),
+        invite_name: String::new(),
+        invite_role: tiny_auth_api::ROLE_MEMBER.to_string(),
     }
 }
 
@@ -461,9 +474,6 @@ async fn admin_invite(State(state): State<AppState>, headers: HeaderMap, Form(fo
     };
     let email = form.email.trim().to_lowercase();
     let name = form.name.unwrap_or_default();
-    if !tiny_auth_api::is_plausible_email(&email) {
-        return redirect_response(&headers, "/admin?error=invite-email-invalid");
-    }
     let role = match form.role.trim() {
         "" => tiny_auth_api::ROLE_MEMBER,
         role => role,
@@ -473,6 +483,9 @@ async fn admin_invite(State(state): State<AppState>, headers: HeaderMap, Form(fo
     let mail_locale = Locale::supported(form.locale.trim())
         .or_else(|| admin.locale.as_deref().and_then(Locale::supported))
         .unwrap_or_else(|| resolve_locale(&headers));
+    if !tiny_auth_api::is_plausible_email(&email) {
+        return invite_refused(&state, &headers, &admin, (&email, &name, role, mail_locale), "invite-email-invalid").await;
+    }
     match service::invite(&state, &admin, &email, &name, role, mail_locale).await {
         Ok(Some(mail)) if state.mailer.is_dev() => {
             // Dev mode: render the page with the mail contents inline.
@@ -492,8 +505,28 @@ async fn admin_invite(State(state): State<AppState>, headers: HeaderMap, Form(fo
             HtmlTemplate(t).into_response()
         }
         Ok(_) => redirect_response(&headers, &format!("/admin?invited={}", urlencode(&email))),
-        Err(e) => redirect_response(&headers, &format!("/admin?error={}", error_param(&e))),
+        Err(e) => invite_refused(&state, &headers, &admin, (&email, &name, role, mail_locale), &error_param(&e)).await,
     }
+}
+
+/// The admin page with the invitation as it was typed (email, name, role,
+/// mail language) and why it was refused.
+async fn invite_refused(
+    state: &AppState,
+    headers: &HeaderMap,
+    admin: &tiny_auth_api::User,
+    (email, name, role, locale): (&str, &str, &str, Locale),
+    code: &str,
+) -> Response {
+    let tr = tr(headers);
+    let error = error_text(&tr, code);
+    let users = load_users(state, &admin.email, &Fmt::from_headers(headers)).await;
+    let mut t = admin_template(admin, users, None, Some(error), tr, locale.tag());
+    t.invite_open = true;
+    t.invite_email = email.to_string();
+    t.invite_name = name.to_string();
+    t.invite_role = role.to_string();
+    (StatusCode::UNPROCESSABLE_ENTITY, HtmlTemplate(t)).into_response()
 }
 
 #[derive(Deserialize)]

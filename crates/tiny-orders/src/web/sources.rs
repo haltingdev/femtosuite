@@ -78,7 +78,9 @@ pub(super) struct SourceFormView {
 /// request's Host header.
 pub(super) fn ingest_url(headers: &HeaderMap, id: i64) -> String {
     let host = headers.get(axum::http::header::HOST).and_then(|v| v.to_str().ok()).unwrap_or("127.0.0.1:3002");
-    format!("http://{host}/api/v1/sources/{id}/ingest")
+    // Set by the proxy in front (ADR 23).
+    let https = headers.get("x-forwarded-proto").and_then(|v| v.to_str().ok()) == Some("https");
+    format!("{}://{host}/api/v1/sources/{id}/ingest", if https { "https" } else { "http" })
 }
 
 pub(super) fn blank_source_form(action: &str, next: &str, in_modal: bool, tr: &Tr) -> SourceFormView {
@@ -387,17 +389,6 @@ pub(super) async fn sync_source_web(
 ) -> AppResult<Response> {
     crate::require_capability(&caller, "orders.sources.manage")?;
     let source = db::get_source(&state.pool, id).await?;
-    match external::sync_source(&state.pool, &state.crm, state.internal_hosts, &source).await {
-        Ok(report) => Ok(redirect_response(
-            &headers,
-            &format!("/sources?created={}&updated={}&failed={}", report.created, report.updated, report.errors.len()),
-        )),
-        Err(e) => {
-            let msg = match &e {
-                AppError::BadRequest(m) => m.clone(),
-                other => format!("{other:?}"),
-            };
-            Ok(redirect_response(&headers, &format!("/sources?error={}", urlencode(&msg))))
-        }
-    }
+    let result = external::sync_source(&state.pool, &state.crm, state.internal_hosts, &source).await;
+    Ok(redirect_response(&headers, &super::actions::after_sync("/sources", result, &tr(&headers))))
 }

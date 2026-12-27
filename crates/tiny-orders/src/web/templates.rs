@@ -8,6 +8,8 @@ use super::*;
 #[template(path = "dashboard.html")]
 pub(super) struct DashboardTemplate {
     pub(super) tr: Tr,
+    pub(super) can_issue: bool,
+    pub(super) can_manage_sources: bool,
     pub(super) stats: Stats,
     /// Per-currency totals, pre-formatted (ADR 15: currencies are
     /// never summed together).
@@ -23,6 +25,8 @@ pub(super) struct DashboardTemplate {
 #[template(path = "orders.html")]
 pub(super) struct OrdersTemplate {
     pub(super) tr: Tr,
+    /// `orders.invoices.issue`: the button that makes an invoice.
+    pub(super) can_issue: bool,
     pub(super) orders: Vec<OrderRow>,
     pub(super) has_orders: bool,
     pub(super) flash: FlashView,

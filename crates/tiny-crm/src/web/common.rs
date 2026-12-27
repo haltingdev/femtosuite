@@ -85,6 +85,18 @@ pub(super) async fn modal_close() -> &'static str {
     ""
 }
 
+/// `path` with the filters that are set, to come back to the same list
+/// after a form or a delete.
+pub(super) fn with_filters(path: &str, filters: &[(&str, &str)]) -> String {
+    let query: Vec<String> =
+        filters.iter().filter(|(_, v)| !v.is_empty()).map(|(k, v)| format!("{k}={}", tiny_core::web::urlencode(v))).collect();
+    if query.is_empty() {
+        path.to_string()
+    } else {
+        format!("{path}?{}", query.join("&"))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

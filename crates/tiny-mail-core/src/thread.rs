@@ -115,12 +115,19 @@ fn is_attribution(t: &str) -> bool {
 }
 
 /// Attribution wrapped over two lines ("On … Ann <a@b>" / "wrote:"),
-/// or an Outlook header block ("From: …" + "Sent: …").
+/// or an Outlook header block ("From: …" + "Sent: …"). The German form
+/// needs the whole word "schrieb" and the colon at the end: "Am Montag …"
+/// followed by "… geschrieben" is a customer's own sentence.
 fn is_attribution_split(t: &str, next: Option<&str>) -> bool {
     let Some(next) = next else { return false };
     let lower = t.to_lowercase();
     let next_lower = next.to_lowercase();
-    ((lower.starts_with("on ") && next_lower.ends_with("wrote:")) || (lower.starts_with("am ") && next_lower.contains("schrieb")))
+    let wrote = |s: &str| s.split_whitespace().any(|w| w.trim_end_matches(':') == "schrieb");
+    let german = lower.starts_with("am ")
+        && next_lower.ends_with(':')
+        && (wrote(&next_lower) || next_lower.ends_with("geschrieben:") || (wrote(&lower) && next_lower.contains('@')));
+    (lower.starts_with("on ") && next_lower.ends_with("wrote:"))
+        || german
         || ((lower.starts_with("from:") || lower.starts_with("von:"))
             && (next_lower.starts_with("sent:")
                 || next_lower.starts_with("gesendet:")
@@ -173,6 +180,15 @@ mod tests {
         assert_eq!(strip_quotes(de), "Danke!");
         let wrapped = "Ok.\nOn Mon, 1 Dec 2026 at 10:00, Support Team <support@example.com>\nwrote:\n> x";
         assert_eq!(strip_quotes(wrapped), "Ok.");
+        for wrapped in [
+            "Ok.\nAm 01.12.2026 um 10:00 Uhr\nschrieb Support <support@example.com>:\n> x",
+            "Ok.\nAm Di., 1. Dez. 2026 um 10:00 Uhr schrieb Support Team <\nsupport@example.com>:\n> x",
+            "Ok.\nAm 01.12.2026 um 10:00 Uhr hat Support\n<support@example.com> geschrieben:\n> x",
+        ] {
+            assert_eq!(strip_quotes(wrapped), "Ok.");
+        }
+        let own_words = "Hallo,\n\nAm Montag habe ich die Ware bestellt\nund euch geschrieben, aber keine Antwort bekommen.";
+        assert_eq!(strip_quotes(own_words), own_words);
         let outlook = "Fine.\n\nFrom: Support <support@example.com>\nSent: Monday, 1 December 2026 10:00\nSubject: Re: x";
         assert_eq!(strip_quotes(outlook), "Fine.");
         let inline = "> question?\nanswer";

@@ -213,9 +213,11 @@ mailbox-reconnect = Connect again
 
 manage-heading = Manage
 give-heading = Give to someone else
+give-confirm = Hand over the address? The current password stops working at once.
 give-text = The address keeps its mail, so whoever gets it can read what is already there. The current password stops working at once.
 give-button = Give
 reset-heading = Reset the password
+reset-confirm = Reset the password? The current one stops working on all of the person’s devices at once.
 reset-text = The current password stops working at once. The person gets a mail and sets a new one, which you won't learn.
 reset-button = Reset password
 delete-heading = Delete

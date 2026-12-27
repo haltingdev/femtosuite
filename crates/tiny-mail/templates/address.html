@@ -52,7 +52,7 @@
   <div class="mail-check">
     <div class="mail-check-head"><h3>{{ tr.t("give-heading") }}</h3></div>
     <p class="mail-prose mb-3">{{ tr.t("give-text") }}</p>
-    <form method="post" action="/addresses/{{ address }}/give" class="mail-inline">
+    <form method="post" action="/addresses/{{ address }}/give" class="mail-inline"{% if has_password %} data-confirm="{{ tr.t("give-confirm") }}"{% endif %}>
       <div class="select"><select name="holder" required aria-label="{{ tr.t("field-holder") }}">
         <option value="">{{ tr.t("provider-choose") }}</option>
         {% for h in holders %}<option value="{{ h.value }}">{{ h.label }}</option>{% endfor %}
@@ -64,7 +64,7 @@
   <div class="mail-check">
     <div class="mail-check-head"><h3>{{ tr.t("reset-heading") }}</h3></div>
     <p class="mail-prose mb-3">{{ tr.t("reset-text") }}</p>
-    <form method="post" action="/addresses/{{ address }}/reset"><button type="submit" class="button">{{ tr.t("reset-button") }}</button></form>
+    <form method="post" action="/addresses/{{ address }}/reset" data-confirm="{{ tr.t("reset-confirm") }}"><button type="submit" class="button">{{ tr.t("reset-button") }}</button></form>
   </div>
   {% endif %}
   <div class="mail-check">

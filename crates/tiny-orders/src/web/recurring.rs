@@ -113,6 +113,7 @@ pub(super) async fn recurring_page(
     let notice = match (q.drafted, q.notice.as_str()) {
         (Some(n), _) => tr.t_var("recurring-drafted", "count", n),
         (_, "deleted") => tr.t("recurring-notice-deleted"),
+        (_, "saved") => tr.t("recurring-notice-saved"),
         _ => String::new(),
     };
     Ok(HtmlTemplate(RecurringListTemplate { can_issue: crate::can_issue(&caller), rows, notice, tr }).into_response())
@@ -289,7 +290,7 @@ pub(super) async fn save_recurring_web(
     };
     let input = UpdateRecurring { name: f.name.clone(), interval, timing: f.timing.clone(), start_date, paused: f.paused.is_some() };
     match crate::recurring::update(&state, id, &input, &by).await {
-        Ok(_) => Ok(Redirect::to("/recurring").into_response()),
+        Ok(_) => Ok(Redirect::to("/recurring?notice=saved").into_response()),
         Err(e) => {
             let msg = invalid(e, &tr(&headers))?;
             form_page(&state, &headers, Some(&current), 0, f.name, &input.interval, &f.timing, input.start_date.clone(), input.paused, msg)

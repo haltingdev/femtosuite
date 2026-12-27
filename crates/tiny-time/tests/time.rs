@@ -356,3 +356,38 @@ async fn reports_and_mcp_tools() {
     let (_, ole) = w.get(OLE, "/entries?from=2026-12-14&to=2026-12-20").await;
     assert!(!ole.contains("name=\"user\"") && !ole.contains("Workshop"));
 }
+
+/// The form shows a duration that the clock times don't say themselves,
+/// and keeps what it has no field for.
+#[tokio::test]
+async fn saving_the_entry_form_keeps_a_break_and_the_customer() {
+    let w = World::start("entry-form").await;
+    let entry = json!({"date": "2026-12-08", "start_time": "9:00", "end_time": "17:00", "minutes": 450, "crm_company_id": 5});
+    let (s, e) = w.send(MARA, Method::POST, "/api/v1/entries", entry).await;
+    assert_eq!((s, e["minutes"].as_i64()), (200, Some(450)), "{e}");
+    let path = format!("/entries/{}/edit", e["id"]);
+    let (_, page) = w.get(MARA, &path).await;
+    assert!(page.contains("value=\"7:30\""), "{page}");
+
+    let form = |end: &'static str| {
+        [("date", "2026-12-08"), ("start_time", "09:00"), ("end_time", end), ("duration", "7:30"), ("description", "Fair")]
+    };
+    for (end, minutes) in [("17:00", 450), ("18:00", 510)] {
+        let (s, body) = w.form(MARA, &path, &form(end), false).await;
+        assert_eq!(s, 303, "{body}");
+        let saved = w.json(MARA, "/api/v1/entries").await[0].clone();
+        assert_eq!((saved["minutes"].as_i64(), saved["crm_company_id"].as_i64()), (Some(minutes), Some(5)), "{saved}");
+        w.send(
+            MARA,
+            Method::PUT,
+            &format!("/api/v1/entries/{}", e["id"]),
+            json!({"date": "2026-12-08", "start_time": "9:00", "end_time": "17:00", "minutes": 450, "crm_company_id": 5}),
+        )
+        .await;
+    }
+
+    // Stopped or started in another tab: back to the week, no error page.
+    assert_eq!(w.form(MARA, "/timer/stop", &[("week", "2026-W50")], false).await.0, 303);
+    assert_eq!(w.form(MARA, "/timer/start", &[("week", "2026-W50"), ("work", "p-t-")], false).await.0, 303);
+    assert_eq!(w.form(MARA, "/timer/start", &[("week", "2026-W50"), ("work", "p-t-")], false).await.0, 303);
+}

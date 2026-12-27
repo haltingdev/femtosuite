@@ -275,7 +275,8 @@ fn order_draft(order: &Order, lines: &[OrderLine], input: &CreateInvoice, due: S
             })
             .collect(),
     };
-    let day = order.ordered_at.get(..10).map(str::to_string);
+    // The day in the invoice time zone, as for the invoice's own date.
+    let day = crate::clock::date_of(&order.ordered_at).map(|d| d.to_string()).or_else(|| order.ordered_at.get(..10).map(str::to_string));
     InvoiceDraft {
         crm_company_id: input.crm_company_id,
         crm_contact_id: input.crm_contact_id.or(order.crm_contact_id),

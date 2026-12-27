@@ -61,7 +61,7 @@ pub async fn lang_picker(locale: Locale) -> Response {
     let mut has_settings = false;
     for app in tiny_core::config::suite_apps() {
         if app.id == "auth" {
-            if tiny_core::availability::is_available(&app.public_url).await {
+            if tiny_core::availability::is_available(&app.url).await {
                 settings_url = format!("{}/settings", app.public_url);
                 has_settings = true;
             }

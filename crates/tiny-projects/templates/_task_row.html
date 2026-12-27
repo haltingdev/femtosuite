@@ -1,5 +1,7 @@
 <tr id="task-row-{{ task.id }}">
-  <td>{{ task.title }}</td>
+  <td><a href="/tasks/{{ task.id }}/edit?edit={{ task.next }}"
+         hx-get="/tasks/{{ task.id }}/edit?edit={{ task.next }}"
+         hx-target="#modal-container" hx-swap="innerHTML">{{ task.title }}</a></td>
   <td>{{ task.project }}</td>
   <td><span class="tag is-{{ task.priority }}">{{ tr.t_enum("priority", task.priority) }}</span></td>
   <td class="suite-data">{{ task.due }}</td>

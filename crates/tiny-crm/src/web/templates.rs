@@ -117,6 +117,8 @@ pub(super) struct ContactsTemplate {
     /// The marketing consent filter (GET form).
     pub(super) consent_filter: Vec<SelectOption>,
     pub(super) filtered: bool,
+    /// This list with its filters, to come back to.
+    pub(super) next: String,
 }
 
 /// A contact on the company page.
@@ -177,6 +179,8 @@ pub(super) struct DealsTemplate {
     pub(super) deals: Vec<DealRow>,
     /// The tag the list is filtered by, empty for all.
     pub(super) tag: String,
+    /// This list with its filters, to come back to.
+    pub(super) next: String,
 }
 
 #[derive(Template)]
@@ -185,7 +189,7 @@ pub(super) struct TicketsTemplate {
     pub(super) tr: Tr,
     pub(super) tickets: Vec<TicketRow>,
     /// Mailbox filter tabs; empty when there are no mailboxes.
-    pub(super) mailbox_tabs: Vec<FilterTab>,
+    pub(super) mailbox_tabs: Vec<MailboxTab>,
     pub(super) mailbox_filter: String,
     /// The category and priority filter pickers (GET form).
     pub(super) category_filter: Vec<SelectOption>,
@@ -196,6 +200,8 @@ pub(super) struct TicketsTemplate {
     pub(super) sort_options: Vec<SelectOption>,
     /// Some filter beyond the mailbox is set (shows "clear").
     pub(super) filtered: bool,
+    /// This list with its filters, to come back to.
+    pub(super) next: String,
 }
 
 /// One line of a ticket's history, ready to show.
@@ -258,6 +264,8 @@ pub(super) struct CompaniesTemplate {
     pub(super) companies: Vec<CompanyRow>,
     /// The tag the list is filtered by, empty for all.
     pub(super) tag: String,
+    /// This list with its filters, to come back to.
+    pub(super) next: String,
 }
 
 /// Shared context for the ticket edit modal / page / form partial.
@@ -454,4 +462,11 @@ pub(super) struct CompanyEditModalTemplate {
 pub(super) struct CompanyEditPageTemplate {
     pub(super) tr: Tr,
     pub(super) form: CompanyEditForm,
+}
+
+/// A mailbox tab above the ticket list; its link keeps the other filters.
+pub(super) struct MailboxTab {
+    pub(super) href: String,
+    pub(super) label: String,
+    pub(super) current: bool,
 }

@@ -267,6 +267,30 @@ async fn content(State(state): State<AppState>, c: CallerExt, Path(id): Path<i64
     content_response(&state, &file, false).await
 }
 
+/// A file keeps its address when it gets a new version, so browsers ask
+/// each time whether their copy is current ([`not_modified`]).
+const REVALIDATE: &str = "private, no-cache";
+
+/// Answers 304 without the content when the browser's copy
+/// (`If-None-Match`) is the one it would get. The handler has run by then,
+/// so access is checked every time.
+pub async fn not_modified(req: axum::extract::Request, next: axum::middleware::Next) -> Response {
+    let known = req.headers().get(header::IF_NONE_MATCH).cloned();
+    let resp = next.run(req).await;
+    let (Some(known), Some(etag)) = (known, resp.headers().get(header::ETAG)) else { return resp };
+    let same = known.to_str().is_ok_and(|k| k.split(',').any(|t| t.trim().trim_start_matches("W/").as_bytes() == etag.as_bytes()));
+    if resp.status() != StatusCode::OK || !same {
+        return resp;
+    }
+    let mut out = StatusCode::NOT_MODIFIED.into_response();
+    for name in [header::ETAG, header::CACHE_CONTROL] {
+        if let Some(v) = resp.headers().get(&name) {
+            out.headers_mut().insert(name, v.clone());
+        }
+    }
+    out
+}
+
 /// The file's content. `inline` shows images and PDFs in the browser;
 /// anything else is always a download. Never sniffed by the browser,
 /// and a strict CSP so nothing in it can run.
@@ -295,7 +319,7 @@ pub async fn content_response(state: &AppState, file: &FileMeta, inline: bool) -
         header::CONTENT_SECURITY_POLICY,
         HeaderValue::from_static("default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; object-src 'self'; sandbox"),
     );
-    h.insert(header::CACHE_CONTROL, HeaderValue::from_static("private, max-age=3600"));
+    h.insert(header::CACHE_CONTROL, HeaderValue::from_static(REVALIDATE));
     h.insert(header::ETAG, HeaderValue::from_str(&format!("\"{}\"", file.sha256)).unwrap());
     Ok(resp)
 }
@@ -319,7 +343,7 @@ pub async fn thumbnail_response(state: &AppState, file: &FileMeta) -> AppResult<
     h.insert(header::CONTENT_TYPE, HeaderValue::from_static("image/jpeg"));
     h.insert("x-content-type-options", HeaderValue::from_static("nosniff"));
     h.insert(header::CONTENT_SECURITY_POLICY, HeaderValue::from_static("default-src 'none'; sandbox"));
-    h.insert(header::CACHE_CONTROL, HeaderValue::from_static("private, max-age=86400"));
+    h.insert(header::CACHE_CONTROL, HeaderValue::from_static(REVALIDATE));
     h.insert(header::ETAG, HeaderValue::from_str(&format!("\"t-{}\"", file.sha256)).unwrap());
     Ok(resp)
 }

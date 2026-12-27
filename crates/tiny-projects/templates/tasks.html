@@ -14,8 +14,8 @@
     </nav>
     <span class="suite-panel-meta">{{ tasks.len() }}</span>
     <div class="suite-panel-actions">
-      <a class="button is-small is-link" href="/tasks/new?next=/tasks"
-         hx-get="/tasks/new?next=/tasks" hx-target="#modal-container" hx-swap="innerHTML"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-plus"/></svg>{{ tr.t("task-add") }}</a>
+      <a class="button is-small is-link" href="/tasks/new?next={{ next }}"
+         hx-get="/tasks/new?next={{ next }}" hx-target="#modal-container" hx-swap="innerHTML"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-plus"/></svg>{{ tr.t("task-add") }}</a>
     </div>
   </header>
   {% if tasks.is_empty() %}

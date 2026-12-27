@@ -1,5 +1,7 @@
 //! Database queries for tiny-wiki. Pool setup lives in `tiny_core::db`.
 
+use std::collections::HashSet;
+
 use sqlx::{Sqlite, SqlitePool, Transaction};
 use tiny_wiki_api::*;
 
@@ -77,13 +79,19 @@ pub async fn pages_by_titles(pool: &SqlitePool, titles: &[String]) -> Result<Vec
     if titles.is_empty() {
         return Ok(Vec::new());
     }
-    let marks = vec!["?"; titles.len()].join(",");
-    let sql = format!("SELECT {SUMMARY_COLS} FROM pages WHERE deleted_at IS NULL AND lower(trim(title)) IN ({marks}) ORDER BY id");
-    let mut q = sqlx::query_as(sqlx::AssertSqlSafe(sql));
-    for t in titles {
-        q = q.bind(t.trim().to_lowercase());
-    }
-    q.fetch_all(pool).await
+    let wanted: HashSet<String> = titles.iter().map(|t| title_key(t)).collect();
+    let mut pages: Vec<PageSummary> =
+        sqlx::query_as(sqlx::AssertSqlSafe(format!("SELECT {SUMMARY_COLS} FROM pages WHERE deleted_at IS NULL ORDER BY id")))
+            .fetch_all(pool)
+            .await?;
+    pages.retain(|p| wanted.contains(&title_key(&p.title)));
+    Ok(pages)
+}
+
+/// How titles are compared, as link targets store them. In Rust, because
+/// SQLite's `lower` leaves "Ü" as it is.
+fn title_key(title: &str) -> String {
+    title.trim().to_lowercase()
 }
 
 pub async fn children(pool: &SqlitePool, id: i64) -> Result<Vec<PageSummary>, sqlx::Error> {
@@ -488,15 +496,20 @@ pub async fn backlinks(pool: &SqlitePool, target: &str, title_key: Option<&str>)
 /// linking page (title as the link key stores it, lowercase). The
 /// caller counts only the linking pages the reader may see.
 pub async fn missing_page_links(pool: &SqlitePool) -> Result<Vec<(String, i64)>, sqlx::Error> {
-    sqlx::query_as(
+    let mut links: Vec<(String, i64)> = sqlx::query_as(
         "SELECT DISTINCT substr(l.target, 12) AS title, l.page_id
          FROM links l JOIN pages src ON src.id = l.page_id AND src.deleted_at IS NULL
          WHERE l.target LIKE 'wiki:title:%'
-           AND NOT EXISTS (SELECT 1 FROM pages p WHERE p.deleted_at IS NULL AND lower(trim(p.title)) = substr(l.target, 12))
          ORDER BY title",
     )
     .fetch_all(pool)
-    .await
+    .await?;
+    if !links.is_empty() {
+        let titles: Vec<String> = sqlx::query_scalar("SELECT title FROM pages WHERE deleted_at IS NULL").fetch_all(pool).await?;
+        let titles: HashSet<String> = titles.iter().map(|t| title_key(t)).collect();
+        links.retain(|(title, _)| !titles.contains(title));
+    }
+    Ok(links)
 }
 
 // ---- Access (plan permissions.md step 3) ----
@@ -557,11 +570,14 @@ pub async fn hash_plain_share_tokens(pool: &SqlitePool) -> Result<usize, sqlx::E
     Ok(plain.len())
 }
 
-pub async fn list_share_links(pool: &SqlitePool, page_id: i64) -> Result<Vec<ShareLink>, sqlx::Error> {
+/// A page's links that work on `today` (`YYYY-MM-DD`), as [`shared_page`]
+/// decides it.
+pub async fn list_share_links(pool: &SqlitePool, page_id: i64, today: &str) -> Result<Vec<ShareLink>, sqlx::Error> {
     sqlx::query_as(sqlx::AssertSqlSafe(format!(
-        "SELECT {SHARE_COLS} FROM share_links WHERE page_id = ? AND revoked_at IS NULL ORDER BY id DESC"
+        "SELECT {SHARE_COLS} FROM share_links WHERE page_id = ? AND revoked_at IS NULL AND (expires_on IS NULL OR expires_on >= ?) ORDER BY id DESC"
     )))
     .bind(page_id)
+    .bind(today)
     .fetch_all(pool)
     .await
 }

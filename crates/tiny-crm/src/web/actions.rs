@@ -19,7 +19,9 @@ pub(super) async fn add_message(
     if is_htmx(&headers) {
         let fmt = Fmt::from_headers(&headers);
         let tr = tr(&headers);
-        Ok(HtmlTemplate(MessageTemplate { tr: tr.clone(), message: MessageView::from_message(message, &fmt, &tr) }).into_response())
+        let mut view = MessageView::from_message(message, &fmt, &tr);
+        view.next = format!("/tickets/{id}");
+        Ok(HtmlTemplate(MessageTemplate { tr, message: view }).into_response())
     } else {
         Ok(Redirect::to(&format!("/tickets/{id}")).into_response())
     }

@@ -4,7 +4,11 @@ use super::*;
 
 // ---- Pages ----
 
-pub(super) async fn dashboard(State(state): State<AppState>, headers: HeaderMap) -> AppResult<HtmlTemplate<DashboardTemplate>> {
+pub(super) async fn dashboard(
+    State(state): State<AppState>,
+    caller: crate::CallerExt,
+    headers: HeaderMap,
+) -> AppResult<HtmlTemplate<DashboardTemplate>> {
     let fmt = Fmt::from_headers(&headers);
     let tr = tr(&headers);
     let stats = db::stats(&state.pool).await?;
@@ -18,7 +22,18 @@ pub(super) async fn dashboard(State(state): State<AppState>, headers: HeaderMap)
     let outstanding_lines: Vec<String> = stats.outstanding.iter().map(|a| fmt.money(a.cents, &a.currency)).collect();
     let has_revenue = !revenue_lines.is_empty();
     let has_outstanding = !outstanding_lines.is_empty();
-    Ok(HtmlTemplate(DashboardTemplate { tr, stats, revenue_lines, has_revenue, outstanding_lines, has_outstanding, recent, has_recent }))
+    Ok(HtmlTemplate(DashboardTemplate {
+        can_issue: crate::can_issue(&caller),
+        can_manage_sources: caller.as_ref().is_some_and(|c| c.0.can("orders.sources.manage")),
+        tr,
+        stats,
+        revenue_lines,
+        has_revenue,
+        outstanding_lines,
+        has_outstanding,
+        recent,
+        has_recent,
+    }))
 }
 
 pub(super) async fn orders_page(
@@ -37,6 +52,7 @@ pub(super) async fn orders_page(
     let has_fetch_sources = db::list_sources(&state.pool).await?.iter().any(|s| s.enabled && s.can_fetch());
     let can_manage_sources = caller.as_ref().is_some_and(|c| c.0.can("orders.sources.manage"));
     Ok(HtmlTemplate(OrdersTemplate {
+        can_issue: crate::can_issue(&caller),
         tr: tr.clone(),
         orders: rows,
         has_orders,

@@ -69,6 +69,7 @@ status-billed = Abgerechnet
 timer-start = Timer starten
 timer-stop = Stoppen
 timer-discard = Verwerfen
+timer-discard-confirm = Laufenden Timer verwerfen? Die Zeit seit dem Start geht verloren.
 timer-running-since = Läuft seit { $time }
 timer-description-placeholder = Woran arbeitest du?
 
@@ -152,6 +153,7 @@ month-close = Monat abschließen
 month-close-hint = Sperrt Stunden und Abwesenheiten des Monats und bewahrt diese Abrechnung auf.
 month-close-force = Trotzdem abschließen, ohne die noch nicht zählenden Stunden
 month-reopen = Monat wieder öffnen
+entry-delete-confirm = Diesen Eintrag löschen? Er lässt sich nicht wiederherstellen.
 month-locked = Dieser Monat ist abgeschlossen. Ein Admin muss ihn erst wieder öffnen.
 
 statement-model = Vergütung

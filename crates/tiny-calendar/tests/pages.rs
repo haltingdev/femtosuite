@@ -253,3 +253,32 @@ async fn pages_are_translated_and_labelled() {
         assert_eq!(tiny_ui::a11y::labels_without_for(&page), Vec::<String>::new(), "{path}");
     }
 }
+
+#[tokio::test]
+async fn a_weekly_event_moves_to_another_weekday() {
+    let w = World::start("weekday").await;
+    // 30 June 2026 is a Tuesday.
+    let weekly = [("mo", "1"), ("ends", "until"), ("until", "2026-06-29")];
+    assert_eq!(w.send(MARA, "/events", &form(TEAM, &weekly)).await.0, 303);
+    let on_11 = [("scope", "all"), ("occurrence", "2026-05-11T09:00:00"), ("start_date", "2026-05-13"), ("end_date", "2026-05-13")];
+    let (status, page) = w.send(MARA, "/events/1/edit", &form(&form(TEAM, &weekly), &on_11)).await;
+    assert_eq!(status, 303, "{page}");
+    let days = ["Team 2026-05-06T09:00:00", "Team 2026-05-13T09:00:00", "Team 2026-05-20T09:00:00", "Team 2026-05-27T09:00:00"];
+    assert_eq!(may(&w).await, days);
+    let repeat = w.client(MARA).get_event(1).await.unwrap().event.repeat.unwrap();
+    assert_eq!((repeat.days, repeat.until.as_deref()), (vec!["WE".to_string()], Some("2026-07-01")));
+
+    // A series that would end before it starts is explained on the form.
+    let early = form(&weekly, &[("until", "2026-05-01")]);
+    let (status, page) = w.send(MARA, "/events", &form(TEAM, &early)).await;
+    assert!(status == 422 && page.contains("would end before its first event"), "{status} {page}");
+}
+
+#[tokio::test]
+async fn a_refused_invitation_keeps_what_was_typed() {
+    let w = World::start("invite-typed").await;
+    assert_eq!(w.send(MARA, "/events", TEAM).await.0, 303);
+    let (status, page) = w.send(MARA, "/events/1/guests", &[("guests", "anna@example.org, nonsense")]).await;
+    assert_eq!(status, 422);
+    assert!(page.contains("value=\"anna@example.org, nonsense\"") && page.contains("class=\"cal-invite\" open"), "{page}");
+}

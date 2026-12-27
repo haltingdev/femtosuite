@@ -24,7 +24,7 @@
 {% if form.merge_options.is_empty() %}
 <p class="has-text-grey is-size-7">{{ tr.t("tag-merge-none") }}</p>
 {% else %}
-<form method="post" action="{{ form.merge_action }}"
+<form method="post" action="{{ form.merge_action }}" data-confirm="{{ tr.t("tag-merge-confirm") }}"
       {% if form.in_modal %}hx-post="{{ form.merge_action }}" hx-target="#modal-container" hx-swap="innerHTML"{% endif %}>
   <div class="field">
     <label class="label" for="merge-into">{{ tr.t("tag-merge-into") }}</label>

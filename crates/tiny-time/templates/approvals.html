@@ -9,7 +9,7 @@
     <header><strong>{{ w.person }}</strong> <span class="time-muted">{{ w.range }}</span> <span class="time-week-total">{{ w.total }}</span></header>
     <ul class="time-week-lines">{% for (label, minutes) in w.lines %}<li><span>{{ label }}</span><span class="time-num">{{ minutes }}</span></li>{% endfor %}</ul>
     <div class="time-week-actions">
-      <a class="button is-small is-white" href="/entries?user={{ w.user_id }}&amp;status=submitted">{{ tr.t("approvals-details") }}</a>
+      <a class="button is-small is-white" href="/entries?user={{ w.user_id }}&amp;status=submitted&amp;from={{ w.from }}&amp;to={{ w.to }}">{{ tr.t("approvals-details") }}</a>
       {% if w.own %}
       <span class="time-muted">{{ tr.t("approvals-own") }}</span>
       {% else %}

@@ -14,6 +14,7 @@ use tiny_core::error::{AppError, AppResult};
 use tiny_core::fmt::display_tz;
 use tiny_core::i18n::Tr;
 
+use super::booking::ClosedTemplate;
 use super::events::answer_label;
 use super::{form_error, form_status, reader, text, HtmlTemplate};
 use crate::i18n::tr;
@@ -198,6 +199,17 @@ pub struct PublicQuery {
     occurrence: String,
 }
 
+/// What someone outside reads instead of the page.
+fn refusal(tr: Tr, e: AppError) -> AppResult<Response> {
+    let (status, text) = match e {
+        AppError::NotFound(_) => (StatusCode::NOT_FOUND, tr.t("public-not-there")),
+        AppError::BadRequestCode { .. } => (StatusCode::BAD_REQUEST, e.localized(&tr)),
+        other => return Err(other),
+    };
+    let title = tr.t("public-closed");
+    Ok((status, PRIVATE, HtmlTemplate(ClosedTemplate { tr, title, text })).into_response())
+}
+
 /// Looking changes nothing, since mail servers open links to check them.
 pub async fn public(
     State(state): State<AppState>,
@@ -206,7 +218,10 @@ pub async fn public(
     Query(q): Query<PublicQuery>,
 ) -> AppResult<Response> {
     let tr = tr(&headers);
-    let found = invitations::by_token(&state, &token).await?;
+    let found = match invitations::by_token(&state, &token).await {
+        Ok(found) => found,
+        Err(e) => return refusal(tr, e),
+    };
     let all_day = found.invitation.event.time.all_day;
     let zone = found.zone;
     let again = found.again.unwrap_or_default();
@@ -225,14 +240,25 @@ pub async fn public(
     Ok((PRIVATE, HtmlTemplate(PublicTemplate { tr, i, token, zone: name, over: found.over, thanks, again })).into_response())
 }
 
-pub async fn answer_public(State(state): State<AppState>, Path(token): Path<String>, Form(form): Form<AnswerForm>) -> AppResult<Response> {
-    let date = invitations::answer_by_token(&state, &token, &form.answer, form.date()).await?;
+pub async fn answer_public(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(token): Path<String>,
+    Form(form): Form<AnswerForm>,
+) -> AppResult<Response> {
+    let date = match invitations::answer_by_token(&state, &token, &form.answer, form.date()).await {
+        Ok(date) => date,
+        Err(e) => return refusal(tr(&headers), e),
+    };
     let date = date.map(|at| format!("&occurrence={at}")).unwrap_or_default();
     Ok((PRIVATE, Redirect::to(&format!("{}{token}?done=1{date}", invitations::PREFIX))).into_response())
 }
 
-pub async fn file(State(state): State<AppState>, Path(token): Path<String>) -> AppResult<Response> {
-    let found = invitations::by_token(&state, &token).await?;
+pub async fn file(State(state): State<AppState>, headers: HeaderMap, Path(token): Path<String>) -> AppResult<Response> {
+    let found = match invitations::by_token(&state, &token).await {
+        Ok(found) => found,
+        Err(e) => return refusal(tr(&headers), e),
+    };
     let head =
         [(header::CONTENT_TYPE, "text/calendar; charset=utf-8"), (header::CONTENT_DISPOSITION, "attachment; filename=\"event.ics\"")];
     Ok((PRIVATE, head, found.series.to_ics()).into_response())

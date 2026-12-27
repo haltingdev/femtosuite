@@ -287,10 +287,30 @@
 
     // Template picker: changing the select loads the template.
     document.querySelectorAll("form[data-autosubmit] select").forEach(function (s) {
+      var loaded = s.value;
       s.addEventListener("change", function () {
         var editor = document.querySelector("form.wiki-editor");
-        if (editor && editor.dataset.dirty === "1" && !window.confirm(editor.getAttribute("data-unsaved"))) return;
-        if (editor) editor.dataset.dirty = "";
+        if (editor && editor.dataset.dirty === "1" && !window.confirm(editor.getAttribute("data-unsaved"))) {
+          s.value = loaded;
+          return;
+        }
+        if (editor) {
+          editor.dataset.dirty = "";
+          // Title and parent come along as they are now, not as the page loaded.
+          [["title", "title"], ["parent", "parent_id"]].forEach(function (names) {
+            var now = editor.elements[names[1]];
+            if (!now) return;
+            var field = s.form.elements[names[0]];
+            if (!field) {
+              field = document.createElement("input");
+              field.type = "hidden";
+              field.name = names[0];
+              s.form.appendChild(field);
+            }
+            field.value = now.value;
+            field.disabled = !now.value;
+          });
+        }
         s.form.submit();
       });
     });
@@ -330,7 +350,7 @@
       body.setRangeText(text, start, end, "end");
       if (selectFrom !== undefined) body.setSelectionRange(start + selectFrom, start + selectTo);
       body.focus();
-      body.dispatchEvent(new Event("input"));
+      body.dispatchEvent(new Event("input", { bubbles: true }));
     }
     toolbar.querySelectorAll("button").forEach(function (b) {
       b.addEventListener("click", function () {

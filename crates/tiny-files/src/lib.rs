@@ -199,6 +199,7 @@ pub fn app_with_auth(state: AppState, auth: tiny_auth_client::AuthClient) -> Rou
         .nest("/api/v1", api::router(&state.limits))
         .nest_service("/mcp", mcp_service)
         .merge(tiny_ui::suite_routes())
+        .layer(axum::middleware::from_fn(api::not_modified))
         // The attachments panel on the other apps' record pages posts
         // uploads and removals straight here (ADR 45): those routes
         // take the suite apps' origins, everything else only this

@@ -8,8 +8,8 @@
     <h2 class="suite-panel-title" id="list-title">{{ tr.t("deals-all") }}</h2>
     <span class="suite-panel-meta">{{ deals.len() }}</span>
     <div class="suite-panel-actions">
-      <a class="button is-small is-link" href="/deals/new?next=/deals"
-         hx-get="/deals/new?next=/deals" hx-target="#modal-container" hx-swap="innerHTML"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-plus"/></svg>{{ tr.t("deal-add") }}</a>
+      <a class="button is-small is-link" href="/deals/new?next={{ next|urlencode }}"
+         hx-get="/deals/new?next={{ next|urlencode }}" hx-target="#modal-container" hx-swap="innerHTML"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-plus"/></svg>{{ tr.t("deal-add") }}</a>
     </div>
   </header>
   {% if !tag.is_empty() %}<p class="suite-panel-body suite-filter-note">{{ tr.t_var("tag-filtered", "tag", tag.as_str()) }} · <a href="/deals">{{ tr.t("button-clear-filter") }}</a></p>{% endif %}
@@ -25,14 +25,16 @@
         {% for deal in deals %}
         <tr id="deal-row-{{ deal.id }}">
           <td class="suite-data has-text-grey is-hidden-mobile">#{{ deal.id }}</td>
-          <td>{{ deal.title }}{% if !deal.tags.is_empty() %}<div class="suite-row-tags">{% for t in deal.tags %}<a class="tag is-rounded" href="/deals?tag={{ t|urlencode }}">{{ t }}</a> {% endfor %}</div>{% endif %}</td>
-          <td>{{ deal.contact }}</td>
+          <td><a href="/deals/{{ deal.id }}/edit?edit={{ deal.next|urlencode }}"
+               hx-get="/deals/{{ deal.id }}/edit?edit={{ deal.next|urlencode }}"
+               hx-target="#modal-container" hx-swap="innerHTML">{{ deal.title }}</a>{% if !deal.tags.is_empty() %}<div class="suite-row-tags">{% for t in deal.tags %}<a class="tag is-rounded" href="/deals?tag={{ t|urlencode }}">{{ t }}</a> {% endfor %}</div>{% endif %}</td>
+          <td>{% if let Some(id) = deal.contact_id %}<a href="/contacts/{{ id }}">{{ deal.contact }}</a>{% endif %}</td>
           <td class="suite-data">{{ deal.value }}</td>
           <td><span class="tag is-{{ deal.stage }}">{{ tr.t_enum("status", deal.stage) }}</span></td>
           <td class="has-text-grey is-size-7 is-hidden-mobile">{{ deal.created_at }}</td>
           <td class="actions-cell">
-            <a class="button is-small is-light" href="/deals/{{ deal.id }}/edit?edit={{ deal.next }}"
-               hx-get="/deals/{{ deal.id }}/edit?edit={{ deal.next }}"
+            <a class="button is-small is-light" href="/deals/{{ deal.id }}/edit?edit={{ deal.next|urlencode }}"
+               hx-get="/deals/{{ deal.id }}/edit?edit={{ deal.next|urlencode }}"
                hx-target="#modal-container" hx-swap="innerHTML" title="{{ tr.t_var("button-edit-named", "name", deal.title.as_str()) }}" aria-label="{{ tr.t_var("button-edit-named", "name", deal.title.as_str()) }}"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-edit"/></svg></a>
             <form method="post" action="/web/deals/{{ deal.id }}/delete" class="inline-form">
               <input type="hidden" name="next" value="{{ deal.next }}">

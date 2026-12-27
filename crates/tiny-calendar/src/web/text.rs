@@ -120,7 +120,10 @@ pub fn repeat(tr: &Tr, r: &EventRepeat) -> String {
     if let Some(d) = r.until.as_deref().and_then(|d| d.parse::<Date>().ok()) {
         text = tr.t_code("repeats-until", &args(&[("repeat", text), ("date", day_long(tr, d))]));
     } else if let Some(n) = r.count {
-        text = tr.t_code("repeats-times", &args(&[("repeat", text), ("n", n.to_string())]));
+        let mut args = tiny_core::i18n::FluentArgs::new();
+        args.set("repeat", text);
+        args.set("n", n);
+        text = tr.t_args("repeats-times", Some(&args));
     }
     text
 }
