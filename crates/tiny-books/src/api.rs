@@ -14,12 +14,15 @@ use tiny_core::health::HealthResponse;
 use tiny_core::search::{SearchParams, SearchResponse};
 
 use crate::access::{Person, Reader};
-use crate::i18n::tr_en;
-use crate::{db, handover, service, AppState};
+use crate::i18n::{tr_en, validation_err};
+use crate::{bank, db, handover, service, AppState};
 
 /// The most one upload may carry in all. Files are read one by one, so
 /// this much is never in memory at once.
 pub const UPLOAD_BODY_BYTES: usize = 200_000_000;
+
+/// A statement as JSON: 20,000 transactions with long texts.
+const BANK_BODY_BYTES: usize = 40_000_000;
 
 pub fn router() -> Router<AppState> {
     Router::new()
@@ -38,6 +41,11 @@ pub fn router() -> Router<AppState> {
         .route("/receipts/{id}/payments/{payment}", axum::routing::delete(remove_payment))
         .route("/categories", get(categories).post(create_category))
         .route("/categories/{id}", axum::routing::put(update_category))
+        .route("/bank/statements", post(import_bank).layer(DefaultBodyLimit::max(BANK_BODY_BYTES)))
+        .route("/bank/transactions", get(bank_transactions))
+        .route("/bank/transactions/{id}/matches", post(match_bank).delete(unmatch_bank))
+        .route("/bank/transactions/{id}/set-aside", post(set_aside_bank))
+        .route("/bank/transactions/{id}/take-back", post(take_back_bank))
         .route("/handovers", get(handovers).post(create_handover))
         .route("/handovers/{id}/zip", get(zip))
 }
@@ -54,6 +62,7 @@ async fn commands(
     use tiny_ui::CommandSpec as C;
     let mut specs = vec![C::go("go.receipts", "/", "nav-receipts")];
     if who.manages {
+        specs.push(C::go("go.bank", "/bank", "bank-heading"));
         specs.push(C::go("go.categories", "/settings", "settings-categories"));
     }
     if who.require_handovers().is_ok() {
@@ -259,6 +268,49 @@ async fn update_category(
     Json(input): Json<CategoryInput>,
 ) -> AppResult<Json<Category>> {
     Ok(Json(service::update_category(&state, &who, id, &input).await?))
+}
+
+// ---- Bank (ADR 98) ----
+
+async fn import_bank(State(state): State<AppState>, who: Person, Json(input): Json<BankStatement>) -> AppResult<Json<BankImported>> {
+    Ok(Json(bank::import(&state, &who, &input).await?))
+}
+
+async fn bank_transactions(
+    State(state): State<AppState>,
+    who: Person,
+    Query(p): Query<ListBankTransactions>,
+) -> AppResult<Json<Vec<BankTransaction>>> {
+    let limit = p.limit.unwrap_or(200).clamp(1, 1000) as usize;
+    Ok(Json(bank::list(&state, &who, bank::view(&p.view)?, limit).await?))
+}
+
+async fn match_bank(
+    State(state): State<AppState>,
+    who: Person,
+    Path(id): Path<i64>,
+    Json(input): Json<MatchTransaction>,
+) -> AppResult<Json<Vec<BankMatch>>> {
+    bank::assign(&state, &who, id, &input).await?;
+    Ok(Json(bank::matches(&state.pool, &[id]).await?.remove(&id).unwrap_or_default()))
+}
+
+async fn unmatch_bank(State(state): State<AppState>, who: Person, Path(id): Path<i64>) -> AppResult<StatusCode> {
+    bank::undo(&state, &who, id).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+async fn set_aside_bank(State(state): State<AppState>, who: Person, Path(id): Path<i64>) -> AppResult<StatusCode> {
+    bank::transaction(&state, &who, id).await?;
+    if bank::set_aside(&state, &who, &[id]).await? == 0 {
+        return Err(validation_err(ValidationError::new("bank-already-matched")));
+    }
+    Ok(StatusCode::NO_CONTENT)
+}
+
+async fn take_back_bank(State(state): State<AppState>, who: Person, Path(id): Path<i64>) -> AppResult<StatusCode> {
+    bank::take_back(&state, &who, id).await?;
+    Ok(StatusCode::NO_CONTENT)
 }
 
 // ---- Handover (ADR 88) ----

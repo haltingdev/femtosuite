@@ -90,6 +90,11 @@ pub(super) struct BankQuery {
     other_account: Option<i64>,
     /// Left out: probably there already from another file.
     similar: Option<i64>,
+    // What became of the outgoing ones in tiny-books.
+    books_added: Option<i64>,
+    books_known: Option<i64>,
+    books_similar: Option<i64>,
+    books_failed: Option<i64>,
     /// Transactions confirmed just now.
     confirmed: Option<i64>,
 }
@@ -288,10 +293,14 @@ pub(super) async fn bank_page(
     let mut messages = Messages::default();
     if let Some(added) = q.added {
         messages.notices.push(tr.t_var("bank-imported", "count", added));
+        // tiny-books took the outgoing ones, or at least some.
+        let taken = [q.books_added, q.books_known, q.books_similar].into_iter().flatten().any(|n| n > 0);
         for (key, count) in [
             ("bank-imported-refunds", q.refunds),
             ("bank-imported-known", q.known),
-            ("bank-imported-outgoing", q.outgoing),
+            ("bank-imported-outgoing", q.outgoing.filter(|_| !taken)),
+            ("bank-imported-books", q.books_added),
+            ("bank-imported-books-known", q.books_known),
             ("bank-imported-pending", q.pending),
         ] {
             if let Some(count) = count.filter(|c| *c > 0) {
@@ -301,9 +310,14 @@ pub(super) async fn bank_page(
         if q.other_account.is_some() {
             messages.warning = tr.t("bank-other-account");
         }
-        if let Some(count) = q.similar.filter(|c| *c > 0) {
-            messages.warning = [messages.warning, tr.t_var("bank-imported-similar", "count", count)].join(" ").trim().to_string();
-            messages.offer_similar = true;
+        for (key, count) in [("bank-imported-similar", q.similar), ("bank-imported-books-similar", q.books_similar)] {
+            if let Some(count) = count.filter(|c| *c > 0) {
+                messages.warning = [messages.warning, tr.t_var(key, "count", count)].join(" ").trim().to_string();
+                messages.offer_similar = true;
+            }
+        }
+        if q.books_failed.is_some() {
+            messages.warning = [messages.warning, tr.t("bank-imported-books-failed")].join(" ").trim().to_string();
         }
     }
     if let Some(count) = q.confirmed.filter(|c| *c > 0) {
@@ -354,6 +368,12 @@ pub(super) fn imported(i: &BankImport) -> Response {
     if i.other_account {
         url.push_str("&other_account=1");
     }
+    if let Some(b) = i.books {
+        url.push_str(&format!("&books_added={}&books_known={}&books_similar={}", b.added, b.known, b.similar));
+        if b.failed {
+            url.push_str("&books_failed=1");
+        }
+    }
     Redirect::to(&url).into_response()
 }
 
@@ -369,13 +389,17 @@ pub(super) async fn bank_import_web(
         Ok(read) => read,
         Err(e) => return failed(&state, &headers, e.into()).await,
     };
+    let books = bank::books::of(&state, &caller, &headers);
     match bank::csv_in(&files) {
-        Ok(Some(csv)) => return bank_csv_page(&state, &headers, csv).await,
+        Ok(Some(csv)) => {
+            let to_books = bank::books::ready(&state, &caller, &headers).await;
+            return bank_csv_page(&state, &headers, csv, to_books).await;
+        }
         Ok(None) => {}
         Err(e) => return failed(&state, &headers, e.into()).await,
     }
     match bank::import(&state.pool, files, &take, &by).await {
-        Ok(done) => Ok(imported(&done)),
+        Ok(done) => Ok(imported(&bank::books::pass_on(&state, books, done, &take).await)),
         Err(e) => failed(&state, &headers, e).await,
     }
 }

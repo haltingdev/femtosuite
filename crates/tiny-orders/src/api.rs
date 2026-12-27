@@ -607,6 +607,7 @@ async fn delete_payment(
 async fn import_bank_statement(
     State(state): State<AppState>,
     caller: crate::CallerExt,
+    headers: axum::http::HeaderMap,
     Query(params): Query<BankImportParams>,
     body: axum::body::Bytes,
 ) -> AppResult<Json<BankImport>> {
@@ -617,11 +618,12 @@ async fn import_bank_statement(
         return Err(validation_err(ValidationError::new("bank-file-missing")));
     }
     let take = if params.take_similar { Take::All } else { Take::None };
-    let done = match bank::csv_in(&[&body]).map_err(validation_err)? {
+    let imported = match bank::csv_in(&[&body]).map_err(validation_err)? {
         Some(csv) => bank::import_csv(&state.pool, csv, &take, &by).await,
         None => bank::import(&state.pool, vec![body.to_vec()], &take, &by).await,
     };
-    Ok(Json(done.map_err(AppError::from)?))
+    let books = bank::books::of(&state, &caller, &headers);
+    Ok(Json(bank::books::pass_on(&state, books, imported.map_err(AppError::from)?, &take).await))
 }
 
 async fn list_bank_transactions(

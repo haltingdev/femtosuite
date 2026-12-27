@@ -46,6 +46,7 @@ async fn main() -> anyhow::Result<()> {
         crm: crm.clone(),
         auth: tiny_auth_client::AuthClient::from_env(),
         internal_hosts: tiny_core::net::InternalHosts::from_env(),
+        books_url: tiny_orders::books_url_from_env(),
     });
     let app = tiny_orders::app(pool, crm);
 

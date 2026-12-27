@@ -123,17 +123,18 @@ async fn fill(conn: &mut SqliteConnection, who: &Person, receipts: &mut [Receipt
             r.taxes.push(TaxLine { rate_bp, net_cents, tax_cents, gross_cents });
         }
     }
-    let payments: Vec<(i64, i64, String, i64)> = sqlx::query_as(
-        "SELECT receipt_id, id, paid_on, amount_cents FROM receipt_payments
+    let payments: Vec<(i64, i64, String, i64, bool)> = sqlx::query_as(
+        "SELECT receipt_id, id, paid_on, amount_cents, transaction_id IS NOT NULL FROM receipt_payments
          WHERE receipt_id IN (SELECT value FROM json_each(?)) ORDER BY receipt_id, paid_on, id",
     )
     .bind(&ids)
     .fetch_all(&mut *conn)
     .await?;
-    for (receipt, id, paid_on, amount_cents) in payments {
+    for (receipt, id, paid_on, amount_cents, from_bank) in payments {
         if let Some(r) = at.get_mut(&receipt) {
             r.paid_cents += amount_cents;
-            r.payments.push(Payment { id, paid_on, amount_cents });
+            // Where money went from is not for the tax adviser (ADR 98).
+            r.payments.push(Payment { id, paid_on, amount_cents, from_bank: from_bank && !who.adviser });
         }
     }
     // SQLite takes the other columns from the row with the maximum.
@@ -379,10 +380,9 @@ pub async fn set_state(conn: &mut SqliteConnection, id: i64, state: &str, checke
     Ok(())
 }
 
-pub async fn insert_payment(conn: &mut SqliteConnection, id: i64, p: &NewPayment) -> Result<(), sqlx::Error> {
+pub async fn insert_payment(conn: &mut SqliteConnection, id: i64, p: &NewPayment) -> Result<i64, sqlx::Error> {
     let sql = "INSERT INTO receipt_payments (receipt_id, paid_on, amount_cents) VALUES (?, ?, ?)";
-    sqlx::query(sql).bind(id).bind(&p.paid_on).bind(p.amount_cents).execute(conn).await?;
-    Ok(())
+    Ok(sqlx::query(sql).bind(id).bind(&p.paid_on).bind(p.amount_cents).execute(conn).await?.last_insert_rowid())
 }
 
 pub async fn delete_payment(conn: &mut SqliteConnection, id: i64, payment: i64) -> Result<(), sqlx::Error> {

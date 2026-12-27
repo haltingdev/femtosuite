@@ -4,6 +4,7 @@
 - Date: 2026-12-22
 - Plan: [bank-matching.md](../plans/bank-matching.md); decisions M1–M10
 - Extends: [ADR 54](0054-credit-notes-and-payments.md)
+- Amended by: [ADR 98](0098-outgoing-payments-find-their-receipts.md) (outgoing transactions are passed on to tiny-books)
 
 ## Context
 

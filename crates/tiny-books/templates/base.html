@@ -29,6 +29,7 @@
       <div class="navbar-start">
         <a class="navbar-item" href="/"{% if current == "receipts" %} aria-current="page"{% endif %}>{{ tr.t("nav-receipts") }}</a>
         {% if manages || adviser %}<a class="navbar-item" href="/handovers"{% if current == "handovers" %} aria-current="page"{% endif %}>{{ tr.t("nav-handovers") }}</a>{% endif %}
+        {% if manages %}<a class="navbar-item" href="/bank"{% if current == "bank" %} aria-current="page"{% endif %}>{{ tr.t("nav-bank") }}</a>{% endif %}
       </div>
       <div class="navbar-end">
         {{ tiny_ui::search_bar(tr)|safe }}

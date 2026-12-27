@@ -9,6 +9,7 @@
 
 pub mod access;
 pub mod api;
+pub mod bank;
 pub mod db;
 pub mod einvoice;
 pub mod handover;
@@ -16,6 +17,7 @@ pub mod i18n;
 pub mod mcp;
 pub mod service;
 pub mod web;
+mod web_bank;
 
 use std::sync::Arc;
 use std::time::Duration;

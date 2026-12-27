@@ -4,7 +4,7 @@ status: in-progress
 created: 2026-12-27
 started: 2026-12-27
 done:
-adrs: [85, 86, 87, 88]
+adrs: [85, 86, 87, 88, 98]
 notes: >-
   Decided with the user on 2026-12-27: R1 (a new app, tiny-books, instead
   of tiny-orders), R2, R4, R12's place after the bank step, R14, R15 and
@@ -32,8 +32,9 @@ paying suppliers.
 
 - Step 1 is built (ADR 85, 86): tiny-books with receipts typed in and
   checked by hand. Step 2 is built (ADR 87, 88): e-invoices are read,
-  months handed over, and the tax adviser can read. What follows
-  describes the time before both.
+  months handed over, and the tax adviser can read. Step 4 is built
+  (ADR 98): outgoing payments find their receipts. What follows
+  describes the time before all three.
 - tiny-orders holds the money coming in: invoices, credit notes,
   payments, tax cases, seller details. It is about 14,000 lines of Rust.
 - **The bank import is in tiny-orders** and drops outgoing transactions
@@ -211,8 +212,10 @@ Credit notes from suppliers are receipts with negative amounts.
    our own; the public XRechnung samples and invoices of real suppliers
    have not been tried.
 3. **Billing on:** the line source in tiny-orders, giving receipts back.
-4. **Bank:** tiny-orders passes outgoing transactions on; suggestions,
-   confirmation and "paid, but no receipt". Amends ADR 63.
+4. **Done (2026-12-27, ADR 98). Bank:** tiny-orders passes outgoing
+   transactions on; suggestions, confirmation and "paid, but no
+   receipt". Amends ADR 63. Tested with statements of our own; a real
+   one has not been tried.
 5. **Reading photos:** the model test first (30 to 50 real receipts,
    creased and faded ones too, comparing correct fields and price), then
    the integration. Candidates are in the backlog.

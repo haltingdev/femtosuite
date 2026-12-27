@@ -9,6 +9,7 @@ license.workspace = true
 anyhow.workspace = true
 askama.workspace = true
 axum = { workspace = true, features = ["multipart"] } # receipt upload
+jiff.workspace = true # days between a payment and a receipt
 lopdf = "0.48" # the e-invoice inside a ZUGFeRD PDF (ADR 87)
 reqwest = { version = "0.13.5", features = ["json", "rustls"] } # tiny-files with a timeout
 rmcp.workspace = true

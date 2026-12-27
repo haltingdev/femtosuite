@@ -292,3 +292,85 @@ adviser-nobody = Niemand
 adviser-group-gone = Gruppe { $id }, die es nicht mehr gibt
 adviser-group-unknown = Diese Gruppe gibt es nicht.
 adviser-groups-unavailable = Die Gruppen kommen aus der Konto-App, und die antwortet gerade nicht. Bitte versuche es gleich noch einmal.
+
+# Bank (ADR 98)
+nav-bank = Bank
+bank-heading = Zahlungen und ihre Belege
+bank-import-link = Kontoauszug einlesen
+bank-views-label = Zahlungen nach Stand
+bank-view-open = Zu erledigen
+bank-view-matched = Zugeordnet
+bank-view-set_aside = Braucht keinen Beleg
+bank-view-unknown = Diese Ansicht gibt es nicht.
+bank-payee-unknown = Empfänger nicht angegeben
+bank-payment-name = { $amount } am { $date } an { $payee }
+bank-rest = Davon noch ohne Beleg: { $amount }
+bank-more = Angezeigt werden nur die neuesten { $count } Zahlungen.
+bank-sure = Passt sicher
+bank-sure-help = Bei diesen Zahlungen steht die Nummer des Belegs im Verwendungszweck, und auch der Betrag stimmt. Du kannst sie zusammen bestätigen, und wenn dir eine davon falsch vorkommt, nimmst du vorher ihren Haken heraus.
+bank-confirm-ticked = Ausgewählte bestätigen
+bank-likely = Passt wahrscheinlich
+bank-likely-help = Hier spricht einiges für diesen Beleg, aber nicht alles. Bitte vergleiche beide Seiten, bevor du eine Zahlung bestätigst.
+bank-confirm = Bestätigen
+bank-choose-other = Anderer Beleg
+bank-missing = Bezahlt, aber kein Beleg
+bank-missing-help = Zu diesen Zahlungen haben wir keinen Beleg gefunden. Meistens muss er noch eingereicht werden, und dann erscheint er hier als Vorschlag. Gehälter, Steuern und private Ausgaben brauchen keinen Beleg, du kannst sie auswählen und aus dieser Liste nehmen.
+bank-choose = Beleg auswählen
+bank-set-aside = Braucht keinen Beleg
+bank-set-aside-ticked = Ausgewählte brauchen keinen Beleg
+bank-set-aside-confirm = Aus der Liste nehmen? Empfänger und Verwendungszweck werden dabei gelöscht, nur Tag und Betrag bleiben stehen.
+bank-take-back = Zurückholen
+bank-undo = Zuordnung lösen
+bank-undo-confirm = Zuordnung lösen? Zahlungen, die dabei am Beleg eingetragen wurden, werden wieder entfernt. Was vorher schon von Hand eingetragen war, bleibt stehen.
+bank-empty-first = Hier stehen später alle Zahlungen, zu denen noch ein Beleg fehlt. Lies dafür in Tiny Orders einen Kontoauszug ein, denn die Ausgaben daraus werden hierher weitergegeben, wenn du Belege verwaltest.
+bank-empty-open = Zu jeder Zahlung, die bisher eingelesen wurde, gibt es einen Beleg, oder sie braucht keinen.
+bank-empty-matched = Es wurde noch keine Zahlung einem Beleg zugeordnet.
+bank-empty-set_aside = Bisher wurde keine Zahlung aus der Liste genommen.
+bank-help-matched = Diese Zahlungen gehören zu einem Beleg und stehen dort als bezahlt. Wenn etwas nicht stimmt, kannst du die Zuordnung wieder lösen.
+bank-help-set_aside = Von diesen Zahlungen sind nur Tag und Betrag geblieben. Wenn du eine zurückholst, kommen Empfänger und Verwendungszweck wieder, sobald du denselben Kontoauszug noch einmal einliest.
+bank-reason-number-and-amount = Nennt die Nummer des Belegs, und der Betrag stimmt.
+bank-reason-number-only = Nennt die Nummer des Belegs, zu zahlen sind dort aber { $open }.
+bank-reason-amount-and-supplier = Betrag und Lieferant stimmen.
+bank-reason-other-currency = Der Lieferant passt, der Betrag lässt sich wegen der anderen Währung nicht vergleichen.
+bank-reason-by-hand = Am Beleg ist diese Zahlung schon von Hand eingetragen, mit Datum { $date }. Beim Bestätigen wird sie nur verknüpft.
+bank-hint-amount = { $count ->
+    [one] Bei einem Beleg ist genau dieser Betrag offen, der Lieferant passt aber nicht erkennbar.
+   *[other] Bei { $count } Belegen ist genau dieser Betrag offen, der Lieferant passt aber nicht erkennbar.
+}
+bank-notice-confirmed = { $count ->
+    [0] Es war keine Zahlung ausgewählt.
+    [one] Eine Zahlung wurde bestätigt.
+   *[other] { $count } Zahlungen wurden bestätigt.
+}
+bank-notice-set-aside = { $count ->
+    [0] Es war keine Zahlung ausgewählt.
+    [one] Eine Zahlung wurde aus der Liste genommen.
+   *[other] { $count } Zahlungen wurden aus der Liste genommen.
+}
+bank-notice-matched = Die Zahlung wurde zugeordnet.
+bank-notice-undone = Die Zuordnung wurde gelöst.
+bank-notice-taken-back = Die Zahlung steht wieder in der Liste.
+bank-some-refused = Diese Zahlungen konnten nicht bestätigt werden:
+bank-match-heading = Beleg zu einer Zahlung
+bank-choices = Belege
+bank-choices-help = Wähle einen oder mehrere Belege aus, die mit dieser Zahlung bezahlt wurden. Den Betrag musst du nur eintragen, wenn die Zahlung anders aufgeteilt werden soll als nach dem, was bei jedem Beleg offen ist.
+bank-choices-empty = Hier passt kein Beleg. Aussortierte und schon vollständig zugeordnete Belege werden nicht angezeigt.
+bank-amount-fits = Betrag passt
+bank-receipt-open = noch offen { $amount }
+bank-receipt-by-hand = schon von Hand als bezahlt eingetragen
+bank-receipt-view = Ansehen
+bank-amount-for = Betrag für { $supplier }
+bank-match-submit = Zuordnen
+bank-too-many = Dieser Kontoauszug hat zu viele Zahlungen. Es passen höchstens { $max } hinein.
+bank-not-outgoing = Hier werden nur Ausgaben angenommen, in diesem Kontoauszug steht aber etwas anderes.
+bank-already-matched = Diese Zahlung ist schon vollständig zugeordnet.
+bank-set-aside-done = Diese Zahlung wurde schon aus der Liste genommen, weil sie keinen Beleg braucht.
+bank-not-matched = Diese Zahlung ist keinem Beleg zugeordnet.
+bank-match-stale = An diesem Beleg hat sich inzwischen etwas geändert, deshalb wurde nichts zugeordnet. Bitte sieh dir den Vorschlag noch einmal an.
+bank-match-empty = Wähle mindestens einen Beleg aus.
+bank-receipt-twice = Derselbe Beleg wurde zweimal ausgewählt.
+bank-amount-invalid = Trage einen Betrag über null ein.
+bank-too-much = Die Beträge sind zusammen höher als das, was von dieser Zahlung noch übrig ist.
+bank-nothing-left = Für „{ $value }“ bleibt von dieser Zahlung nichts übrig. Nimm diesen Beleg heraus oder trage die Beträge selbst ein.
+bank-receipt-settled = Bei „{ $value }“ ist weniger zu zahlen, als hier eingetragen würde.
+bank-total-missing = Bei „{ $value }“ fehlt noch der Gesamtbetrag. Trage ihn zuerst am Beleg ein, weil er in einer anderen Währung ist.

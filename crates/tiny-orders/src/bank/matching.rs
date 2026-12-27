@@ -5,6 +5,7 @@
 use std::collections::{HashMap, HashSet};
 
 use jiff::civil::Date;
+use tiny_core::bank::same_name;
 
 /// A payment entered by hand counts as the same money when it is at
 /// most this many days from the transaction (M5).
@@ -151,56 +152,6 @@ pub fn named(text: &str, numbers: &HashMap<String, i64>) -> Vec<i64> {
         }
     }
     found
-}
-
-/// Words that say what kind of company or how to address, not who.
-const FILLER: &[&str] = &[
-    "ag",
-    "co",
-    "dr",
-    "ek",
-    "ev",
-    "eg",
-    "frau",
-    "gbr",
-    "ggmbh",
-    "gmbh",
-    "haftungsbeschraenkt",
-    "herr",
-    "inh",
-    "kg",
-    "kgaa",
-    "mbh",
-    "ohg",
-    "partg",
-    "se",
-    "ug",
-    "und",
-];
-
-fn name_words(name: &str) -> HashSet<String> {
-    let mut plain = String::new();
-    for c in name.to_lowercase().chars() {
-        match c {
-            'ä' => plain.push_str("ae"),
-            'ö' => plain.push_str("oe"),
-            'ü' => plain.push_str("ue"),
-            'ß' => plain.push_str("ss"),
-            // "e.K.", "e. V.": the dots go, the letters stay together.
-            '.' => {}
-            c if c.is_alphanumeric() => plain.push(c),
-            _ => plain.push(' '),
-        }
-    }
-    plain.split(' ').filter(|w| !w.is_empty() && !FILLER.contains(w)).map(str::to_string).collect()
-}
-
-/// Whether two names are the same party: every word of the shorter one
-/// is in the longer one, and one of them has at least four letters.
-pub fn same_name(a: &str, b: &str) -> bool {
-    let (a, b) = (name_words(a), name_words(b));
-    let (short, long) = if a.len() <= b.len() { (a, b) } else { (b, a) };
-    short.is_subset(&long) && short.iter().any(|w| w.chars().count() >= 4)
 }
 
 struct State<'a> {
@@ -413,23 +364,6 @@ mod tests {
             ("Miete März", vec![]),
         ] {
             assert_eq!(named(text, &numbers), want, "{text}");
-        }
-    }
-
-    #[test]
-    fn names() {
-        for (a, b, want) in [
-            ("Acme GmbH", "ACME GMBH", true),
-            ("Müller & Söhne OHG", "Mueller und Soehne", true),
-            ("Erika Muster", "Muster, Erika", true),
-            ("Blumen Schmidt e.K.", "Schmidt", true),
-            ("Acme GmbH", "Beta GmbH", false),
-            ("Erika Muster", "Hans Muster", false),
-            ("GmbH", "GmbH", false),
-            ("", "Acme", false),
-            ("AB GmbH", "AB AG", false),
-        ] {
-            assert_eq!(same_name(a, b), want, "{a} / {b}");
         }
     }
 

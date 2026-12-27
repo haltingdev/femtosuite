@@ -240,12 +240,14 @@ fixed at once and are in
   - Later: accepting online through a link; part and down-payment
     invoices need a plan of their own.
 - [ ] **Receipts** (Belege) in tiny-books, files in tiny-files: see
-  [plans/receipts.md](plans/receipts.md). Steps 1 and 2 are done (ADR 85
-  to 88): handing in, typing in, checking, locked originals, reading
-  e-invoices, the monthly ZIP and read access for the tax adviser. Still
+  [plans/receipts.md](plans/receipts.md). Steps 1, 2 and 4 are done (ADR 85
+  to 88, ADR 98): handing in, typing in, checking, locked originals, reading
+  e-invoices, the monthly ZIP, read access for the tax adviser, and
+  outgoing bank payments with the list "paid, but no receipt". Still
   to try: the public XRechnung samples in both syntaxes, e-invoices of
-  real suppliers, and whether a tax adviser can work with the ZIP's
-  columns. Next is step 3. Before billing on (step 3) a tax
+  real suppliers, whether a tax adviser can work with the ZIP's
+  columns, and how well payments find their receipts with a real
+  statement. Next is step 3. Before billing on (step 3) a tax
   adviser has to say how it is taxed. Still to try on a real iPhone:
   whether photos arrive as JPEG or HEIC. The UI review with unslop and
   impeccable is the plan's last step. The tax figures and the DATEV
@@ -272,8 +274,6 @@ fixed at once and are in
     no requests; its FAQ still doubts image input) and Mistral OCR 4.1
     (EU by default, $4 per 1,000 pages). Needs sample photos and an
     account.
-  - Paid receipts match outgoing bank transactions; the bank import
-    drops those today (ADR 63, M1).
   - For the tax adviser: whether the photo may replace the paper.
   - Not planned: approvals, travel expenses. Bank matching has its own
     entry under "Winning small teams and freelancers".

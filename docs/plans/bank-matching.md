@@ -219,7 +219,7 @@ Usable for customers after step 2; each step can ship on its own.
 - A live connection to the bank (FinTS, PSD2, EBICS).
 - MT940: banks are replacing it with CAMT.
 - Booking without a person.
-- Outgoing payments and receipts; they come with the receipts item.
+- Outgoing payments and receipts. Since ADR 98 tiny-books takes them.
 
 ## Open
 

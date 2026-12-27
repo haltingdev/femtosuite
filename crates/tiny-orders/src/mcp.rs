@@ -33,7 +33,13 @@ impl OrdersMcp {
     }
 
     fn state(&self) -> crate::AppState {
-        crate::AppState { pool: self.pool.clone(), crm: self.crm.clone(), auth: self.auth.clone(), internal_hosts: self.internal_hosts }
+        crate::AppState {
+            pool: self.pool.clone(),
+            crm: self.crm.clone(),
+            auth: self.auth.clone(),
+            internal_hosts: self.internal_hosts,
+            books_url: crate::books_url_from_env(),
+        }
     }
 
     #[tool(

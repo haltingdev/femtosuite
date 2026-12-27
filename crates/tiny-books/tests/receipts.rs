@@ -765,3 +765,242 @@ async fn the_tax_adviser_reads_checked_receipts_and_nothing_else() {
     assert_eq!(w.post(MARA, "/settings/adviser", &[("group", "0")]).await.0, 303);
     stays_out(ADVISER).await;
 }
+
+// ---- Bank (ADR 98) ----
+
+fn paid(day: &str, cents: i64, name: &str, purpose: &str) -> BankEntry {
+    BankEntry {
+        booked_on: day.into(),
+        amount_cents: -cents,
+        currency: "EUR".into(),
+        name: name.into(),
+        iban: format!("DE{}", name.len()),
+        purpose: purpose.into(),
+        ..Default::default()
+    }
+}
+
+fn statement(entries: &[BankEntry]) -> BankStatement {
+    BankStatement { account: "DE89370400440532013000".into(), entries: entries.to_vec(), take_similar: false }
+}
+
+impl World {
+    async fn bank(&self, view: &str) -> Vec<BankTransaction> {
+        self.api(MARA).bank_transactions(&ListBankTransactions { view: view.into(), limit: None }).await.unwrap()
+    }
+
+    /// The open transaction with this payee.
+    async fn open(&self, name: &str) -> BankTransaction {
+        self.bank("open").await.into_iter().find(|t| t.payee_name == name).unwrap()
+    }
+}
+
+fn to(receipts: &[(i64, Option<i64>)]) -> MatchTransaction {
+    let share = |(receipt_id, bank_cents): &(i64, Option<i64>)| ReceiptShare { receipt_id: *receipt_id, bank_cents: *bank_cents };
+    MatchTransaction { receipts: receipts.iter().map(share).collect(), payments: Vec::new() }
+}
+
+#[tokio::test]
+async fn a_payment_finds_its_receipt_and_the_rest_is_listed() {
+    let w = World::start("bank").await;
+    let mara = w.api(MARA);
+    let sure = w.checked("RE-2027-001", "Müller GmbH", "2027-03-01").await;
+    let likely = w.checked("77", "Hoster AG", "2027-03-02").await;
+    let file = statement(&[
+        paid("2027-03-05", 11_900, "Mueller", "Rechnung RE 2027 001"),
+        paid("2027-03-06", 11_900, "Hoster AG", "Server"),
+        paid("2027-03-07", 250_000, "Ida Private", "Salary March"),
+    ]);
+    assert_eq!(mara.import_bank_statement(&file).await.unwrap(), BankImported { added: 3, known: 0, similar: 0 });
+    assert_eq!(mara.import_bank_statement(&file).await.unwrap(), BankImported { added: 0, known: 3, similar: 0 });
+    // The same days from another export.
+    let mut csv = statement(&[paid("2027-03-07", 250_000, "IDA PRIVATE", "SALARY MARCH, SEPA")]);
+    assert_eq!(mara.import_bank_statement(&csv).await.unwrap(), BankImported { added: 0, known: 0, similar: 1 });
+    csv.take_similar = true;
+    csv.entries[0].amount_cents = -1;
+    assert_eq!(mara.import_bank_statement(&csv).await.unwrap().added, 1);
+    csv.entries[0].amount_cents = 1;
+    assert_eq!(refused(mara.import_bank_statement(&csv).await), no(400, "bank-not-outgoing"));
+
+    let (first, second) = (w.open("Mueller").await, w.open("Hoster AG").await);
+    let s = first.suggestion.clone().unwrap();
+    assert_eq!((s.sure, s.reason.as_str(), &s.confirm), (true, "number_and_amount", &to(&[(sure.id, Some(11_900))])));
+    let l = second.suggestion.unwrap();
+    assert_eq!((l.sure, l.reason.as_str(), &l.confirm), (false, "amount_and_supplier", &to(&[(likely.id, Some(11_900))])));
+    let html = w.page(MARA, "/bank", "de").await.1;
+    for text in ["Passt sicher (1)", "Passt wahrscheinlich (1)", "Bezahlt, aber kein Beleg (2)", "Salary March", "2.500,00"] {
+        assert!(html.contains(text), "{text}: {html}");
+    }
+
+    // Confirming on the page, twice.
+    let value = format!("{}:{}", first.id, serde_json::to_string(&s.confirm).unwrap());
+    let (status, target, _) = w.post(MARA, "/bank/confirm", &[("match", &value)]).await;
+    assert_eq!((status, target.as_str()), (303, "/bank?done=confirmed&count=1"));
+    let (status, _, html) = w.post(MARA, "/bank/confirm", &[("match", &value)]).await;
+    assert!(status == 409 && html.contains("schon vollständig zugeordnet"), "{html}");
+    let r = mara.get(sure.id).await.unwrap();
+    assert_eq!((r.payment_state(), r.payments.len(), r.payments[0].paid_on.as_str()), ("paid", 1, "2027-03-05"));
+    assert!(r.payments[0].from_bank);
+    let kinds: Vec<String> = mara.events(sure.id).await.unwrap().into_iter().map(|e| e.kind).collect();
+    assert_eq!(kinds.last().map(String::as_str), Some("payment_added"));
+    assert_eq!(w.bank("matched").await[0].matches[0].number, "RE-2027-001");
+    let html = w.page(MARA, "/bank?view=matched", "de").await.1;
+    assert!(html.contains("RE-2027-001, 119,00") && !html.contains("noch ohne Beleg:"), "{html}");
+
+    // Undone, it can be confirmed again; so it can when the payment goes.
+    mara.unmatch_bank_transaction(first.id).await.unwrap();
+    assert_eq!(refused(mara.unmatch_bank_transaction(first.id).await), no(400, "bank-not-matched"));
+    assert_eq!(mara.get(sure.id).await.unwrap().payment_state(), "open");
+    let m = mara.match_bank_transaction(first.id, &s.confirm).await.unwrap();
+    mara.remove_payment(sure.id, m[0].payment_id).await.unwrap();
+    assert!(w.open("Mueller").await.suggestion.unwrap().sure);
+    mara.match_bank_transaction(first.id, &s.confirm).await.unwrap();
+    // A receipt that is set aside gives its money back.
+    let r = mara.get(sure.id).await.unwrap();
+    let r = mara.reopen(sure.id, r.revision).await.unwrap();
+    assert_eq!(r.payment_state(), "paid");
+    mara.set_aside(sure.id, r.revision).await.unwrap();
+    assert!(w.open("Mueller").await.suggestion.is_none());
+
+    // No receipt needed: name, account and text go, and stay away.
+    let salary = w.open("Ida Private").await;
+    let (_, target, _) = w.post(MARA, "/bank/set-aside", &[("id", &salary.id.to_string())]).await;
+    assert_eq!(target, "/bank?done=set-aside&count=1");
+    assert_eq!(mara.import_bank_statement(&file).await.unwrap().known, 3);
+    let left: (String, String, String) = sqlx::query_as("SELECT payee_name, payee_iban, purpose FROM bank_transactions WHERE id = ?1")
+        .bind(salary.id)
+        .fetch_one(&w.state.pool)
+        .await
+        .unwrap();
+    assert_eq!(left, Default::default());
+    assert_eq!(refused(mara.match_bank_transaction(salary.id, &to(&[(likely.id, None)])).await), no(400, "bank-set-aside-done"));
+    mara.take_back_bank_transaction(salary.id).await.unwrap();
+    mara.import_bank_statement(&file).await.unwrap();
+    assert_eq!(w.open("Ida Private").await.purpose, "Salary March");
+}
+
+#[tokio::test]
+async fn bank_data_is_only_for_who_manages_receipts() {
+    let w = World::start("bank-access").await;
+    let r = w.checked("RE-2027-001", "Müller GmbH", "2027-03-01").await;
+    let file = statement(&[paid("2027-03-05", 11_900, "Geheim", "RE-2027-001")]);
+    w.api(MARA).import_bank_statement(&file).await.unwrap();
+    let t = w.open("Geheim").await;
+    // The adviser may read, but not this.
+    let choose = [("group", "7")];
+    assert_eq!(w.post(ADMIN, "/settings/adviser", &choose).await.0, 303);
+    for token in [OLE, IDA, GUEST, ADVISER, STACK] {
+        let api = w.api(token);
+        assert_eq!(refused(api.import_bank_statement(&file).await).0, 403);
+        assert_eq!(refused(api.bank_transactions(&ListBankTransactions::default()).await).0, 403);
+        assert_eq!(refused(api.match_bank_transaction(t.id, &to(&[(r.id, None)])).await).0, 403);
+        assert_eq!(refused(api.unmatch_bank_transaction(t.id).await).0, 403);
+        assert_eq!(refused(api.set_aside_bank_transaction(t.id).await).0, 403);
+        assert_eq!(refused(api.take_back_bank_transaction(t.id).await).0, 403);
+        for path in ["/bank".to_string(), format!("/bank/{}", t.id)] {
+            let (status, html) = w.page(token, &path, "en").await;
+            // Guests are sent away before they get here.
+            assert!([303, 403].contains(&status) && !html.contains("Geheim"), "{path} {status}");
+        }
+        for path in ["/bank/confirm".to_string(), "/bank/set-aside".into(), format!("/bank/{}", t.id), format!("/bank/{}/undo", t.id)] {
+            let (status, to, _) = w.post(token, &path, &[("id", &t.id.to_string())]).await;
+            assert!(status == 403 || !to.starts_with("/bank"), "{path} {status} {to}");
+        }
+    }
+    assert_eq!(w.open("Geheim").await.open_cents, 11_900);
+    w.api(MARA).match_bank_transaction(t.id, &to(&[(r.id, None)])).await.unwrap();
+    // Ole sees that his receipt is paid, not from where the money came,
+    // and can't take that back.
+    let mine = w.api(OLE).get(r.id).await.unwrap();
+    assert_eq!(mine.payment_state(), "paid");
+    assert!(!w.page(OLE, &format!("/receipts/{}", r.id), "en").await.1.contains("Geheim"));
+    let refusal = refused(w.api(OLE).remove_payment(r.id, mine.payments[0].id).await).0;
+    assert!(refusal == 403 || refusal == 409, "{refusal}");
+    let seen = w.api(ADVISER).get(r.id).await.unwrap();
+    assert!(seen.payment_state() == "paid" && !seen.payments[0].from_bank);
+    assert!(!w.mcp(MARA, "list_receipts", json!({})).await.contains("Geheim"));
+}
+
+#[tokio::test]
+async fn amounts_shared_out_by_hand() {
+    let w = World::start("bank-hand").await;
+    let mara = w.api(MARA);
+    let a = w.checked("A", "Acme", "2027-03-01").await;
+    let b = w.checked("B", "Acme", "2027-03-01").await;
+    let file = statement(&[
+        paid("2027-03-05", 20_000, "Both", ""),
+        paid("2027-03-06", 11_900, "Third", ""),
+        paid("2027-03-07", 50_000, "Much", ""),
+        paid("2027-03-08", 3_000, "Cab", "Taxi Blau"),
+    ]);
+    mara.import_bank_statement(&file).await.unwrap();
+    let (both, third, much) = (w.open("Both").await.id, w.open("Third").await.id, w.open("Much").await.id);
+
+    let code = |r: Result<Vec<BankMatch>, ApiError>| refused(r).1;
+    assert_eq!(code(mara.match_bank_transaction(both, &to(&[])).await), "bank-match-empty");
+    assert_eq!(code(mara.match_bank_transaction(both, &to(&[(a.id, None), (a.id, None)])).await), "bank-receipt-twice");
+    assert_eq!(code(mara.match_bank_transaction(both, &to(&[(a.id, Some(-5))])).await), "bank-amount-invalid");
+    assert_eq!(code(mara.match_bank_transaction(both, &to(&[(a.id, Some(20_001))])).await), "bank-too-much");
+    assert_eq!(code(mara.match_bank_transaction(both, &to(&[(a.id, Some(12_000))])).await), "bank-receipt-settled");
+    assert_eq!(code(mara.match_bank_transaction(third, &to(&[(a.id, None), (b.id, None)])).await), "bank-nothing-left");
+    assert_eq!(code(mara.match_bank_transaction(both, &to(&[(999, None)])).await), "bank-match-stale");
+    assert_eq!(mara.get(a.id).await.unwrap().paid_cents, 0, "nothing by halves");
+
+    // Blank amounts: what is open, then what is left.
+    let m = mara.match_bank_transaction(both, &to(&[(a.id, None), (b.id, None)])).await.unwrap();
+    assert_eq!(m.iter().map(|m| m.bank_cents).collect::<Vec<_>>(), [11_900, 8_100]);
+    assert_eq!(mara.get(b.id).await.unwrap().payment_state(), "partly");
+    // More money than the receipt asks for: the rest stays on the list,
+    // and needing no receipt keeps the name because a part has one.
+    let page = w.page(MARA, &format!("/bank/{much}"), "de").await.1;
+    assert!(page.contains("noch offen 38,00"), "{page}");
+    let (receipt, field) = (b.id.to_string(), format!("amount-{}", b.id));
+    let (status, _, html) = w.post(MARA, &format!("/bank/{much}"), &[("receipt", &receipt), (&field, "39,00")]).await;
+    assert!(status == 422 && html.contains("value=\"39,00\"") && html.contains("ist weniger zu zahlen"), "{html}");
+    assert_eq!(w.post(MARA, &format!("/bank/{much}"), &[("receipt", &receipt), (&field, "38,00")]).await.0, 303);
+    assert_eq!(w.open("Much").await.open_cents, 46_200);
+    assert!(w.page(MARA, "/bank", "de").await.1.contains("Davon noch ohne Beleg: 462,00"));
+    mara.set_aside_bank_transaction(much).await.unwrap();
+    assert_eq!(w.bank("set_aside").await[0].payee_name, "Much");
+
+    // Entered by hand before the statement came: linked, not paid twice.
+    let cab = w.hand_in(OLE, "cab.pdf", &pdf("cab")).await;
+    let line = TaxLine { rate_bp: 0, net_cents: 3_000, tax_cents: 0, gross_cents: 3_000 };
+    let input = ReceiptInput {
+        receipt_date: Some("2027-03-06".into()),
+        total_cents: Some(3_000),
+        taxes: vec![line],
+        paid_on_the_spot: true,
+        ..details(&cab, "Taxi Blau", "")
+    };
+    w.api(OLE).update(cab.id, &input).await.unwrap();
+    let t = w.open("Cab").await;
+    let s = t.suggestion.unwrap();
+    assert_eq!((s.reason.as_str(), s.confirm.payments.len()), ("by_hand", 1));
+    mara.match_bank_transaction(t.id, &s.confirm).await.unwrap();
+    assert_eq!(mara.get(cab.id).await.unwrap().paid_cents, 3_000);
+    mara.unmatch_bank_transaction(t.id).await.unwrap();
+    assert_eq!(mara.get(cab.id).await.unwrap().paid_cents, 3_000, "it was there before");
+    // Chosen by hand it is the same payment too. Deleting the receipt
+    // frees the money.
+    mara.match_bank_transaction(t.id, &to(&[(cab.id, None)])).await.unwrap();
+    assert_eq!(mara.get(cab.id).await.unwrap().payments.len(), 1);
+    w.api(ADMIN).delete(cab.id).await.unwrap();
+    assert_eq!(w.open("Cab").await.open_cents, 3_000);
+}
+
+#[tokio::test]
+async fn a_receipt_in_another_currency_takes_what_left_the_account() {
+    let w = World::start("bank-usd").await;
+    let mara = w.api(MARA);
+    let r = w.hand_in(OLE, "github.pdf", &pdf("github")).await;
+    let input = ReceiptInput { currency: "USD".into(), ..details(&r, "GitHub, Inc.", "G-1") };
+    let r = w.api(OLE).update(r.id, &input).await.unwrap();
+    mara.import_bank_statement(&statement(&[paid("2027-03-03", 10_950, "GITHUB", "")])).await.unwrap();
+    let t = w.open("GITHUB").await;
+    assert_eq!(t.suggestion.as_ref().unwrap().reason, "other_currency");
+    mara.match_bank_transaction(t.id, &t.suggestion.unwrap().confirm).await.unwrap();
+    let r = mara.get(r.id).await.unwrap();
+    assert_eq!((r.payment_state(), r.paid_cents, r.booked_cents), ("paid", 11_900, Some(10_950)));
+    assert_eq!(w.bank("matched").await[0].open_cents, 0);
+}

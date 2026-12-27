@@ -205,7 +205,7 @@
     {% if !payments.is_empty() %}
     <ul class="books-payments">
       {% for p in payments %}
-      <li><span>{{ p.date }}</span><span class="books-num">{{ p.amount }}</span>
+      <li><span>{{ p.date }}</span>{% if p.from_bank %} <span class="tag is-light">{{ tr.t("nav-bank") }}</span>{% endif %}<span class="books-num">{{ p.amount }}</span>
         {% if can_pay %}<form method="post" action="/receipts/{{ id }}/payments/{{ p.id }}/delete" data-confirm="{{ tr.t("payment-remove-confirm") }}"><button type="submit" class="button is-small is-white" title="{{ p.label }}" aria-label="{{ p.label }}"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-trash"/></svg></button></form>{% endif %}
       </li>
       {% endfor %}

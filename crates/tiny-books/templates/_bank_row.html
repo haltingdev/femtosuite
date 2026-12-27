@@ -1,0 +1,16 @@
+{% macro transaction(r) %}
+<div class="bank-transaction">
+  <span class="suite-data bank-date">{{ r.date }}</span>
+  <span class="suite-data bank-amount">{{ r.amount }}</span>
+  <span class="bank-payer">{{ r.payee }}</span>
+  {% if !r.purpose.is_empty() %}<span class="bank-purpose">{{ r.purpose }}</span>{% endif %}
+  {% if !r.rest.is_empty() %}<span class="bank-purpose">{{ r.rest }}</span>{% endif %}
+</div>
+{% endmacro %}
+
+{% macro suggestion(r) %}
+<div class="bank-suggestion">
+  {% for t in r.targets %}<p><a class="books-title" href="/receipts/{{ t.id }}">{{ t.label }}</a>{% if !t.detail.is_empty() %} <span class="suite-record-meta">{{ t.detail }}</span>{% endif %}</p>{% endfor %}
+  {% if !r.reason.is_empty() %}<p class="bank-reason">{{ r.reason }}</p>{% endif %}
+</div>
+{% endmacro %}

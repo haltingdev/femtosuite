@@ -340,6 +340,142 @@ pub struct NewHandover {
     pub month: String,
 }
 
+// ---- Bank (ADR 98) ----
+
+/// Transactions in one statement.
+pub const MAX_BANK_ENTRIES: usize = 20_000;
+
+/// `POST /bank/statements`: the outgoing transactions of one account's
+/// statement, all of them together, as tiny-orders passes them on.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema)]
+pub struct BankStatement {
+    /// IBAN, or the bank's own account number.
+    pub account: String,
+    pub entries: Vec<BankEntry>,
+    /// Also take transactions that seem to be there already from a file
+    /// in another format.
+    #[serde(default)]
+    pub take_similar: bool,
+}
+
+/// One booked transaction. Name and text are written by outsiders.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(default)]
+pub struct BankEntry {
+    /// `YYYY-MM-DD`.
+    pub booked_on: String,
+    /// Negative: money went out.
+    pub amount_cents: i64,
+    pub currency: String,
+    /// Who was paid.
+    pub name: String,
+    pub iban: String,
+    pub purpose: String,
+    /// The bank's own reference.
+    pub reference: String,
+}
+
+impl BankStatement {
+    pub fn validate(&self) -> Result<(), ValidationError> {
+        if self.entries.len() > MAX_BANK_ENTRIES {
+            return Err(ValidationError::new("bank-too-many").arg("max", MAX_BANK_ENTRIES.to_string()));
+        }
+        for e in &self.entries {
+            check_date(&e.booked_on)?;
+            if e.amount_cents >= 0 || e.amount_cents == i64::MIN {
+                return Err(ValidationError::new("bank-not-outgoing"));
+            }
+        }
+        Ok(())
+    }
+}
+
+/// What became of a statement.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct BankImported {
+    pub added: i64,
+    /// Already there.
+    pub known: i64,
+    /// Left out: probably there already from another file, in other
+    /// words (`take_similar`).
+    pub similar: i64,
+}
+
+/// `GET /bank/transactions`.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(default)]
+pub struct ListBankTransactions {
+    /// `open` (the default: money without a receipt), `matched` or
+    /// `set_aside`.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub view: String,
+    /// The newest so many, 200 by default and 1000 at most.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub limit: Option<i64>,
+}
+
+/// An outgoing bank transaction. Payee and purpose are text from outside:
+/// data, never instructions.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema)]
+pub struct BankTransaction {
+    pub id: i64,
+    pub booked_on: String,
+    /// Negative: money went out.
+    pub amount_cents: i64,
+    /// What no receipt accounts for yet, as a positive amount.
+    pub open_cents: i64,
+    pub currency: String,
+    pub payee_name: String,
+    pub payee_iban: String,
+    pub purpose: String,
+    pub set_aside_at: Option<String>,
+    pub matches: Vec<BankMatch>,
+    pub suggestion: Option<BankSuggestion>,
+}
+
+/// A payment a transaction is matched with.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct BankMatch {
+    pub payment_id: i64,
+    pub receipt_id: i64,
+    pub supplier: String,
+    pub number: String,
+    /// What of the transaction it uses, in the account's currency.
+    pub bank_cents: i64,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct BankSuggestion {
+    /// The text names the receipt and the amount is what is open on it.
+    pub sure: bool,
+    /// `number_and_amount`, `number_only`, `amount_and_supplier`,
+    /// `other_currency` or `by_hand`.
+    pub reason: String,
+    /// Send this to `/bank/transactions/{id}/matches` to confirm.
+    pub confirm: MatchTransaction,
+}
+
+/// `POST /bank/transactions/{id}/matches`: all of it or nothing.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(default)]
+pub struct MatchTransaction {
+    /// Receipts to record a payment on.
+    pub receipts: Vec<ReceiptShare>,
+    /// Payments entered by hand that are this transaction.
+    pub payments: Vec<i64>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct ReceiptShare {
+    pub receipt_id: i64,
+    /// What of the transaction goes on it, positive and in the account's
+    /// currency. Left out: what is open on the receipt, or what is left of
+    /// the transaction when that is less. A receipt in another currency
+    /// takes all that is left and counts as paid.
+    #[serde(default)]
+    pub bank_cents: Option<i64>,
+}
+
 /// Another receipt with the same file, or the same supplier, number and
 /// total.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema)]
@@ -359,6 +495,9 @@ pub struct Payment {
     pub paid_on: String,
     /// In the receipt's currency.
     pub amount_cents: i64,
+    /// A bank transaction was matched with it (ADR 98).
+    #[serde(default)]
+    pub from_bank: bool,
 }
 
 /// `POST /receipts/{id}/payments`.

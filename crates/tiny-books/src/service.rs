@@ -273,11 +273,20 @@ fn payment_change(paid_on: &str, cents: i64) -> String {
     format!("{paid_on}: {}", cents_text(cents))
 }
 
-async fn add_payment_in(tx: &mut Transaction<'static, Sqlite>, who: &Person, id: i64, p: &NewPayment) -> AppResult<()> {
-    db::insert_payment(tx, id, p).await?;
+/// Returns the payment's id.
+pub(crate) async fn add_payment_in(tx: &mut Transaction<'static, Sqlite>, who: &Person, id: i64, p: &NewPayment) -> AppResult<i64> {
+    let payment = db::insert_payment(tx, id, p).await?;
     let change = Change { field: "payment".into(), from: String::new(), to: payment_change(&p.paid_on, p.amount_cents) };
     db::add_event(tx, id, &who.label, "payment_added", &[change]).await?;
     audit("receipt.payment_added", id, who);
+    Ok(payment)
+}
+
+pub(crate) async fn remove_payment_in(tx: &mut Transaction<'static, Sqlite>, who: &Person, id: i64, p: &Payment) -> AppResult<()> {
+    db::delete_payment(tx, id, p.id).await?;
+    let change = Change { field: "payment".into(), from: payment_change(&p.paid_on, p.amount_cents), to: String::new() };
+    db::add_event(tx, id, &who.label, "payment_removed", &[change]).await?;
+    audit("receipt.payment_removed", id, who);
     Ok(())
 }
 
@@ -300,11 +309,12 @@ pub async fn remove_payment(state: &AppState, who: &Person, id: i64, payment: i6
     let Some(p) = r.payments.iter().find(|p| p.id == payment) else {
         return Err(AppError::NotFound("payment not found".into()));
     };
-    db::delete_payment(&mut tx, id, payment).await?;
-    let change = Change { field: "payment".into(), from: payment_change(&p.paid_on, p.amount_cents), to: String::new() };
-    db::add_event(&mut tx, id, &who.label, "payment_removed", &[change]).await?;
+    // Whoever matched it with the bank decides about it (ADR 98).
+    if p.from_bank && !who.manages {
+        return Err(conflict("receipt-closed"));
+    }
+    remove_payment_in(&mut tx, who, id, p).await?;
     tx.commit().await?;
-    audit("receipt.payment_removed", id, who);
     get(state, who, id).await
 }
 
@@ -380,6 +390,9 @@ async fn move_to(state: &AppState, who: &Person, id: i64, revision: i64, from: &
         return Err(conflict("receipt-closed"));
     }
     check_seen(&r, revision)?;
+    if to == STATE_SET_ASIDE {
+        crate::bank::release(&mut tx, who, id).await?;
+    }
     db::set_state(&mut tx, id, to, None).await?;
     db::add_event(&mut tx, id, &who.label, event, &[]).await?;
     tx.commit().await?;

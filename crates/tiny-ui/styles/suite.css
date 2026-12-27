@@ -2303,6 +2303,7 @@ p.books-facts-line.suite-record-meta { margin: 0.25rem 0 1rem; max-width: none; 
 .books-history summary { cursor: pointer; }
 .books-history > ol { list-style: none; margin: 0; padding: 0.75rem 1rem; display: grid; gap: 0.625rem; font-size: 0.875rem; }
 .books-history ol ul { list-style: disc; padding-left: 1.25rem; color: var(--suite-muted); overflow-wrap: anywhere; }
+.books-views { width: fit-content; max-width: 100%; }
 .books-categories li { padding: 0.5rem 1rem; border-top: 1px solid var(--suite-divider); }
 .books-categories form, .books-category-new { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; }
 .books-categories .input, .books-category-new .input { flex: 1 1 14rem; width: auto; max-width: 26rem; }

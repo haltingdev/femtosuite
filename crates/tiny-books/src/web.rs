@@ -30,6 +30,7 @@ pub fn router() -> Router<AppState> {
         .route("/receipts/{id}/delete", post(delete))
         .route("/receipts/{id}/payments", post(add_payment))
         .route("/receipts/{id}/payments/{payment}/delete", post(remove_payment))
+        .merge(crate::web_bank::router())
         .route("/handovers", get(handovers).post(create_handover))
         .route("/handovers/{id}/zip", get(zip))
         .route("/settings", get(settings))
@@ -40,7 +41,7 @@ pub fn router() -> Router<AppState> {
         .route("/static/books.js", get(books_js))
 }
 
-struct HtmlTemplate<T>(T);
+pub(crate) struct HtmlTemplate<T>(pub(crate) T);
 
 impl<T: Template> IntoResponse for HtmlTemplate<T> {
     fn into_response(self) -> Response {
@@ -82,7 +83,7 @@ fn local(number: &str, locale: Locale) -> String {
 
 /// Amounts and rates in a message, with the reader's decimal separator.
 /// `value` is what someone typed and stays as it is.
-fn local_args(args: &[(String, String)], locale: Locale) -> Vec<(String, String)> {
+pub(crate) fn local_args(args: &[(String, String)], locale: Locale) -> Vec<(String, String)> {
     let arg = |(k, v): &(String, String)| (k.clone(), if k == "value" { v.clone() } else { local(v, locale) });
     args.iter().map(arg).collect()
 }
@@ -454,6 +455,7 @@ struct PaymentView {
     id: i64,
     date: String,
     amount: String,
+    from_bank: bool,
     /// For the label of its remove button.
     label: String,
 }
@@ -755,7 +757,7 @@ async fn render_receipt(state: &AppState, who: &Person, headers: &HeaderMap, id:
         .map(|p| {
             let (date, amount) = (fmt.date(&p.paid_on), money(p.amount_cents));
             let args = [("amount".to_string(), amount.clone()), ("date".to_string(), date.clone())];
-            PaymentView { id: p.id, label: tr.t_code("payment-remove", &args), date, amount }
+            PaymentView { id: p.id, from_bank: who.manages && p.from_bank, label: tr.t_code("payment-remove", &args), date, amount }
         })
         .collect();
     let payment_state = r.payment_state();

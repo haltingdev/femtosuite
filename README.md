@@ -364,6 +364,7 @@ See [Auth](#auth-tiny-auth) below.
 | `TINY_ADDR`     | all    | `127.0.0.1:<port>`       | Bind address                |
 | `TINY_CRM_URL`  | tiny-projects, tiny-orders, tiny-mail, clients | `http://127.0.0.1:3000` | tiny-crm REST API base URL |
 | `TINY_PROJECTS_URL` | tiny-crm, clients | `http://127.0.0.1:3001` | tiny-projects REST API base URL |
+| `TINY_BOOKS_URL` | tiny-orders, clients | `http://127.0.0.1:3009` | tiny-books REST API base URL; the bank import passes outgoing payments on to it |
 | `TINY_ORDERS_URL` | tiny-crm, tiny-time, clients | `http://127.0.0.1:3002` | tiny-orders REST API base URL |
 | `TINY_WIKI_URL` | all apps (search, "In the wiki"), clients | `http://127.0.0.1:3005` | tiny-wiki REST API base URL |
 | `TINY_<APP>_PUBLIC_URL` | all | *(= `TINY_<APP>_URL`)* | Browser-facing URL for app-picker links (set in docker-compose.yml; ADR 14) |
@@ -942,6 +943,12 @@ nothing, except for the tax adviser below.
   changed or were withdrawn after a handover are in the next one.
 - **Tax adviser** (ADR 88): guests in the group chosen under Settings
   read checked receipts, their originals and the handovers.
+- **Bank** (ADR 98): tiny-orders passes on the outgoing payments of the
+  statements imported there, if the person importing holds
+  `books.receipts.manage`. `/bank` suggests the receipt each one paid, a
+  person confirms, and what is left is the list "paid, but no receipt".
+  Payments that need none are taken off it, which clears their payee and
+  text. Only people who manage receipts see any of this.
 - Payments, a category, a tiny-projects project, and for a foreign
   currency the amount that left the account can be added. The history
   only grows.
@@ -965,6 +972,10 @@ see is a 404.
 | GET/POST | `/api/v1/categories` | Categories / add one; `PUT /api/v1/categories/{id}` renames or retires it |
 | GET/POST | `/api/v1/handovers` | Months handed over / hand one over: `{"month": "2027-03"}`; needs `books.receipts.manage` |
 | GET    | `/api/v1/handovers/{id}/zip` | Its ZIP, in the language of `Accept-Language` |
+| POST   | `/api/v1/bank/statements` | Outgoing payments of one statement: `{"account", "entries", "take_similar"}`; importing twice adds nothing. This and everything below `/bank` needs `books.receipts.manage` |
+| GET    | `/api/v1/bank/transactions` | `?view=open\|matched\|set_aside&limit=`, with a suggestion for open ones |
+| POST/DELETE | `/api/v1/bank/transactions/{id}/matches` | Match with receipts: `{"receipts": [{"receipt_id", "bank_cents"}], "payments": []}` / undo |
+| POST   | `/api/v1/bank/transactions/{id}/set-aside`, `/take-back` | It needs no receipt / it does after all |
 
 MCP tools at `/mcp`, reading only: `list_receipts`, `get_receipt`,
 `list_receipt_categories`. Text from receipts is marked as foreign.

@@ -655,7 +655,7 @@ bank-action = Bank
 bank-through = Bank data up to { $date }
 bank-import-heading = Import a statement
 bank-file = Statement files
-bank-file-help = From your online banking: CAMT files (.xml), up to { $max } MB each, or one CSV file. Use CAMT if your bank has it. Only incoming payments and refunds you owe are stored, and the file itself is not kept. Importing the same days twice adds nothing.
+bank-file-help = From your online banking: CAMT files (.xml), up to { $max } MB each, or one CSV file. Use CAMT if your bank has it. Only incoming payments and refunds you owe are stored here. Other outgoing payments are passed on to Tiny Books to find their receipts, provided that you manage receipts there. The file itself is not kept. Importing the same days twice adds nothing.
 bank-import = Import
 bank-imported = { $count ->
     [0] Nothing new in this statement.
@@ -743,6 +743,23 @@ bank-csv-outgoing = { $count ->
     [one] 1 outgoing payment will not be stored.
    *[other] { $count } outgoing payments will not be stored.
 }
+bank-csv-outgoing-books = { $count ->
+    [one] 1 outgoing payment will be passed on to Tiny Books, where you can match it with its receipt.
+   *[other] { $count } outgoing payments will be passed on to Tiny Books, where you can match them with their receipts.
+}
+bank-imported-books = { $count ->
+    [one] 1 outgoing payment was passed on to Tiny Books and waits there for its receipt.
+   *[other] { $count } outgoing payments were passed on to Tiny Books and wait there for their receipts.
+}
+bank-imported-books-known = { $count ->
+    [one] 1 outgoing payment was already in Tiny Books.
+   *[other] { $count } outgoing payments were already in Tiny Books.
+}
+bank-imported-books-similar = { $count ->
+    [one] Tiny Books left out 1 outgoing payment, because one of the same day and amount is already there from another file, only worded differently.
+   *[other] Tiny Books left out { $count } outgoing payments, because ones of the same day and amount are already there from another file, only worded differently.
+}
+bank-imported-books-failed = Outgoing payments could not all be passed on to Tiny Books, because it isn't answering right now. If you use it, import the same statement again later, and what is missing will be added.
 bank-csv-unreadable = These rows can't be read and will be left out: { $rows }. Check the columns below.
 bank-csv-known = already there
 bank-csv-more = { $count ->

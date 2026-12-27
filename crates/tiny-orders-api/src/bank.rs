@@ -23,7 +23,7 @@ pub struct BankImport {
     pub refunds: i64,
     /// Already there.
     pub known: i64,
-    /// Other outgoing payments, not stored.
+    /// Other outgoing payments, not stored here.
     pub outgoing: i64,
     /// Not booked at the bank yet, left out.
     pub pending: i64,
@@ -32,6 +32,24 @@ pub struct BankImport {
     pub similar: i64,
     /// The file is from another account than the one in the settings.
     pub other_account: bool,
+    /// What became of the outgoing payments in tiny-books. Missing when
+    /// there were none, or when the caller doesn't manage receipts there.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub books: Option<PassedOn>,
+}
+
+/// Outgoing payments passed on to tiny-books (ADR 98), which keeps them
+/// to find their receipts.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct PassedOn {
+    pub added: i64,
+    /// Already there.
+    pub known: i64,
+    /// Left out, like `similar` here.
+    pub similar: i64,
+    /// tiny-books didn't take all of them. Importing the same file again
+    /// passes on what is missing.
+    pub failed: bool,
 }
 
 /// Query of `GET /api/v1/bank/transactions`.

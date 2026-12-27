@@ -292,3 +292,85 @@ adviser-nobody = Nobody
 adviser-group-gone = Group { $id }, which no longer exists
 adviser-group-unknown = This group does not exist.
 adviser-groups-unavailable = The groups come from the account app, and it does not answer right now. Please try again in a moment.
+
+# Bank (ADR 98)
+nav-bank = Bank
+bank-heading = Payments and their receipts
+bank-import-link = Import a statement
+bank-views-label = Payments by status
+bank-view-open = To do
+bank-view-matched = Matched
+bank-view-set_aside = Needs no receipt
+bank-view-unknown = There is no such view.
+bank-payee-unknown = Payee not given
+bank-payment-name = { $amount } on { $date } to { $payee }
+bank-rest = Still without a receipt: { $amount }
+bank-more = Only the newest { $count } payments are shown.
+bank-sure = Certain
+bank-sure-help = The text of these payments names the receipt's number, and the amount is right as well. You can confirm them together, and if one of them looks wrong to you, untick it first.
+bank-confirm-ticked = Confirm the selected ones
+bank-likely = Likely
+bank-likely-help = A good deal speaks for these receipts, but not everything. Please compare both sides before you confirm a payment.
+bank-confirm = Confirm
+bank-choose-other = Another receipt
+bank-missing = Paid, but no receipt
+bank-missing-help = We found no receipt for these payments. Usually it still has to be handed in, and then it appears here as a suggestion. Salaries, taxes and private spending need no receipt, so you can select them and take them off this list.
+bank-choose = Choose a receipt
+bank-set-aside = Needs no receipt
+bank-set-aside-ticked = The selected ones need no receipt
+bank-set-aside-confirm = Take this off the list? The payee and the text are deleted, and only the day and the amount remain.
+bank-take-back = Put back
+bank-undo = Undo the match
+bank-undo-confirm = Undo the match? Payments that were recorded on the receipt by matching are removed again. What had been entered by hand before stays.
+bank-empty-first = This is where every payment that still lacks a receipt will be listed. Import a bank statement in Tiny Orders to begin, because the outgoing payments in it are passed on to this page when you manage receipts.
+bank-empty-open = Every payment imported so far has a receipt or needs none.
+bank-empty-matched = No payment has been matched with a receipt yet.
+bank-empty-set_aside = No payment has been taken off the list so far.
+bank-help-matched = These payments belong to a receipt, which shows them as paid. If something is wrong, you can undo the match.
+bank-help-set_aside = Only the day and the amount of these payments were kept. When you put one back, its payee and text return as soon as you import the same statement again.
+bank-reason-number-and-amount = Names the receipt's number, and the amount is right.
+bank-reason-number-only = Names the receipt's number, but { $open } is to be paid there.
+bank-reason-amount-and-supplier = The amount and the supplier are right.
+bank-reason-other-currency = The supplier fits, but the amount can't be compared because the currency differs.
+bank-reason-by-hand = This payment was already entered on the receipt by hand, dated { $date }. Confirming only links the two.
+bank-hint-amount = { $count ->
+    [one] One receipt has exactly this amount to pay, but its supplier doesn't seem to fit.
+   *[other] { $count } receipts have exactly this amount to pay, but their suppliers don't seem to fit.
+}
+bank-notice-confirmed = { $count ->
+    [0] No payment was selected.
+    [one] One payment was confirmed.
+   *[other] { $count } payments were confirmed.
+}
+bank-notice-set-aside = { $count ->
+    [0] No payment was selected.
+    [one] One payment was taken off the list.
+   *[other] { $count } payments were taken off the list.
+}
+bank-notice-matched = The payment was matched.
+bank-notice-undone = The match was undone.
+bank-notice-taken-back = The payment is on the list again.
+bank-some-refused = These payments could not be confirmed:
+bank-match-heading = The receipt for a payment
+bank-choices = Receipts
+bank-choices-help = Select one or more receipts that were paid with this payment. You only need to enter an amount if the payment should be divided differently from what is open on each receipt.
+bank-choices-empty = No receipt fits here. Receipts that were set aside or are already fully matched are not shown.
+bank-amount-fits = Amount fits
+bank-receipt-open = { $amount } still open
+bank-receipt-by-hand = already entered as paid by hand
+bank-receipt-view = View
+bank-amount-for = Amount for { $supplier }
+bank-match-submit = Match
+bank-too-many = This statement has too many payments. At most { $max } are possible.
+bank-not-outgoing = Only outgoing payments are taken here, but this statement holds something else.
+bank-already-matched = This payment is already fully matched.
+bank-set-aside-done = This payment was already taken off the list because it needs no receipt.
+bank-not-matched = This payment isn't matched with a receipt.
+bank-match-stale = Something about this receipt has changed in the meantime, so nothing was matched. Please look at the suggestion again.
+bank-match-empty = Select at least one receipt.
+bank-receipt-twice = The same receipt was selected twice.
+bank-amount-invalid = Enter an amount above zero.
+bank-too-much = Together the amounts are higher than what is left of this payment.
+bank-nothing-left = Nothing of this payment is left for "{ $value }". Leave this receipt out or enter the amounts yourself.
+bank-receipt-settled = Less is to be paid on "{ $value }" than would be recorded here.
+bank-total-missing = "{ $value }" has no total yet. Enter it on the receipt first, because it is in another currency.

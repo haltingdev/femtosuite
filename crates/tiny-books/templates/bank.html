@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% import "_bank_row.html" as m %}
+{% block title %}{{ tr.t("nav-bank") }} · Tiny Books{% endblock %}
+{% block content %}
+<div class="books-made mb-4">
+  <h1 class="title is-4 mb-0">{{ tr.t("bank-heading") }}</h1>
+  {% if !import_url.is_empty() %}<a class="button" href="{{ import_url }}"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-upload"/></svg>{{ tr.t("bank-import-link") }}</a>{% endif %}
+</div>
+{% if !notice.is_empty() %}<div class="notification is-success is-light py-3 px-4" role="status">{{ notice }}</div>{% endif %}
+{% if !errors.is_empty() %}
+<div class="notification is-danger is-light py-3 px-4" role="alert">
+  <p>{{ tr.t("bank-some-refused") }}</p>
+  <ul class="books-reasons">{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul>
+</div>
+{% endif %}
+
+<nav class="suite-filter books-views mb-4" aria-label="{{ tr.t("bank-views-label") }}">
+  {% for t in tabs %}<a href="/bank?view={{ t.view }}"{% if t.current %} aria-current="page"{% endif %}>{{ t.label }}</a>
+  {% endfor %}
+</nav>
+
+{% if view == "open" %}
+{% if sure.is_empty() && likely.is_empty() && rows.is_empty() %}
+<section class="suite-panel"><p class="suite-empty">{% if first %}{{ tr.t("bank-empty-first") }}{% else %}{{ tr.t("bank-empty-open") }}{% endif %}</p></section>
+{% endif %}
+{% if !sure.is_empty() %}
+<section class="suite-panel" aria-labelledby="sure-heading">
+  <header class="suite-panel-head"><h2 class="suite-panel-title" id="sure-heading">{{ tr.t("bank-sure") }} ({{ sure.len() }})</h2></header>
+  <p class="suite-panel-body books-prose">{{ tr.t("bank-sure-help") }}</p>
+  <ul class="bank-list">
+    {% for r in sure %}
+    <li class="bank-row">
+      <label class="bank-check"><input type="checkbox" form="bank-confirm" name="match" value="{{ r.value }}" checked aria-label="{{ r.name }}"></label>
+      {% call m::transaction(r) %}
+      {% call m::suggestion(r) %}
+      <div class="bank-actions"><a class="button is-small is-white" href="/bank/{{ r.id }}" aria-label="{{ tr.t("bank-choose-other") }}: {{ r.name }}">{{ tr.t("bank-choose-other") }}</a></div>
+    </li>
+    {% endfor %}
+  </ul>
+  <form method="post" action="/bank/confirm" id="bank-confirm" class="bank-confirm"><button class="button is-link" type="submit">{{ tr.t("bank-confirm-ticked") }}</button></form>
+</section>
+{% endif %}
+{% if !likely.is_empty() %}
+<section class="suite-panel" aria-labelledby="likely-heading">
+  <header class="suite-panel-head"><h2 class="suite-panel-title" id="likely-heading">{{ tr.t("bank-likely") }} ({{ likely.len() }})</h2></header>
+  <p class="suite-panel-body books-prose">{{ tr.t("bank-likely-help") }}</p>
+  <ul class="bank-list">
+    {% for r in likely %}
+    <li class="bank-row">
+      {% call m::transaction(r) %}
+      {% call m::suggestion(r) %}
+      <div class="bank-actions">
+        <form method="post" action="/bank/confirm"><input type="hidden" name="match" value="{{ r.value }}"><button class="button is-small is-link" type="submit" aria-label="{{ tr.t("bank-confirm") }}: {{ r.name }}">{{ tr.t("bank-confirm") }}</button></form>
+        <a class="button is-small is-white" href="/bank/{{ r.id }}" aria-label="{{ tr.t("bank-choose-other") }}: {{ r.name }}">{{ tr.t("bank-choose-other") }}</a>
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+{% if !rows.is_empty() %}
+<section class="suite-panel" aria-labelledby="missing-heading">
+  <header class="suite-panel-head"><h2 class="suite-panel-title" id="missing-heading">{{ tr.t("bank-missing") }}{% if more.is_empty() %} ({{ rows.len() }}){% endif %}</h2></header>
+  <p class="suite-panel-body books-prose">{{ tr.t("bank-missing-help") }}{% if !more.is_empty() %} {{ more }}{% endif %}</p>
+  <ul class="bank-list">
+    {% for r in rows %}
+    <li class="bank-row">
+      <label class="bank-check"><input type="checkbox" form="bank-aside" name="id" value="{{ r.id }}" aria-label="{{ r.name }}"></label>
+      {% call m::transaction(r) %}
+      {% call m::suggestion(r) %}
+      <div class="bank-actions"><a class="button is-small" href="/bank/{{ r.id }}" aria-label="{{ tr.t("bank-choose") }}: {{ r.name }}">{{ tr.t("bank-choose") }}</a></div>
+    </li>
+    {% endfor %}
+  </ul>
+  <form method="post" action="/bank/set-aside" id="bank-aside" class="bank-confirm" data-confirm="{{ tr.t("bank-set-aside-confirm") }}"><button class="button" type="submit">{{ tr.t("bank-set-aside-ticked") }}</button></form>
+</section>
+{% endif %}
+{% else %}
+<section class="suite-panel" aria-label="{{ tr.t("bank-heading") }}">
+  {% if rows.is_empty() %}<p class="suite-empty">{{ tr.t_enum("bank-empty", view) }}</p>{% else %}
+  <p class="suite-panel-body books-prose">{{ tr.t_enum("bank-help", view) }}{% if !more.is_empty() %} {{ more }}{% endif %}</p>
+  <ul class="bank-list">
+    {% for r in rows %}
+    <li class="bank-row">
+      {% call m::transaction(r) %}
+      {% call m::suggestion(r) %}
+      <div class="bank-actions">
+        {% if view == "matched" %}<form method="post" action="/bank/{{ r.id }}/undo" data-confirm="{{ tr.t("bank-undo-confirm") }}"><button class="button is-small" type="submit" aria-label="{{ tr.t("bank-undo") }}: {{ r.name }}">{{ tr.t("bank-undo") }}</button></form>
+        {% else %}<form method="post" action="/bank/{{ r.id }}/take-back"><button class="button is-small" type="submit" aria-label="{{ tr.t("bank-take-back") }}: {{ r.name }}">{{ tr.t("bank-take-back") }}</button></form>{% endif %}
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+</section>
+{% endif %}
+{% endblock %}

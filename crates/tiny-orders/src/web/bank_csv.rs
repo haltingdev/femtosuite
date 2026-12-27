@@ -143,7 +143,8 @@ fn error_text(tr: &Tr, e: ValidationError) -> String {
     tr.t_code(e.code, &args)
 }
 
-async fn render(state: &AppState, headers: &HeaderMap, form: CsvForm) -> AppResult<Response> {
+/// `to_books`: outgoing payments go on to tiny-books.
+async fn render(state: &AppState, headers: &HeaderMap, form: CsvForm, to_books: bool) -> AppResult<Response> {
     let tr = tr(headers);
     let fmt = Fmt::from_headers(headers);
     let opened = open(state, &form).await?;
@@ -212,7 +213,7 @@ async fn render(state: &AppState, headers: &HeaderMap, form: CsvForm) -> AppResu
     for (key, n) in [
         ("bank-csv-refunds", refunds),
         ("bank-imported-known", count(Some(Presence::Known))),
-        ("bank-csv-outgoing", count(None)),
+        (if to_books { "bank-csv-outgoing-books" } else { "bank-csv-outgoing" }, count(None)),
         ("bank-imported-pending", read.statement.pending as i64),
     ] {
         if n > 0 {
@@ -258,10 +259,10 @@ async fn render(state: &AppState, headers: &HeaderMap, form: CsvForm) -> AppResu
 }
 
 /// The first look at an uploaded file.
-pub(super) async fn bank_csv_page(state: &AppState, headers: &HeaderMap, bytes: &[u8]) -> AppResult<Response> {
+pub(super) async fn bank_csv_page(state: &AppState, headers: &HeaderMap, bytes: &[u8], to_books: bool) -> AppResult<Response> {
     let (data, _) = decode(bytes);
     let delimiter = csv::detect_delimiter(&data);
-    render(state, headers, CsvForm { data, delimiter, ..CsvForm::default() }).await
+    render(state, headers, CsvForm { data, delimiter, ..CsvForm::default() }, to_books).await
 }
 
 pub(super) async fn bank_csv_preview_web(
@@ -271,7 +272,8 @@ pub(super) async fn bank_csv_preview_web(
     Form(pairs): Form<Vec<(String, String)>>,
 ) -> AppResult<Response> {
     crate::require_capability(&caller, "orders.payments.record")?;
-    render(&state, &headers, CsvForm::new(pairs)).await
+    let to_books = bank::books::ready(&state, &caller, &headers).await;
+    render(&state, &headers, CsvForm::new(pairs), to_books).await
 }
 
 pub(super) async fn bank_csv_import_web(
@@ -282,16 +284,19 @@ pub(super) async fn bank_csv_import_web(
 ) -> AppResult<Response> {
     crate::require_capability(&caller, "orders.payments.record")?;
     let by = caller.as_ref().map(|c| c.0.label()).unwrap_or_default();
+    let books = bank::books::of(&state, &caller, &headers);
     let form = CsvForm::new(pairs);
     let opened = open(&state, &form).await?;
     // The page finds the same error again and shows it.
     let Ok(read) = opened.read() else {
-        return render(&state, &headers, form).await;
+        let to_books = bank::books::ready(&state, &caller, &headers).await;
+        return render(&state, &headers, form, to_books).await;
     };
     let take = Take::These(read.rows.iter().enumerate().filter(|(_, row)| form.take.contains(row)).map(|(i, _)| i).collect());
-    let done = bank::store(&state.pool, &[read.statement], "csv", &take, &by).await.map_err(AppError::from)?;
+    let imported = bank::store(&state.pool, &[read.statement], "csv", &take, &by).await.map_err(AppError::from)?;
     let said = opened.order.filter(|_| opened.asks_order);
     bank::remember_csv_format(&state.pool, &opened.sheet, &opened.fields, said, &by).await?;
+    let done = bank::books::pass_on(&state, books, imported, &take).await;
     // What was left out was on the page with a box to tick.
     Ok(super::bank::imported(&BankImport { similar: 0, ..done }))
 }

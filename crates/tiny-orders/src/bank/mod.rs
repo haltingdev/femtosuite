@@ -5,6 +5,7 @@
 //! Names and purposes stay on the bank page: they go into no log, and
 //! not into a payment's note, which every member can read (M10).
 
+pub mod books;
 pub mod camt;
 pub mod csv;
 pub mod matching;
@@ -12,8 +13,9 @@ pub mod matching;
 use std::collections::{HashMap, HashSet};
 
 use jiff::civil::Date;
-use sha2::{Digest, Sha256};
 use sqlx::SqlitePool;
+pub use tiny_core::bank::Presence;
+use tiny_core::bank::{compact, Booked, Mark, Stored};
 use tiny_core::error::AppResult;
 use tiny_orders_api::{
     is_iban, BankImport, BankMatch, BankSuggestion, BankTransaction, Invoice, MatchShare, MatchTransaction, Payment, RecordPayment,
@@ -41,33 +43,7 @@ fn cut(s: &str, max: usize) -> String {
     s.chars().take(max).collect()
 }
 
-/// Without whitespace, in capitals: IBANs, and the fingerprint's text.
-fn compact(s: &str) -> String {
-    s.chars().filter(|c| !c.is_whitespace()).flat_map(char::to_uppercase).collect()
-}
-
 // ---- Import ----
-
-fn fingerprint(account: &str, e: &camt::Entry) -> String {
-    let mut hash = Sha256::new();
-    let (date, cents) = (e.booked_on.to_string(), e.amount_cents.to_string());
-    for part in [account, &date, &cents, &e.currency, &compact(&e.name), &compact(&e.purpose), &e.reference] {
-        hash.update(part.as_bytes());
-        hash.update([0]);
-    }
-    hash.finalize().iter().map(|b| format!("{b:02x}")).collect()
-}
-
-/// Whether an entry is in the database.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Presence {
-    New,
-    Known,
-    /// A stored transaction that this file doesn't have has the same
-    /// account, day and amount: probably this one, worded differently
-    /// (CAMT and CSV of the same days, or other columns chosen).
-    Similar,
-}
 
 /// Which [`Presence::Similar`] entries to import after all.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -78,84 +54,39 @@ pub enum Take {
     These(HashSet<usize>),
 }
 
-/// Names from two exports can be the same party: one is missing (or
-/// was cleared), or they share a word.
-fn names_agree(a: &str, b: &str) -> bool {
-    let words = |s: &str| -> HashSet<String> {
-        s.to_lowercase().split(|c: char| !c.is_alphanumeric()).filter(|w| w.chars().count() >= 3).map(str::to_string).collect()
-    };
-    a.is_empty() || b.is_empty() || matching::same_name(a, b) || !words(a).is_disjoint(&words(b))
-}
-
-/// Fingerprint, number among equals and presence of each entry that is
-/// stored: incoming ones, and refunds that are owed or known. `None`
-/// for other outgoing ones.
+/// What each entry is stored as: incoming ones, and refunds that are
+/// owed or known. `None` for other outgoing ones.
 async fn compare(
     conn: &mut sqlx::SqliteConnection,
     statement: &camt::Statement,
     refunds: &Input,
-) -> Result<Vec<Option<(String, i64, Presence)>>, sqlx::Error> {
-    // The n-th that looks like this in the file is the n-th stored one.
-    let mut seen: HashMap<String, i64> = HashMap::new();
-    let mut out: Vec<Option<(String, i64, Presence)>> = statement
-        .entries
-        .iter()
-        .map(|e| {
-            let print = fingerprint(&statement.account, e);
-            let seq = *seen.entry(print.clone()).and_modify(|n| *n += 1).or_insert(1);
-            Some((print, seq, Presence::New))
-        })
-        .collect();
+) -> Result<Vec<Option<Mark>>, sqlx::Error> {
     let days = || statement.entries.iter().map(|e| e.booked_on);
     let (Some(from), Some(to)) = (days().min(), days().max()) else {
-        return Ok(out);
+        return Ok(Vec::new());
     };
-    #[derive(sqlx::FromRow)]
-    struct Stored {
-        fingerprint: String,
-        seq: i64,
-        account: String,
-        booked_on: String,
-        amount_cents: i64,
-        currency: String,
-        payer_name: String,
-        purpose: String,
-    }
     let stored: Vec<Stored> = sqlx::query_as(
-        "SELECT fingerprint, seq, account, booked_on, amount_cents, currency, payer_name, purpose FROM bank_transactions
+        "SELECT fingerprint, seq, account, booked_on, amount_cents, currency, payer_name AS name, purpose FROM bank_transactions
          WHERE booked_on BETWEEN ?1 AND ?2 ORDER BY id",
     )
     .bind(from.to_string())
     .bind(to.to_string())
     .fetch_all(conn)
     .await?;
-    let mut others: HashMap<(String, i64, String), Vec<Stored>> = HashMap::new();
-    let in_file: HashSet<(String, i64)> = out.iter().flatten().map(|(p, n, _)| (p.clone(), *n)).collect();
-    let mut known: HashSet<(String, i64)> = HashSet::new();
-    for s in stored {
-        let key = (s.fingerprint.clone(), s.seq);
-        if in_file.contains(&key) {
-            known.insert(key);
-        } else if s.account == statement.account || s.account.is_empty() || statement.account.is_empty() {
-            others.entry((s.booked_on.clone(), s.amount_cents, s.currency.clone())).or_default().push(s);
-        }
-    }
-    for (e, slot) in statement.entries.iter().zip(&mut out) {
-        let Some((print, seq, presence)) = slot else { continue };
-        if known.contains(&(print.clone(), *seq)) {
-            *presence = Presence::Known;
-        } else if e.amount_cents < 0 && !refunds.owes(&refund_of(e)) {
-            *slot = None;
-        } else if let Some(same) = others.get_mut(&(e.booked_on.to_string(), e.amount_cents, e.currency.clone())) {
-            // Each stored one explains one entry.
-            let same_text = |s: &Stored| !e.purpose.is_empty() && compact(&s.purpose) == compact(&e.purpose);
-            if let Some(i) = same.iter().position(|s| names_agree(&s.payer_name, &e.name) || same_text(s)) {
-                same.remove(i);
-                *presence = Presence::Similar;
-            }
-        }
-    }
-    Ok(out)
+    let booked: Vec<Booked<'_>> = statement
+        .entries
+        .iter()
+        .map(|e| Booked {
+            booked_on: e.booked_on.to_string(),
+            amount_cents: e.amount_cents,
+            currency: &e.currency,
+            name: &e.name,
+            purpose: &e.purpose,
+            reference: &e.reference,
+        })
+        .collect();
+    let keep = |i: usize| statement.entries.get(i).is_some_and(|e| e.amount_cents >= 0 || refunds.owes(&refund_of(e)));
+    Ok(tiny_core::bank::compare(&statement.account, &booked, stored, keep))
 }
 
 /// An outgoing entry as the matching sees refunds: turned positive.
@@ -175,7 +106,7 @@ fn refund_of(e: &camt::Entry) -> Tx {
 pub async fn preview(pool: &SqlitePool, statement: &camt::Statement) -> Result<Vec<Option<Presence>>, sqlx::Error> {
     let mut conn = pool.acquire().await?;
     let refunds = load(&mut conn, &[]).await?.refunds;
-    Ok(compare(&mut conn, statement, &refunds).await?.into_iter().map(|e| e.map(|(_, _, p)| p)).collect())
+    Ok(compare(&mut conn, statement, &refunds).await?.into_iter().map(|m| m.map(|m| m.presence)).collect())
 }
 
 /// Whether a statement is from another account than the seller's; the
@@ -184,8 +115,16 @@ pub fn is_other_account(own: &str, account: &str) -> bool {
     !own.is_empty() && is_iban(account) && account != compact(own)
 }
 
+/// What an import did, and what isn't for this app.
+#[derive(Debug, Default)]
+pub struct Imported {
+    pub done: BankImport,
+    /// The outgoing payments that are no refunds, by statement.
+    pub outgoing: Vec<camt::Statement>,
+}
+
 /// Import CAMT files, all or none. Nothing is booked.
-pub async fn import(pool: &SqlitePool, files: Vec<Vec<u8>>, take: &Take, by: &str) -> Outcome<BankImport> {
+pub async fn import(pool: &SqlitePool, files: Vec<Vec<u8>>, take: &Take, by: &str) -> Outcome<Imported> {
     let read = tokio::task::spawn_blocking(move || files.iter().map(|f| camt::read(f)).collect::<Result<Vec<_>, _>>())
         .await
         .map_err(|e| tiny_core::error::AppError::Internal(e.into()))??;
@@ -195,7 +134,7 @@ pub async fn import(pool: &SqlitePool, files: Vec<Vec<u8>>, take: &Take, by: &st
 
 /// Import a CSV whose columns a person has chosen before (REST API:
 /// there is no preview to check a guess on).
-pub async fn import_csv(pool: &SqlitePool, bytes: &[u8], take: &Take, by: &str) -> Outcome<BankImport> {
+pub async fn import_csv(pool: &SqlitePool, bytes: &[u8], take: &Take, by: &str) -> Outcome<Imported> {
     let (text, _) = tiny_core::csv::decode(bytes);
     let sheet = csv::Sheet::open(&text, csv::detect_delimiter(&text));
     let (fields, stored) = csv_format(pool, &sheet).await?.ok_or_else(|| ValidationError::new("bank-csv-unknown"))?;
@@ -233,16 +172,20 @@ pub fn csv_in<T: AsRef<[u8]>>(files: &[T]) -> Result<Option<&[u8]>, ValidationEr
 }
 
 /// Store the payments of statements that were read.
-pub async fn store(pool: &SqlitePool, statements: &[camt::Statement], format: &str, take: &Take, by: &str) -> Outcome<BankImport> {
+pub async fn store(pool: &SqlitePool, statements: &[camt::Statement], format: &str, take: &Take, by: &str) -> Outcome<Imported> {
     let own = db::get_seller(pool).await?.iban;
     let today = crate::clock::today();
-    let mut done = BankImport::default();
+    let Imported { mut done, outgoing: mut for_books } = Imported::default();
     let mut tx = tiny_core::db::begin_write(pool).await?;
     let refunds = load(&mut tx, &[]).await?.refunds;
     // One by one: two files that overlap hold the same transactions.
     for statement in statements {
         let compared = compare(&mut tx, statement, &refunds).await?;
-        let outgoing = compared.iter().filter(|c| c.is_none()).count() as i64;
+        let not_ours = statement.entries.iter().zip(&compared).filter(|(_, c)| c.is_none()).map(|(e, _)| e.clone()).collect::<Vec<_>>();
+        let outgoing = not_ours.len() as i64;
+        if !not_ours.is_empty() {
+            for_books.push(camt::Statement { account: statement.account.clone(), entries: not_ours, ..Default::default() });
+        }
         let through = statement.through.unwrap_or(today).min(today);
         let import_id = sqlx::query(
             "INSERT INTO bank_imports (account, format, through_on, added, known, outgoing, pending, created_by)
@@ -259,7 +202,7 @@ pub async fn store(pool: &SqlitePool, statements: &[camt::Statement], format: &s
         .last_insert_rowid();
         let (mut added, mut refunded, mut known) = (0, 0, 0);
         for (i, (e, compared)) in statement.entries.iter().zip(compared).enumerate() {
-            let Some((print, seq, presence)) = compared else { continue };
+            let Some(Mark { fingerprint: print, seq, presence }) = compared else { continue };
             let wanted = match (presence, take) {
                 (Presence::Similar, Take::None) => false,
                 (Presence::Similar, Take::These(rows)) => rows.contains(&i),
@@ -326,7 +269,7 @@ pub async fn store(pool: &SqlitePool, statements: &[camt::Statement], format: &s
     tx.commit().await?;
     tracing::info!(target: "audit", log = "audit", event = "bank.imported", format, added = done.added, refunds = done.refunds, known = done.known,
         outgoing = done.outgoing, pending = done.pending, similar = done.similar, by = %by);
-    Ok(done)
+    Ok(Imported { done, outgoing: for_books })
 }
 
 /// The columns remembered for a header, if they still fit it.

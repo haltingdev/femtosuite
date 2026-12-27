@@ -655,7 +655,7 @@ bank-action = Bank
 bank-through = Bankdaten bis { $date }
 bank-import-heading = Kontoauszug einlesen
 bank-file = Auszugsdateien
-bank-file-help = Aus deinem Online-Banking: CAMT-Dateien (.xml), je bis { $max } MB, oder eine CSV-Datei. Nimm CAMT, wenn deine Bank es anbietet. Gespeichert werden nur Zahlungseingänge und Erstattungen, die du noch schuldest. Die Datei selbst wird nicht aufbewahrt. Dieselben Tage zweimal einzulesen fügt nichts hinzu.
+bank-file-help = Aus deinem Online-Banking: CAMT-Dateien (.xml), je bis { $max } MB, oder eine CSV-Datei. Nimm CAMT, wenn deine Bank es anbietet. Gespeichert werden hier nur Zahlungseingänge und Erstattungen, die du noch schuldest. Andere Ausgaben werden an Tiny Books weitergegeben, damit sich dort die Belege dazu finden lassen, vorausgesetzt, du verwaltest dort Belege. Die Datei selbst wird nicht aufbewahrt. Dieselben Tage zweimal einzulesen fügt nichts hinzu.
 bank-import = Einlesen
 bank-imported = { $count ->
     [0] Nichts Neues in diesem Auszug.
@@ -743,6 +743,23 @@ bank-csv-outgoing = { $count ->
     [one] 1 Ausgang wird nicht gespeichert.
    *[other] { $count } Ausgänge werden nicht gespeichert.
 }
+bank-csv-outgoing-books = { $count ->
+    [one] 1 Ausgang wird an Tiny Books weitergegeben, wo du ihm seinen Beleg zuordnen kannst.
+   *[other] { $count } Ausgänge werden an Tiny Books weitergegeben, wo du ihnen ihre Belege zuordnen kannst.
+}
+bank-imported-books = { $count ->
+    [one] 1 Ausgang wurde an Tiny Books weitergegeben und wartet dort auf seinen Beleg.
+   *[other] { $count } Ausgänge wurden an Tiny Books weitergegeben und warten dort auf ihre Belege.
+}
+bank-imported-books-known = { $count ->
+    [one] 1 Ausgang war in Tiny Books schon da.
+   *[other] { $count } Ausgänge waren in Tiny Books schon da.
+}
+bank-imported-books-similar = { $count ->
+    [one] Tiny Books hat 1 Ausgang ausgelassen, weil einer mit gleichem Tag und Betrag schon aus einer anderen Datei da ist, nur anders formuliert.
+   *[other] Tiny Books hat { $count } Ausgänge ausgelassen, weil solche mit gleichem Tag und Betrag schon aus einer anderen Datei da sind, nur anders formuliert.
+}
+bank-imported-books-failed = Die Ausgänge konnten nicht alle an Tiny Books weitergegeben werden, weil es gerade nicht antwortet. Wenn du es verwendest, lies denselben Auszug später noch einmal ein, dann wird das Fehlende ergänzt.
 bank-csv-unreadable = Diese Zeilen sind nicht lesbar und werden ausgelassen: { $rows }. Prüf unten die Spalten.
 bank-csv-known = schon da
 bank-csv-more = { $count ->

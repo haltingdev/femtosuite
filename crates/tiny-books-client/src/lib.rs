@@ -37,6 +37,12 @@ impl TinyBooksClient {
         Self::new(tiny_core::config::service_url("TINY_BOOKS_URL", "http://127.0.0.1:3009"))
     }
 
+    /// Give up on a request after this long (default: never).
+    pub fn with_timeout(mut self, timeout: std::time::Duration) -> Self {
+        self.http = HttpClient::builder().timeout(timeout).build().expect("reqwest client builds");
+        self
+    }
+
     /// Send this bearer token with every request: a person's session
     /// token. The stack secret opens no receipts (ADR 85).
     pub fn with_token(mut self, token: impl Into<String>) -> Self {
@@ -151,6 +157,33 @@ impl TinyBooksClient {
     pub async fn handover_zip(&self, id: i64) -> Result<Vec<u8>, ApiError> {
         let resp = self.send_raw(self.http.get(self.url(&format!("/handovers/{id}/zip")))).await?;
         resp.bytes().await.map(|b| b.to_vec()).map_err(|e| ApiError::Transport(e.to_string()))
+    }
+
+    /// Pass on the outgoing transactions of a statement (ADR 98).
+    pub async fn import_bank_statement(&self, input: &BankStatement) -> Result<BankImported, ApiError> {
+        self.send(self.http.post(self.url("/bank/statements")).json(input)).await
+    }
+
+    pub async fn bank_transactions(&self, params: &ListBankTransactions) -> Result<Vec<BankTransaction>, ApiError> {
+        self.send(self.http.get(self.url("/bank/transactions")).query(params)).await
+    }
+
+    /// Record or link what a transaction paid.
+    pub async fn match_bank_transaction(&self, id: i64, input: &MatchTransaction) -> Result<Vec<BankMatch>, ApiError> {
+        self.send(self.http.post(self.url(&format!("/bank/transactions/{id}/matches"))).json(input)).await
+    }
+
+    pub async fn unmatch_bank_transaction(&self, id: i64) -> Result<(), ApiError> {
+        self.send_raw(self.http.delete(self.url(&format!("/bank/transactions/{id}/matches")))).await.map(|_| ())
+    }
+
+    /// It needs no receipt: clears its name and text.
+    pub async fn set_aside_bank_transaction(&self, id: i64) -> Result<(), ApiError> {
+        self.send_raw(self.http.post(self.url(&format!("/bank/transactions/{id}/set-aside")))).await.map(|_| ())
+    }
+
+    pub async fn take_back_bank_transaction(&self, id: i64) -> Result<(), ApiError> {
+        self.send_raw(self.http.post(self.url(&format!("/bank/transactions/{id}/take-back")))).await.map(|_| ())
     }
 
     pub async fn categories(&self) -> Result<Vec<Category>, ApiError> {

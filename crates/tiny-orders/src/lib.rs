@@ -121,6 +121,13 @@ pub struct AppState {
     /// `TINY_ALLOW_INTERNAL_HOSTS`: whether an order source may be
     /// inside the server's own network (default: refused).
     pub internal_hosts: InternalHosts,
+    /// tiny-books, which takes the outgoing bank transactions (ADR 98).
+    pub books_url: String,
+}
+
+/// `TINY_BOOKS_URL`.
+pub fn books_url_from_env() -> String {
+    tiny_core::config::service_url("TINY_BOOKS_URL", "http://127.0.0.1:3009")
 }
 
 /// Build the full application router (web UI + REST API + MCP + static).
@@ -131,13 +138,20 @@ pub fn app(pool: SqlitePool, crm: CrmLink) -> Router {
 
 /// [`app`] behind a given auth client (tests use a fake tiny-auth).
 pub fn app_with_auth(pool: SqlitePool, crm: CrmLink, auth: tiny_auth_client::AuthClient) -> Router {
-    app_with(pool, crm, auth, InternalHosts::from_env())
+    app_with(pool, crm, auth, InternalHosts::from_env(), books_url_from_env())
 }
 
-/// [`app_with_auth`] with the rule for order sources given instead of
-/// read from the environment (tests fetch from fake shops on loopback).
-pub fn app_with(pool: SqlitePool, crm: CrmLink, auth: tiny_auth_client::AuthClient, internal_hosts: InternalHosts) -> Router {
-    let state = AppState { pool: pool.clone(), crm: crm.clone(), auth: auth.clone(), internal_hosts };
+/// [`app_with_auth`] with the rule for order sources and tiny-books given
+/// instead of read from the environment (tests fetch from fake shops on
+/// loopback, and write into no tiny-books that happens to run).
+pub fn app_with(
+    pool: SqlitePool,
+    crm: CrmLink,
+    auth: tiny_auth_client::AuthClient,
+    internal_hosts: InternalHosts,
+    books_url: String,
+) -> Router {
+    let state = AppState { pool: pool.clone(), crm: crm.clone(), auth: auth.clone(), internal_hosts, books_url };
 
     // MCP server: a fresh handle per client session, all sharing state.
     let mcp_pool = pool.clone();
@@ -199,6 +213,16 @@ pub async fn spawn_ephemeral_with_auth(
     spawn_ephemeral_with(pool, crm, auth, InternalHosts::from_env()).await
 }
 
+/// Like [`spawn_ephemeral_with_auth`], with a tiny-books (tests).
+pub async fn spawn_ephemeral_with_books(
+    pool: SqlitePool,
+    crm: CrmLink,
+    auth: tiny_auth_client::AuthClient,
+    books_url: &str,
+) -> std::io::Result<(std::net::SocketAddr, tokio::task::JoinHandle<()>)> {
+    spawn(app_with(pool, crm, auth, InternalHosts::from_env(), books_url.to_string())).await
+}
+
 /// Like [`spawn_ephemeral_with_auth`], with the rule for order sources
 /// given (tests that fetch from a fake shop on loopback allow it).
 pub async fn spawn_ephemeral_with(
@@ -207,10 +231,15 @@ pub async fn spawn_ephemeral_with(
     auth: tiny_auth_client::AuthClient,
     internal_hosts: InternalHosts,
 ) -> std::io::Result<(std::net::SocketAddr, tokio::task::JoinHandle<()>)> {
+    // Nobody listens on port 9.
+    spawn(app_with(pool, crm, auth, internal_hosts, "http://127.0.0.1:9".into())).await
+}
+
+async fn spawn(router: Router) -> std::io::Result<(std::net::SocketAddr, tokio::task::JoinHandle<()>)> {
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
     let addr = listener.local_addr()?;
     let handle = tokio::spawn(async move {
-        let _ = axum::serve(listener, app_with(pool, crm, auth, internal_hosts)).await;
+        let _ = axum::serve(listener, router).await;
     });
     Ok((addr, handle))
 }

@@ -117,3 +117,4 @@ is then marked done.
 | 94 | [The suite's dates in the calendar, events linked with records, events in the search](0094-suite-dates-and-links.md) | accepted |
 | 95 | [Calendars kept elsewhere are taken time, and only their hours are stored](0095-calendars-kept-elsewhere.md) | accepted |
 | 96 | [Booking pages: free times and nothing else, in the person's own calendar](0096-booking-pages.md) | accepted |
+| 98 | [Outgoing payments go to tiny-books and find their receipts there](0098-outgoing-payments-find-their-receipts.md) | accepted |

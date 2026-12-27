@@ -470,7 +470,7 @@ mod tests {
                 TaxLine { rate_bp: 1900, net_cents: 1000, tax_cents: 190, gross_cents: 1190 },
                 TaxLine { rate_bp: 700, net_cents: 100, tax_cents: 7, gross_cents: 107 },
             ],
-            payments: vec![Payment { id: 1, paid_on: "2027-03-02".into(), amount_cents: 1297 }],
+            payments: vec![Payment { id: 1, paid_on: "2027-03-02".into(), amount_cents: 1297, from_bank: false }],
             paid_cents: 1297,
             ..Default::default()
         };
