@@ -335,7 +335,7 @@ feed-thunderbird-how = Lege einen neuen Kalender an, wähle „Im Netzwerk“ un
 feed-readonly = In einem abonnierten Kalender kannst du Termine nur ansehen. Wenn du sie auch in deinem Programm eintragen und ändern möchtest, verbinde stattdessen das Gerät.
 feed-both-ways = Handy und Computer verbinden
 
-# Handy und Computer verbinden (ADR 84)
+# Handy und Computer verbinden (ADR 92)
 devices-title = Handy und Computer verbinden
 devices-link = Mit Handy und Computer verbinden
 devices-new = Neues Gerät

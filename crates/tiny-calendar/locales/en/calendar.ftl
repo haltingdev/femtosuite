@@ -338,7 +338,7 @@ feed-thunderbird-how = Create a new calendar, choose “On the Network” and pa
 feed-readonly = In a subscribed calendar you can only look at events. If you also want to add and change them in your program, connect the device instead.
 feed-both-ways = Connect your phone and computer
 
-# Connecting phones and computers (ADR 84)
+# Connecting phones and computers (ADR 92)
 devices-title = Connect your phone and computer
 devices-link = Connect your phone and computer
 devices-new = New device

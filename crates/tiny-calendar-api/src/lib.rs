@@ -96,7 +96,7 @@ pub struct CalendarAccess {
 }
 
 /// `/api/v1/calendars/{id}/feed`: the person's own subscription to a
-/// calendar, at a secret address (ADR 83).
+/// calendar, at a secret address (ADR 91).
 #[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema, PartialEq, Eq)]
 pub struct Feed {
     pub created_at: String,

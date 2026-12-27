@@ -208,7 +208,7 @@ async fn admin_notice(
 }
 
 /// One person as their own session has them, with role and groups, so
-/// that a job without a session can decide what they may see (ADR 81).
+/// that a job without a session can decide what they may see (ADR 90).
 /// Only with the stack secret; the meeting link stays theirs.
 async fn user_for_apps(State(state): State<AppState>, headers: HeaderMap, Path(id): Path<i64>) -> Result<Json<User>, AppError> {
     if !state.config.stack_caller(&headers) {
@@ -219,7 +219,7 @@ async fn user_for_apps(State(state): State<AppState>, headers: HeaderMap, Path(i
     Ok(Json(user))
 }
 
-/// Mail one person a notice from another app (ADR 81). The app names the
+/// Mail one person a notice from another app (ADR 90). The app names the
 /// person, not an address, so it can't write to strangers.
 async fn user_notice(
     State(state): State<AppState>,
@@ -311,7 +311,7 @@ async fn me(state: &AppState, headers: &HeaderMap) -> Result<User, AppError> {
     Ok(info.ok_or_else(|| AppError::Unauthorized("invalid or expired session".to_string()))?.user)
 }
 
-/// The person's passwords for programs (ADR 84), without the passwords.
+/// The person's passwords for programs (ADR 92), without the passwords.
 async fn my_app_passwords(State(state): State<AppState>, headers: HeaderMap) -> Result<Json<Vec<tiny_auth_api::AppPassword>>, AppError> {
     let user = me(&state, &headers).await?;
     Ok(Json(app_passwords::list(&state.pool, user.id).await?))

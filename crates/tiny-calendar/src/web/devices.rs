@@ -1,4 +1,4 @@
-//! Connecting calendar programs on phones and computers (ADR 84): a
+//! Connecting calendar programs on phones and computers (ADR 92): a
 //! password for each, and where to enter it. tiny-auth keeps them; this
 //! page asks it in the name of the person, with their own session.
 

@@ -418,7 +418,7 @@ impl Reader {
         Ok(series)
     }
 
-    // ---- Calendar programs (ADR 84) ----
+    // ---- Calendar programs (ADR 92) ----
 
     /// The calendars for the person's programs: those whose events they may
     /// read. The mere busy times of all colleagues stay on our pages.

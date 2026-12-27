@@ -1,4 +1,4 @@
-//! Calendar programs over CalDAV (ADR 84), as they talk to us.
+//! Calendar programs over CalDAV (ADR 92), as they talk to us.
 
 #[expect(dead_code, reason = "the other tests use the rest")]
 mod common;

@@ -1,6 +1,6 @@
 //! Calendar programs on phones and computers, both ways: CalDAV (RFC 4791)
 //! with `sync-collection` (RFC 6578), as far as such programs use it
-//! (ADR 84).
+//! (ADR 92).
 //!
 //! | Address | |
 //! |---|---|

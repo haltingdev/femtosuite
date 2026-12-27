@@ -485,7 +485,7 @@ pub async fn restore_event(state: &AppState, r: &Reader, id: i64) -> AppResult<E
     event(r, id).await
 }
 
-// ---- Calendar programs (ADR 84) ----
+// ---- Calendar programs (ADR 92) ----
 
 /// What a program believes is at an address it writes to.
 #[derive(Debug, PartialEq, Eq)]

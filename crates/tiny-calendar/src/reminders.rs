@@ -1,4 +1,4 @@
-//! Mails before an event starts (ADR 81). A person asks for theirs on an
+//! Mails before an event starts (ADR 90). A person asks for theirs on an
 //! event they can read; tiny-auth mails it, since it knows the address
 //! and has the mail server.
 //!

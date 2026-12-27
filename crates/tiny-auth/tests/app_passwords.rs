@@ -1,4 +1,4 @@
-//! Passwords for programs that can't sign in with a link (ADR 84).
+//! Passwords for programs that can't sign in with a link (ADR 92).
 
 use tiny_auth::mailer::Mailer;
 use tiny_auth::AuthConfig;

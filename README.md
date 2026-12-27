@@ -26,7 +26,7 @@ Larger changes start as a plan in [docs/plans/](docs/plans/README.md)
 | **tiny-files** | folder | 3006 | Documents in folders; contents on S3 (any S3-compatible storage, RustFS locally) or a local folder, stored once per content, with a size limit and a quota (ADR 36); versions, trash, thumbnails, and attachments on any suite record (ADR 45) |
 | **tiny-time** | clock | 3004 | Time tracking: a week grid per person, a timer, entries on tiny-projects projects and tasks, weekly submission with optional approval, reports (ADR 38) |
 | **tiny-mail** | mail | 3007 | Mail domains: which DNS records a domain needs for its mail provider, what is missing, and a daily check that tells the admins when one disappears (ADR 77). The mail program follows |
-| **tiny-calendar** | calendar | 3008 | Appointments of people and teams: week and month, repeating events, sharing by calendar and group, import of `.ics` files, due dates and absences from the other apps, addresses to subscribe to, phones in sync (ADR 79 to 84) |
+| **tiny-calendar** | calendar | 3008 | Appointments of people and teams: week and month, repeating events, sharing by calendar and group, import of `.ics` files, due dates and absences from the other apps, addresses to subscribe to, phones in sync (ADR 79, 82, 89 to 92) |
 | **tiny-auth** | lock | 3003 | Stack auth (ADR 17): magic links + 6-digit codes, sessions, invite-only accounts; every other app validates against it |
 
 ## Workspace layout
@@ -759,8 +759,8 @@ MCP tools at `/mcp`: `list_mail_domains`, `check_mail_domain`.
 
 ## tiny-calendar
 
-Appointments of people and teams, next to the suite's own dates (ADR 79 to
-84). Invitations follow ([plan](docs/plans/calendar.md)).
+Appointments of people and teams, next to the suite's own dates (ADR 79, 82,
+89 to 92). Invitations follow ([plan](docs/plans/calendar.md)).
 
 Everyone has a calendar of their own, of which colleagues and admins see
 only when it is taken until its owner shares more. Team calendars are
@@ -1050,12 +1050,12 @@ stacks.
 - **Notices to the admins** (ADR 77): `POST /api/v1/admin-notice`, only
   with the stack secret, mails a plain text to every admin in their
   language. tiny-mail uses it when a DNS record disappears.
-- **Notices to one person** (ADR 81): `POST /api/v1/user-notice`
+- **Notices to one person** (ADR 90): `POST /api/v1/user-notice`
   (`{"user_id", "subject", "body"}`) mails a person by id, and
   `GET /api/v1/users/{id}` returns their role, groups, language and time
   zone. Both only with the stack secret. tiny-calendar uses them for
   reminders.
-- **App passwords** (ADR 84): for programs that can't use a sign-in link,
+- **App passwords** (ADR 92): for programs that can't use a sign-in link,
   one per device and good for one purpose, so far the calendar. People
   make them in tiny-calendar and end them there or in the settings
   (`GET`/`POST /api/v1/me/app-passwords`, `DELETE …/{id}`).

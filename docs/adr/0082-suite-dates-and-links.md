@@ -5,7 +5,7 @@
 - Plan: [calendar.md](../plans/calendar.md), step 2
 - Extends: [ADR 35](0035-suite-search.md),
   [ADR 79](0079-tiny-calendar-access-and-storage.md),
-  [ADR 80](0080-calendar-pages.md)
+  [ADR 89](0089-calendar-pages.md)
 - Amends: [ADR 38](0038-tiny-time.md) (who learns of absences)
 
 ## Context

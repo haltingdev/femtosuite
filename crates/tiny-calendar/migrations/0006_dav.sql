@@ -1,4 +1,4 @@
--- Calendar programs over CalDAV (ADR 84). An event's address ends in its
+-- Calendar programs over CalDAV (ADR 92). An event's address ends in its
 -- uid; this has the names of those that a program called something else.
 -- Rows stay after a deletion, like those of `event_changes`, so that the
 -- other programs can be told which address is gone.

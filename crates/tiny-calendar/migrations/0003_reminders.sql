@@ -1,4 +1,4 @@
--- Who is mailed before an event (ADR 81): one reminder per person and
+-- Who is mailed before an event (ADR 90): one reminder per person and
 -- event, for all its occurrences.
 CREATE TABLE reminders (
     event_id   INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE,

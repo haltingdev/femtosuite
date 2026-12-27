@@ -413,7 +413,7 @@ tiny-crm's inbox with the bulk bar, the decided mail and the blocked senders (AD
 
 ## Eighth unslop and impeccable review: tiny-calendar (2026-12-26)
 
-Week, month, event, event form, calendars and their sharing, import and trash (ADR 80), in German, on a fresh database with made-up events, several of them at the same time. `impeccable detect` (4.13.16) ran on ten pages at 1280x800 and 390x844; the import preview and the open delete panel were looked at in the browser. unslop's sign list was applied by hand.
+Week, month, event, event form, calendars and their sharing, import and trash (ADR 89), in German, on a fresh database with made-up events, several of them at the same time. `impeccable detect` (4.13.16) ran on ten pages at 1280x800 and 390x844; the import preview and the open delete panel were looked at in the browser. unslop's sign list was applied by hand.
 
 | Finding | Where | Fix |
 | --- | --- | --- |
@@ -426,7 +426,7 @@ Week, month, event, event form, calendars and their sharing, import and trash (A
 
 Kept: *repeated-container-text*, a daily event stands on every day, and *hard-offset-shadow*. An event is a tint of its calendar's colour with a thin border, without the coloured stripe on the left that generated calendars have; taken time is dashed, so it doesn't depend on colour.
 
-**Added on 2026-12-27 (ADR 81):** the choice of a reminder on the event and in the form of a new one, looked at in German at desktop and phone size. It is a select with its own button, since it is saved apart from the event.
+**Added on 2026-12-27 (ADR 90):** the choice of a reminder on the event and in the form of a new one, looked at in German at desktop and phone size. It is a select with its own button, since it is saved apart from the event.
 
 **Added on 2026-12-27 (ADR 82):** due tasks and invoices, absences and holidays in week and month, the links on an event and in its form, "Events" on the pages of a contact, a deal and a project, and events in the search. In German, on a fresh database with made-up records in five apps. `impeccable detect` (4.13.16) ran on eight pages at 1280x800 and 390x844 and found nothing but the kept *hard-offset-shadow*. By hand:
 
@@ -439,6 +439,6 @@ Kept: *repeated-container-text*, a daily event stands on every day, and *hard-of
 
 The suite's dates have no box and no colour, only an icon, so that they stay behind the appointments.
 
-**Added on 2026-12-27 (ADR 83):** the page to subscribe to a calendar and the button for it in the list of calendars, in German at desktop and phone size. `impeccable detect` (4.13.16) found lines of 85 characters in the text about the address, which is narrower now. By hand: the calendar's name stands in quotation marks, since "Mein Kalender abonnieren" is no German; the two buttons in the list stand on one line; and the steps for iPhone and Mac no longer send people to a second device, where the address can't be shown again.
+**Added on 2026-12-27 (ADR 91):** the page to subscribe to a calendar and the button for it in the list of calendars, in German at desktop and phone size. `impeccable detect` (4.13.16) found lines of 85 characters in the text about the address, which is narrower now. By hand: the calendar's name stands in quotation marks, since "Mein Kalender abonnieren" is no German; the two buttons in the list stand on one line; and the steps for iPhone and Mac no longer send people to a second device, where the address can't be shown again.
 
-**Added on 2026-12-27 (ADR 84):** the page to connect phones and computers, with a new device, the password shown once and a refused name, and the list of devices in the settings of tiny-auth, in German at desktop and phone size. `impeccable detect` (4.13.16) found lines of 86 characters in the instructions, which are narrower now, and single words on a last line. By hand: "Remove" was indented on phones, and the steps for the iPhone follow what iOS 27 shows.
+**Added on 2026-12-27 (ADR 92):** the page to connect phones and computers, with a new device, the password shown once and a refused name, and the list of devices in the settings of tiny-auth, in German at desktop and phone size. `impeccable detect` (4.13.16) found lines of 86 characters in the instructions, which are narrower now, and single words on a last line. By hand: "Remove" was indented on phones, and the steps for the iPhone follow what iOS 27 shows.

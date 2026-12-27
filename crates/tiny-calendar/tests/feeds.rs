@@ -1,4 +1,4 @@
-//! Subscriptions at a secret address (ADR 83): what a program gets there,
+//! Subscriptions at a secret address (ADR 91): what a program gets there,
 //! and when it gets nothing any more.
 
 #[expect(dead_code, reason = "the other tests use the rest")]

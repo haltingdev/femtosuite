@@ -86,7 +86,7 @@ pub struct NoticeText {
 }
 
 /// `POST /api/v1/user-notice`: another app mails one person something
-/// they asked for, such as a reminder (ADR 81). Plain text, in the
+/// they asked for, such as a reminder (ADR 90). Plain text, in the
 /// person's language, which the app knows from `GET /api/v1/users/{id}`.
 /// tiny-auth looks up the address. Only for the stack's apps.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema, PartialEq, Eq)]

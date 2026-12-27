@@ -1,4 +1,4 @@
-//! Passwords for programs that can't sign in with a link (ADR 84). They
+//! Passwords for programs that can't sign in with a link (ADR 92). They
 //! are random, so a hash without a salt is enough, and guessing one is
 //! hopeless without a limit on tries. A limit would let anybody who knows
 //! an email address lock that person's phone out.

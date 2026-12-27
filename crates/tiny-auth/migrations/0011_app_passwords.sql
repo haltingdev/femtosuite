@@ -1,4 +1,4 @@
--- Passwords for programs that can't sign in with a link (ADR 84), such as
+-- Passwords for programs that can't sign in with a link (ADR 92), such as
 -- the calendar on a phone. Made by the person, one per device, and good
 -- for one thing only.
 CREATE TABLE app_passwords (

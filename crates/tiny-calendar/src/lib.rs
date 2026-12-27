@@ -84,8 +84,8 @@ pub fn app_with_auth(state: AppState, auth: tiny_auth_client::AuthClient) -> Rou
         .route("/.well-known/caldav", any(dav::discover))
         .route("/dav/", any(dav::handle))
         .route("/dav/{*path}", any(dav::handle))
-        // Subscriptions check the token in their address (ADR 83), and
-        // calendar programs sign in with an app password (ADR 84).
+        // Subscriptions check the token in their address (ADR 91), and
+        // calendar programs sign in with an app password (ADR 92).
         .layer(axum::middleware::from_fn_with_state(
             auth.with_open_prefix(feeds::PREFIX).with_open_prefix(dav::PREFIX).with_open_prefix(dav::WELL_KNOWN),
             tiny_auth_client::auth_mw,

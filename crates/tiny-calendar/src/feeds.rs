@@ -1,4 +1,4 @@
-//! Subscriptions to a calendar at a secret address (ADR 83). Everyone who
+//! Subscriptions to a calendar at a secret address (ADR 91). Everyone who
 //! sees a calendar can have an address of their own for it. It shows what
 //! they may see at the time a program fetches it, and nothing any more
 //! once their account is gone.

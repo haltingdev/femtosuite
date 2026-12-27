@@ -200,7 +200,7 @@ settings-meeting-url-hint = Dein fester Link bei Zoom, Teams oder Google Meet. D
 meeting-url-invalid = Das ist kein vollständiger Link. Er muss mit https:// beginnen, etwa https://zoom.us/j/123456789.
 meeting-url-too-long = Der Link darf höchstens { $max } Zeichen lang sein.
 
-# Passwörter für Programme (ADR 84)
+# Passwörter für Programme (ADR 92)
 settings-section-devices = Verbundene Geräte
 settings-devices-intro = Diese Programme melden sich mit einem eigenen Passwort an und kommen damit nur an deinen Kalender. Wenn du ein Gerät verloren hast oder nicht mehr benutzt, entferne es hier.
 device-created = Verbunden am { $date }.

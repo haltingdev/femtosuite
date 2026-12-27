@@ -1,4 +1,4 @@
-# 84. Calendars on phones: CalDAV with a password per device
+# 92. Calendars on phones: CalDAV with a password per device
 
 - Status: accepted
 - Date: 2026-12-27
@@ -7,7 +7,7 @@
   calendar only)
 - Extends: [ADR 68](0068-secrets-tokens-and-who-may-use-them.md),
   [ADR 79](0079-tiny-calendar-access-and-storage.md),
-  [ADR 83](0083-calendar-feeds.md)
+  [ADR 91](0091-calendar-feeds.md)
 
 ## Context
 
@@ -61,7 +61,7 @@ name and a password. The suite has no passwords (ADR 17).
   not delete a team's calendar. iPhones ask for a list of tasks when an
   account is added; the answer is 403.
 - **`/devices` explains the setup** for iPhone, Mac, Android and
-  Thunderbird, and says that Outlook can only subscribe (ADR 83).
+  Thunderbird, and says that Outlook can only subscribe (ADR 91).
 
 ## Considered
 

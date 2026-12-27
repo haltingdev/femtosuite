@@ -70,7 +70,7 @@ async fn a_notice_that_reached_nobody_is_an_error() {
     assert!(auth.notify_admins(&notice()).await.is_err(), "the asking app has to try again");
 }
 
-/// One person (ADR 81): by id, never by address.
+/// One person (ADR 90): by id, never by address.
 #[tokio::test]
 async fn a_person_is_mailed_by_id_and_only_by_the_stack() {
     let (base, pool) = boot("user", Mailer::dev()).await;

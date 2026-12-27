@@ -1,4 +1,4 @@
-//! Reminders by mail (ADR 81): when they are sent and to whom, what
+//! Reminders by mail (ADR 90): when they are sent and to whom, what
 //! happens when tiny-auth fails, and what they never tell. The time is
 //! given; tiny-auth is a fake.
 

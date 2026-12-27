@@ -200,7 +200,7 @@ settings-meeting-url-hint = Your personal link at Zoom, Teams or Google Meet. Th
 meeting-url-invalid = That is not a complete link. It has to start with https://, for example https://zoom.us/j/123456789.
 meeting-url-too-long = The link can have at most { $max } characters.
 
-# Passwords for programs (ADR 84)
+# Passwords for programs (ADR 92)
 settings-section-devices = Connected devices
 settings-devices-intro = These programs sign in with a password of their own, which opens nothing but your calendar. If you have lost a device or no longer use it, remove it here.
 device-created = Connected on { $date }.

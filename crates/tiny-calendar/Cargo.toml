@@ -7,10 +7,10 @@ license.workspace = true
 
 [dependencies]
 anyhow.workspace = true
-fundament-auth.workspace = true # hashes of the secret addresses (ADR 83)
+fundament-auth.workspace = true # hashes of the secret addresses (ADR 91)
 askama.workspace = true
 axum = { workspace = true, features = ["multipart"] } # the import of a file
-base64 = "0.22" # name and password of calendar programs (ADR 84)
+base64 = "0.22" # name and password of calendar programs (ADR 92)
 jiff.workspace = true
 percent-encoding = "2" # addresses of events, as programs send them
 rmcp.workspace = true

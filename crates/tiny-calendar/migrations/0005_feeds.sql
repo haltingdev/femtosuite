@@ -1,4 +1,4 @@
--- Secret addresses to subscribe to a calendar (ADR 83): one per person and
+-- Secret addresses to subscribe to a calendar (ADR 91): one per person and
 -- calendar, showing what that person may see at the time it is fetched.
 CREATE TABLE feeds (
     calendar_id INTEGER NOT NULL REFERENCES calendars(id) ON DELETE CASCADE,

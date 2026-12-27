@@ -1,4 +1,4 @@
-# 83. Subscribing to a calendar at a secret address
+# 91. Subscribing to a calendar at a secret address
 
 - Status: accepted
 - Date: 2026-12-27

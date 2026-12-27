@@ -295,7 +295,7 @@ impl AuthClient {
     }
 
     /// One person with role, groups, language and time zone, read with
-    /// the stack secret (ADR 81): what a job needs to act for someone who
+    /// the stack secret (ADR 90): what a job needs to act for someone who
     /// isn't there. 404 when they are gone; `Ok(None)` when auth is off
     /// or no secret is set.
     pub async fn user(&self, id: i64) -> Result<Option<tiny_auth_api::User>, ApiError> {
@@ -306,7 +306,7 @@ impl AuthClient {
         Self::answer(req).await?.json().await.map(Some).map_err(|e| ApiError::Decode(e.to_string()))
     }
 
-    /// Who signs in to a program with an app password (ADR 84), asked with
+    /// Who signs in to a program with an app password (ADR 92), asked with
     /// the stack secret and kept like a session. `Ok(None)`: wrong. An error
     /// means that nobody knows, which a program must not take for a wrong
     /// password.
@@ -371,7 +371,7 @@ impl AuthClient {
         }
     }
 
-    /// Mail one person a notice, through tiny-auth (ADR 81). A `Status`
+    /// Mail one person a notice, through tiny-auth (ADR 90). A `Status`
     /// error means that it wasn't mailed; after a `Transport` error
     /// nobody knows. `Ok(false)` when auth is off or no secret is set.
     pub async fn notify_user(&self, notice: &tiny_auth_api::UserNotice) -> Result<bool, ApiError> {

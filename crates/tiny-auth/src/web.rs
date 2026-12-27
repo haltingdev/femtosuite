@@ -799,7 +799,7 @@ struct SettingsTemplate {
     org: Option<OrgSummary>,
     /// The app settings pages this person may open.
     apps: Vec<AppSettingsLink>,
-    /// The person's programs that sign in with a password (ADR 84).
+    /// The person's programs that sign in with a password (ADR 92).
     devices: Vec<DeviceView>,
 }
 

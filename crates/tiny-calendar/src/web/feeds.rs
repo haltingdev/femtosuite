@@ -1,5 +1,5 @@
 //! Subscribing to a calendar: the page with the address, and what
-//! programs fetch there (ADR 83).
+//! programs fetch there (ADR 91).
 
 use askama::Template;
 use axum::extract::{Path, State};

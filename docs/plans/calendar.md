@@ -4,7 +4,7 @@ status: in-progress
 created: 2026-12-26
 started: 2026-12-26
 done:
-adrs: [78, 79, 80, 81, 82, 83, 84]
+adrs: [78, 79, 82, 89, 90, 91, 92]
 notes: >-
   K2 (we keep the appointments) decided with the user on 2026-12-26; the
   other decisions are proposals. Developed next to mail.md; the points
@@ -113,7 +113,7 @@ So it counts in local time only, and zones, exceptions and the end of a
 rule are ours, with `jiff`. `chrono` stays inside `tiny-ical`.
 
 `dav-server` is built around files, and CalDAV needs few methods. Our own
-handlers on axum are smaller, and were chosen in step 4 (ADR 84).
+handlers on axum are smaller, and were chosen in step 4 (ADR 92).
 
 ## Steps
 
@@ -130,12 +130,12 @@ Each step is useful alone.
 3. **Feed.** A secret address to subscribe to, read-only, per calendar,
    stored as a hash and replaceable. Small, and enough for many. Google
    refreshes such feeds slowly, sometimes only once a day; we say so.
-   **Built on 2026-12-27** ([ADR 83](../adr/0083-calendar-feeds.md)): an
+   **Built on 2026-12-27** ([ADR 91](../adr/0091-calendar-feeds.md)): an
    address per person and calendar, which shows what that person may see.
 4. **Phones, both ways.** App passwords in tiny-auth, then CalDAV with
    sync tokens and discovery. Tested with iOS, macOS, Thunderbird and
    DAVx⁵ on Android. A setup page per device. **Built on 2026-12-27**
-   ([ADR 84](../adr/0084-calendar-on-phones-caldav.md)); so far tried
+   ([ADR 92](../adr/0092-calendar-on-phones-caldav.md)); so far tried
    with iOS only, in the simulator.
 5. **Invitations.** Colleagues inside the suite first, then by mail once
    tiny-mail can send (its step 3) or through a CRM mailbox. Free slots
@@ -191,7 +191,7 @@ app with migrations, REST and access. **Built on 2026-12-26**
 - MCP: list and create (K12).
 
 **1c. Pages.** **Built on 2026-12-26**
-([ADR 80](../adr/0080-calendar-pages.md)).
+([ADR 89](../adr/0089-calendar-pages.md)).
 
 - Week and month, a list on phones, the form with the choice between
   the three kinds of change, calendars to switch on and off, sharing.
@@ -207,7 +207,7 @@ app with migrations, REST and access. **Built on 2026-12-26**
   without a page helps nobody.
 
 **1d. Reminders.** **Built on 2026-12-27**
-([ADR 81](../adr/0081-calendar-reminders.md)): a table `reminders` (event,
+([ADR 90](../adr/0090-calendar-reminders.md)): a table `reminders` (event,
 person, minutes before, done until), the call in tiny-auth (K13), and the job in
 tiny-calendar with a lease. A reminder is noted as sent before it is
 mailed, so a crash loses one rather than sending it twice. One that is

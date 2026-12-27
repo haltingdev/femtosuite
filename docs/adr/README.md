@@ -100,8 +100,8 @@ is then marked done.
 | 77 | [tiny-mail: an app of its own, starting with the domain assistant](0077-tiny-mail-domain-assistant.md) | accepted |
 | 78 | [The suite keeps appointments itself, as iCalendar, through tiny-ical](0078-calendar-events-and-tiny-ical.md) | accepted |
 | 79 | [tiny-calendar: who sees what, and how events are stored](0079-tiny-calendar-access-and-storage.md) | accepted |
-| 80 | [The calendar's pages: one markup for grid and list, changes to a series, import](0080-calendar-pages.md) | accepted |
-| 81 | [Reminders by mail: tiny-calendar decides, tiny-auth sends](0081-calendar-reminders.md) | accepted |
 | 82 | [The suite's dates in the calendar, events linked with records, events in the search](0082-suite-dates-and-links.md) | accepted |
-| 83 | [Subscribing to a calendar at a secret address](0083-calendar-feeds.md) | accepted |
-| 84 | [Calendars on phones: CalDAV with a password per device](0084-calendar-on-phones-caldav.md) | accepted |
+| 89 | [The calendar's pages: one markup for grid and list, changes to a series, import](0089-calendar-pages.md) | accepted |
+| 90 | [Reminders by mail: tiny-calendar decides, tiny-auth sends](0090-calendar-reminders.md) | accepted |
+| 91 | [Subscribing to a calendar at a secret address](0091-calendar-feeds.md) | accepted |
+| 92 | [Calendars on phones: CalDAV with a password per device](0092-calendar-on-phones-caldav.md) | accepted |
