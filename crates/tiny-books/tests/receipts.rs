@@ -516,6 +516,19 @@ async fn the_pages_from_upload_to_checked() {
     assert!(page.contains("1.190,00 EUR") && page.contains("Das Original ist gesperrt") && page.contains("Wieder öffnen"), "{page}");
     assert!(!page.contains(&format!("{path}/delete")));
 
+    // A mistyped payment comes back as it was typed.
+    let (status, _, page) = w.post(MARA, &format!("{path}/payments"), &[("paid_on", "2027-03-20"), ("amount", "11,x")]).await;
+    assert_eq!(status, 422);
+    assert!(page.contains("value=\"11,x\"") && page.contains("value=\"2027-03-20\""), "{page}");
+    // The tabs keep the search and the month, and count what matches.
+    let (_, page) = w.page(MARA, "/?state=inbox&q=M%C3%BCller&month=2027-03", "de").await;
+    assert!(page.contains("state=checked&amp;q=M%C3%BCller&amp;month=2027-03"), "{page}");
+    assert!(page.contains("Geprüft (1)") && page.contains("Eingang (0)"), "{page}");
+    assert!(page.contains("<option value=\"2027-03\" selected>"), "a month without receipts here still shows: {page}");
+    // A page past the end shows the last one.
+    let (_, page) = w.page(MARA, "/?state=inbox&page=7", "de").await;
+    assert!(page.contains(&format!("href=\"/receipts/{}\"", next.id)), "{page}");
+
     for lang in ["en", "de"] {
         for path in ["/", "/?state=checked", "/?state=set_aside&q=x", "/settings", "/search?q=M%C3%BCller", path.as_str()] {
             assert_eq!(w.page(MARA, path, lang).await.0, 200, "{path}");

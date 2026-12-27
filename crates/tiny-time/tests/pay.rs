@@ -210,6 +210,15 @@ async fn pay_models_absences_and_month_close() {
     assert_eq!((s, e["code"].as_str()), (400, Some("month-later-closed")));
     assert_eq!(w.send(ADMIN, Method::POST, "/api/v1/statements/3/2026-11/reopen", json!({})).await.0, 204);
     assert_eq!(w.send(MARA, Method::PUT, &format!("/api/v1/entries/{id}"), json!({"date": "2026-11-20", "minutes": 90})).await.0, 200);
+
+    // None is left out in between: its hours would be missing from the balance.
+    assert_eq!(w.send(ADMIN, Method::POST, "/api/v1/statements/3/2026-09/close", json!({})).await.0, 200);
+    let (s, e) = w.send(ADMIN, Method::POST, "/api/v1/statements/3/2026-11/close", json!({"force": true})).await;
+    assert_eq!((s, e["code"].as_str()), (400, Some("month-earlier-open")), "{e}");
+    let (_, page) = w.get(ADMIN, "/team/3/2026-11").await;
+    assert!(page.contains("October 2026") && !page.contains("/close\""), "it names the month to close first: {page}");
+    assert_eq!(w.send(ADMIN, Method::POST, "/api/v1/statements/3/2026-10/close", json!({})).await.0, 200);
+    assert_eq!(w.send(ADMIN, Method::POST, "/api/v1/statements/3/2026-11/close", json!({"force": true})).await.0, 200);
 }
 
 #[tokio::test]
@@ -242,6 +251,14 @@ async fn hourly_pay_team_page_and_web_forms() {
         w.form(ADMIN, "/team/5/pay-models", &[("valid_from", "2026-12-01"), ("kind", "fixed"), ("amount", "lots")], false).await;
     assert_eq!(s, 422);
     assert!(page.contains("can&#x27;t be read") || page.contains("can't be read"), "{page}");
+    assert!(page.contains("value=\"lots\"") && page.contains("value=\"2026-12-01\""), "what was typed stays: {page}");
+    let (s, page) = w.form(ADMIN, "/team/5/overtime", &[("month", "2026-11"), ("hours", "many"), ("note", "bonus")], false).await;
+    assert_eq!(s, 422);
+    assert!(page.contains("value=\"many\"") && page.contains("value=\"bonus\""), "{page}");
+    let absence = [("user_id", "5"), ("from", "2026-12-24"), ("to", "2026-12-01"), ("kind", "sick"), ("note", "flu")];
+    let (s, page) = w.form(ADMIN, "/absences", &absence, false).await;
+    assert_eq!(s, 422);
+    assert!(page.contains("value=\"2026-12-24\"") && page.contains("value=\"flu\"") && page.contains("value=\"sick\" selected"), "{page}");
 
     w.send(OLE, Method::POST, "/api/v1/entries", json!({"date": "2026-11-03", "minutes": 150})).await;
     w.send(OLE, Method::POST, "/api/v1/weeks/2026-W45/submit", json!({})).await;

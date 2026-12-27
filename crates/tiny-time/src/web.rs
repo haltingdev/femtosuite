@@ -1814,18 +1814,33 @@ pub struct PersonTemplate {
     pub models: Vec<ModelRow>,
     pub bookings: Vec<BookingRow>,
     pub months: Vec<MonthRow>,
-    pub today: String,
-    pub this_month: String,
+    /// The two forms: what was typed, or where they start.
+    pub pay: PayModelForm,
+    pub overtime: OvertimeForm,
     pub states: Vec<SelectOption>,
     pub weekdays: Vec<SelectOption>,
 }
 
 async fn person_page(State(state): State<AppState>, c: CallerExt, headers: HeaderMap, Path(user): Path<i64>) -> AppResult<Response> {
-    let page = render_person(&state, &c, &headers, user, String::new()).await?;
+    let page = render_person(&state, &c, &headers, user, PersonTyped::default(), String::new()).await?;
     Ok(HtmlTemplate(page).into_response())
 }
 
-async fn render_person(state: &AppState, c: &CallerExt, headers: &HeaderMap, user: i64, error: String) -> AppResult<PersonTemplate> {
+/// What was typed into the form that was refused.
+#[derive(Default)]
+struct PersonTyped {
+    pay: Option<PayModelForm>,
+    overtime: Option<OvertimeForm>,
+}
+
+async fn render_person(
+    state: &AppState,
+    c: &CallerExt,
+    headers: &HeaderMap,
+    user: i64,
+    typed: PersonTyped,
+    error: String,
+) -> AppResult<PersonTemplate> {
     let me = Me::of(caller(c))?;
     me.require_pay_read()?;
     me.read_pay(user)?;
@@ -1871,14 +1886,22 @@ async fn render_person(state: &AppState, c: &CallerExt, headers: &HeaderMap, use
             .unwrap_or_default();
         months.push(MonthRow { label: month_label(&tr, &m), closed: stored.is_some(), balance, month: m });
     }
-    let current_state = crate::pay::model_on(&models, &today.to_string()).map(|m| m.state.clone()).unwrap_or_default();
-    let mut states = vec![SelectOption { value: String::new(), label: tr.t("state-none"), selected: current_state.is_empty() }];
+    let current = crate::pay::model_on(&models, &today.to_string());
+    let pay = typed.pay.unwrap_or_else(|| PayModelForm {
+        valid_from: today.to_string(),
+        kind: "fixed".into(),
+        currency: current.map(|m| m.currency.clone()).unwrap_or_else(tiny_core::org::default_currency),
+        state: current.map(|m| m.state.clone()).unwrap_or_default(),
+        days: current.map(|m| m.working_days.clone()).unwrap_or_else(|| "12345".into()),
+        ..Default::default()
+    });
+    let overtime = typed.overtime.unwrap_or_else(|| OvertimeForm { month: this_month, ..Default::default() });
+    let mut states = vec![SelectOption { value: String::new(), label: tr.t("state-none"), selected: pay.state.is_empty() }];
     states.extend(STATES.iter().map(|(code, name)| SelectOption {
         value: code.to_string(),
         label: name.to_string(),
-        selected: current_state == *code,
+        selected: pay.state == *code,
     }));
-    let current_days = crate::pay::model_on(&models, &today.to_string()).map(|m| m.working_days.clone()).unwrap_or_else(|| "12345".into());
     Ok(PersonTemplate {
         nav: Nav::of(&me, "team"),
         user_id: user,
@@ -1888,16 +1911,16 @@ async fn render_person(state: &AppState, c: &CallerExt, headers: &HeaderMap, use
         models: model_rows,
         bookings,
         months,
-        today: today.to_string(),
-        this_month,
         states,
         weekdays: (1..=7)
             .map(|d| SelectOption {
                 value: d.to_string(),
                 label: tr.t(&format!("weekday-{d}")),
-                selected: current_days.contains(char::from(b'0' + d as u8)),
+                selected: pay.days.contains(char::from(b'0' + d as u8)),
             })
             .collect(),
+        pay,
+        overtime,
         tr,
     })
 }
@@ -1905,32 +1928,36 @@ async fn render_person(state: &AppState, c: &CallerExt, headers: &HeaderMap, use
 /// What a failed form says about it; other errors stay errors.
 fn form_error(headers: &HeaderMap, e: AppError) -> AppResult<String> {
     match &e {
-        AppError::BadRequestCode { code, .. } => Ok(tr(headers).t(code)),
+        AppError::BadRequestCode { .. } => Ok(e.localized(&tr(headers))),
         AppError::Conflict(_) => Ok(tr(headers).t("month-locked")),
         _ => Err(e),
     }
 }
 
 /// A failed form on the person page: the page again with the message.
-async fn person_error(state: &AppState, c: &CallerExt, headers: &HeaderMap, user: i64, e: AppError) -> AppResult<Response> {
-    let page = render_person(state, c, headers, user, form_error(headers, e)?).await?;
+async fn person_error(
+    state: &AppState,
+    c: &CallerExt,
+    headers: &HeaderMap,
+    user: i64,
+    typed: PersonTyped,
+    e: AppError,
+) -> AppResult<Response> {
+    let page = render_person(state, c, headers, user, typed, form_error(headers, e)?).await?;
     Ok((StatusCode::UNPROCESSABLE_ENTITY, HtmlTemplate(page)).into_response())
 }
 
-#[derive(Deserialize)]
+#[derive(Default)]
 pub struct PayModelForm {
     valid_from: String,
     kind: String,
-    #[serde(default)]
     amount: String,
-    #[serde(default)]
     currency: String,
-    #[serde(default)]
     weekly_hours: String,
-    #[serde(default)]
     state: String,
-    #[serde(default)]
     cap: String,
+    /// ISO weekdays, such as `12345`.
+    days: String,
 }
 
 async fn add_pay_model(
@@ -1942,7 +1969,10 @@ async fn add_pay_model(
 ) -> AppResult<Response> {
     let me = Me::of(caller(&c))?;
     let get = |k: &str| pairs.iter().find(|(n, _)| n == k).map(|(_, v)| v.clone()).unwrap_or_default();
+    let mut days: Vec<String> = pairs.iter().filter(|(n, _)| n == "day").map(|(_, v)| v.clone()).collect();
+    days.sort();
     let f = PayModelForm {
+        days: days.concat(),
         valid_from: get("valid_from"),
         kind: get("kind"),
         amount: get("amount"),
@@ -1951,8 +1981,6 @@ async fn add_pay_model(
         state: get("state"),
         cap: get("cap"),
     };
-    let mut days: Vec<String> = pairs.iter().filter(|(n, _)| n == "day").map(|(_, v)| v.clone()).collect();
-    days.sort();
     let parsed = (|| -> Result<PayModelInput, ValidationError> {
         let amount = parse_amount(&f.amount)?;
         let blank = |s: &str| s.trim().is_empty();
@@ -1960,11 +1988,11 @@ async fn add_pay_model(
             user_id: user,
             valid_from: f.valid_from.trim().to_string(),
             kind: f.kind.clone(),
-            currency: if blank(&f.currency) { "EUR".into() } else { f.currency.trim().to_uppercase() },
+            currency: if blank(&f.currency) { tiny_core::org::default_currency() } else { f.currency.trim().to_uppercase() },
             hourly_rate_cents: (f.kind == "hourly").then_some(amount),
             monthly_salary_cents: (f.kind == "fixed").then_some(amount),
             weekly_minutes: if blank(&f.weekly_hours) { None } else { Some(parse_duration(&f.weekly_hours)?) },
-            working_days: days.concat(),
+            working_days: f.days.clone(),
             state: f.state.clone(),
             overtime_cap_minutes: if blank(&f.cap) { None } else { Some(parse_duration(&f.cap)?) },
         })
@@ -1975,7 +2003,7 @@ async fn add_pay_model(
     };
     match result {
         Ok(()) => Ok(Redirect::to(&format!("/team/{user}")).into_response()),
-        Err(e) => person_error(&state, &c, &headers, user, e).await,
+        Err(e) => person_error(&state, &c, &headers, user, PersonTyped { pay: Some(f), ..Default::default() }, e).await,
     }
 }
 
@@ -1987,7 +2015,7 @@ async fn delete_pay_model_web(
 ) -> AppResult<Response> {
     match crate::pay::delete_pay_model(&state.pool, &Me::of(caller(&c))?, id).await {
         Ok(()) => Ok(Redirect::to(&format!("/team/{user}")).into_response()),
-        Err(e) => person_error(&state, &c, &headers, user, e).await,
+        Err(e) => person_error(&state, &c, &headers, user, PersonTyped::default(), e).await,
     }
 }
 
@@ -2013,7 +2041,8 @@ pub struct AbsencesTemplate {
     pub year: i16,
     pub prev_year: i16,
     pub next_year: i16,
-    pub today: String,
+    /// The form: what was typed, or where it starts.
+    pub form: AbsenceForm,
     pub absence_kinds: Vec<SelectOption>,
 }
 
@@ -2031,7 +2060,7 @@ async fn absences_page(
     headers: HeaderMap,
     Query(q): Query<AbsencesQuery>,
 ) -> AppResult<Response> {
-    Ok(HtmlTemplate(render_absences(&state, &c, &headers, q, String::new()).await?).into_response())
+    Ok(HtmlTemplate(render_absences(&state, &c, &headers, q, None, String::new()).await?).into_response())
 }
 
 async fn render_absences(
@@ -2039,6 +2068,7 @@ async fn render_absences(
     c: &CallerExt,
     headers: &HeaderMap,
     q: AbsencesQuery,
+    typed: Option<AbsenceForm>,
     error: String,
 ) -> AppResult<AbsencesTemplate> {
     let me = Me::of(caller(c))?;
@@ -2072,6 +2102,7 @@ async fn render_absences(
         people.sort_by_key(|o| o.label.to_lowercase());
     }
     let pay = tiny_core::features::on("time.pay");
+    let form = typed.unwrap_or_else(|| AbsenceForm { from: today.to_string(), kind: "vacation".into(), ..Default::default() });
     Ok(AbsencesTemplate {
         nav: Nav::of(&me, "absences"),
         user_id: user,
@@ -2084,24 +2115,31 @@ async fn render_absences(
         year,
         prev_year: year - 1,
         next_year: year + 1,
-        today: today.to_string(),
         // Overtime is only counted along with pay.
         absence_kinds: ABSENCE_KINDS
             .iter()
             .filter(|k| pay || **k != "overtime_off")
-            .map(|k| SelectOption { value: k.to_string(), label: tr.t_enum("absence", k), selected: *k == "vacation" })
+            .map(|k| SelectOption { value: k.to_string(), label: tr.t_enum("absence", k), selected: *k == form.kind })
             .collect(),
+        form,
         tr,
     })
 }
 
 /// A failed form: the page again with the message.
-async fn absences_error(state: &AppState, c: &CallerExt, headers: &HeaderMap, q: AbsencesQuery, e: AppError) -> AppResult<Response> {
-    let page = render_absences(state, c, headers, q, form_error(headers, e)?).await?;
+async fn absences_error(
+    state: &AppState,
+    c: &CallerExt,
+    headers: &HeaderMap,
+    q: AbsencesQuery,
+    typed: Option<AbsenceForm>,
+    e: AppError,
+) -> AppResult<Response> {
+    let page = render_absences(state, c, headers, q, typed, form_error(headers, e)?).await?;
     Ok((StatusCode::UNPROCESSABLE_ENTITY, HtmlTemplate(page)).into_response())
 }
 
-#[derive(Deserialize)]
+#[derive(Default, Deserialize)]
 pub struct AbsenceForm {
     user_id: i64,
     from: String,
@@ -2117,15 +2155,21 @@ pub struct AbsenceForm {
 async fn add_absence(State(state): State<AppState>, c: CallerExt, headers: HeaderMap, Form(f): Form<AbsenceForm>) -> AppResult<Response> {
     let user = f.user_id;
     let to = Some(f.to.trim().to_string()).filter(|t| !t.is_empty() && *t != f.from);
-    let input =
-        AbsenceInput { user_id: user, from: f.from.trim().to_string(), to, kind: f.kind, half_day: f.half_day.is_some(), note: f.note };
+    let input = AbsenceInput {
+        user_id: user,
+        from: f.from.trim().to_string(),
+        to,
+        kind: f.kind.clone(),
+        half_day: f.half_day.is_some(),
+        note: f.note.clone(),
+    };
     let year = input.from.get(..4).and_then(|y| y.parse::<i16>().ok());
     match crate::pay::add_absences(&state.pool, &Me::of(caller(&c))?, &input).await {
         Ok(_) => {
             let year = year.map(|y| format!("&year={y}")).unwrap_or_default();
             Ok(Redirect::to(&format!("/absences?user={user}{year}")).into_response())
         }
-        Err(e) => absences_error(&state, &c, &headers, AbsencesQuery { user: Some(user), year }, e).await,
+        Err(e) => absences_error(&state, &c, &headers, AbsencesQuery { user: Some(user), year }, Some(f), e).await,
     }
 }
 
@@ -2138,12 +2182,12 @@ async fn delete_absence_web(State(state): State<AppState>, c: CallerExt, headers
             let a = db::get_absence(&state.pool, id).await.ok().filter(|_| me.admin);
             let Some(a) = a else { return Err(e) };
             let q = AbsencesQuery { user: Some(a.user_id), year: a.date.get(..4).and_then(|y| y.parse().ok()) };
-            absences_error(&state, &c, &headers, q, e).await
+            absences_error(&state, &c, &headers, q, None, e).await
         }
     }
 }
 
-#[derive(Deserialize)]
+#[derive(Default, Deserialize)]
 pub struct OvertimeForm {
     month: String,
     hours: String,
@@ -2158,10 +2202,16 @@ async fn add_overtime(
     Path(user): Path<i64>,
     Form(f): Form<OvertimeForm>,
 ) -> AppResult<Response> {
-    let input = OvertimeInput { user_id: user, month: f.month.trim().to_string(), minutes: None, duration: Some(f.hours), note: f.note };
+    let input = OvertimeInput {
+        user_id: user,
+        month: f.month.trim().to_string(),
+        minutes: None,
+        duration: Some(f.hours.clone()),
+        note: f.note.clone(),
+    };
     match crate::pay::book_overtime(&state.pool, &Me::of(caller(&c))?, &input).await {
         Ok(_) => Ok(Redirect::to(&format!("/team/{user}")).into_response()),
-        Err(e) => person_error(&state, &c, &headers, user, e).await,
+        Err(e) => person_error(&state, &c, &headers, user, PersonTyped { overtime: Some(f), ..Default::default() }, e).await,
     }
 }
 
@@ -2173,7 +2223,7 @@ async fn delete_overtime_web(
 ) -> AppResult<Response> {
     match crate::pay::delete_overtime(&state.pool, &Me::of(caller(&c))?, id).await {
         Ok(_) => Ok(Redirect::to(&format!("/team/{user}")).into_response()),
-        Err(e) => person_error(&state, &c, &headers, user, e).await,
+        Err(e) => person_error(&state, &c, &headers, user, PersonTyped::default(), e).await,
     }
 }
 
@@ -2185,6 +2235,8 @@ pub struct TeamStatementTemplate {
     pub s: StatementView,
     pub can_close: bool,
     pub can_reopen: bool,
+    /// The month that has to close before this one: `2026-11`, its name.
+    pub close_first: Option<(String, String)>,
     pub error: String,
 }
 
@@ -2215,9 +2267,12 @@ async fn render_team_statement(
     let latest = db::closed_months(&state.pool, user).await?.into_iter().next();
     let over = crate::pay::month_bounds(month).map(|(_, last)| last < today).unwrap_or(false);
     let fmt = Fmt::from_headers(headers);
+    let closable = me.admin && !s.closed && over && latest.as_deref().is_none_or(|l| l < month);
+    let close_first = if closable { crate::pay::earlier_open(&state.pool, user, month).await? } else { None };
     Ok(TeamStatementTemplate {
         nav: Nav::of(&me, "team"),
-        can_close: me.admin && !s.closed && over && latest.as_deref().is_none_or(|l| l < month),
+        can_close: closable && close_first.is_none(),
+        close_first: close_first.map(|m| (m.clone(), month_label(&tr, &m))),
         can_reopen: me.admin && s.closed && latest.as_deref() == Some(month),
         s: statement_view(&s, &tr, &fmt),
         error,
@@ -2244,18 +2299,35 @@ async fn close_month_web(
     let ctx = crate::pay::Context { names: &names, today, no_project: tr_.t("row-no-project") };
     match crate::pay::close(&state.pool, &me, &ctx, user, &month, f.force.is_some()).await {
         Ok(_) => Ok(Redirect::to(&format!("/team/{user}/{month}")).into_response()),
-        Err(AppError::BadRequestCode { code, .. }) => {
+        // Closed already, from an old page or by someone else.
+        Err(AppError::Conflict(_)) => Ok(Redirect::to(&format!("/team/{user}/{month}")).into_response()),
+        Err(AppError::BadRequestCode { code, args, .. }) => {
             let mut page = render_team_statement(&state, &c, &headers, user, &month, String::new()).await?;
-            page.error = if code == "month-pending" { tr_.t_var("month-pending", "hours", page.s.pending.clone()) } else { tr_.t(&code) };
+            page.error = match (code.as_str(), &page.close_first) {
+                ("month-pending", _) => tr_.t_var("month-pending", "hours", page.s.pending.clone()),
+                ("month-earlier-open", Some((_, name))) => tr_.t_var("month-earlier-open", "month", name.as_str()),
+                _ => tr_.t_code(&code, &args),
+            };
             Ok((StatusCode::UNPROCESSABLE_ENTITY, HtmlTemplate(page)).into_response())
         }
         Err(e) => Err(e),
     }
 }
 
-async fn reopen_month_web(State(state): State<AppState>, c: CallerExt, Path((user, month)): Path<(i64, String)>) -> AppResult<Redirect> {
-    crate::pay::reopen(&state.pool, &Me::of(caller(&c))?, user, &month).await?;
-    Ok(Redirect::to(&format!("/team/{user}/{month}")))
+async fn reopen_month_web(
+    State(state): State<AppState>,
+    c: CallerExt,
+    headers: HeaderMap,
+    Path((user, month)): Path<(i64, String)>,
+) -> AppResult<Response> {
+    match crate::pay::reopen(&state.pool, &Me::of(caller(&c))?, user, &month).await {
+        Ok(()) => Ok(Redirect::to(&format!("/team/{user}/{month}")).into_response()),
+        Err(e @ AppError::BadRequestCode { .. }) => {
+            let page = render_team_statement(&state, &c, &headers, user, &month, form_error(&headers, e)?).await?;
+            Ok((StatusCode::UNPROCESSABLE_ENTITY, HtmlTemplate(page)).into_response())
+        }
+        Err(e) => Err(e),
+    }
 }
 
 pub const TIME_JS: &str = include_str!("../assets/time.js");

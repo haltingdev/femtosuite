@@ -32,7 +32,7 @@
       {% for m in models %}
       <tr>
         <td class="time-nowrap">{{ m.valid_from }}</td><td>{{ m.summary }}</td><td>{{ m.days }}</td><td>{{ m.state }}</td><td class="time-num">{{ m.cap }}</td>
-        {% if can_edit %}<td class="time-row-actions"><form method="post" action="/team/{{ user_id }}/pay-models/{{ m.id }}/delete"><button type="submit" class="button is-small is-white">{{ tr.t("delete") }}</button></form></td>{% endif %}
+        {% if can_edit %}<td class="time-row-actions"><form method="post" action="/team/{{ user_id }}/pay-models/{{ m.id }}/delete" data-confirm="{{ tr.t("pay-delete-confirm") }}"><button type="submit" class="button is-small is-white">{{ tr.t("delete") }}</button></form></td>{% endif %}
       </tr>
       {% endfor %}
       {% if models.is_empty() %}<tr><td colspan="6" class="time-empty">{{ tr.t("pay-none-yet") }}</td></tr>{% endif %}
@@ -42,17 +42,17 @@
   <form method="post" action="/team/{{ user_id }}/pay-models" class="time-form time-form-wide">
     <h3 class="time-subhead">{{ tr.t("pay-new") }}</h3>
     <div class="time-form-row">
-      <div class="field"><label class="label is-small" for="m-from">{{ tr.t("pay-valid-from") }}</label><input class="input is-small" type="date" id="m-from" name="valid_from" value="{{ today }}" required></div>
+      <div class="field"><label class="label is-small" for="m-from">{{ tr.t("pay-valid-from") }}</label><input class="input is-small" type="date" id="m-from" name="valid_from" value="{{ pay.valid_from }}" required></div>
       <div class="field"><label class="label is-small" for="m-kind">{{ tr.t("pay-kind") }}</label><div class="select is-small is-fullwidth"><select id="m-kind" name="kind">
-        <option value="fixed">{{ tr.t("pay-kind-fixed") }}</option><option value="hourly">{{ tr.t("pay-kind-hourly") }}</option>
+        <option value="fixed">{{ tr.t("pay-kind-fixed") }}</option><option value="hourly"{% if pay.kind == "hourly" %} selected{% endif %}>{{ tr.t("pay-kind-hourly") }}</option>
       </select></div></div>
-      <div class="field"><label class="label is-small" for="m-amount">{{ tr.t("pay-amount") }}</label><input class="input is-small" id="m-amount" name="amount" inputmode="decimal" required aria-describedby="m-amount-help"></div>
-      <div class="field time-field-narrow"><label class="label is-small" for="m-currency">{{ tr.t("pay-currency") }}</label><input class="input is-small" id="m-currency" name="currency" value="EUR" maxlength="3"></div>
+      <div class="field"><label class="label is-small" for="m-amount">{{ tr.t("pay-amount") }}</label><input class="input is-small" id="m-amount" name="amount" value="{{ pay.amount }}" inputmode="decimal" required aria-describedby="m-amount-help"></div>
+      <div class="field time-field-narrow"><label class="label is-small" for="m-currency">{{ tr.t("pay-currency") }}</label><input class="input is-small" id="m-currency" name="currency" value="{{ pay.currency }}" maxlength="3"></div>
     </div>
     <p class="help" id="m-amount-help">{{ tr.t("pay-amount-help") }}</p>
     <div class="time-form-row">
-      <div class="field"><label class="label is-small" for="m-hours">{{ tr.t("pay-weekly-hours") }}</label><input class="input is-small" id="m-hours" name="weekly_hours" placeholder="40" inputmode="decimal"></div>
-      <div class="field"><label class="label is-small" for="m-cap">{{ tr.t("pay-cap") }}</label><input class="input is-small" id="m-cap" name="cap" inputmode="decimal" aria-describedby="m-cap-help"></div>
+      <div class="field"><label class="label is-small" for="m-hours">{{ tr.t("pay-weekly-hours") }}</label><input class="input is-small" id="m-hours" name="weekly_hours" value="{{ pay.weekly_hours }}" placeholder="40" inputmode="decimal"></div>
+      <div class="field"><label class="label is-small" for="m-cap">{{ tr.t("pay-cap") }}</label><input class="input is-small" id="m-cap" name="cap" value="{{ pay.cap }}" inputmode="decimal" aria-describedby="m-cap-help"></div>
       <div class="field"><label class="label is-small" for="m-state">{{ tr.t("pay-state") }}</label><div class="select is-small is-fullwidth"><select id="m-state" name="state">
         {% for o in states %}<option value="{{ o.value }}"{% if o.selected %} selected{% endif %}>{{ o.label }}</option>{% endfor %}
       </select></div></div>
@@ -72,7 +72,7 @@
     <tbody>
       {% for b in bookings %}
       <tr><td>{{ b.month }}</td><td class="time-num">{{ b.hours }}</td><td>{{ b.note }}</td>
-        {% if can_edit %}<td class="time-row-actions"><form method="post" action="/team/{{ user_id }}/overtime/{{ b.id }}/delete"><button type="submit" class="button is-small is-white">{{ tr.t("delete") }}</button></form></td>{% endif %}</tr>
+        {% if can_edit %}<td class="time-row-actions"><form method="post" action="/team/{{ user_id }}/overtime/{{ b.id }}/delete" data-confirm="{{ tr.t("overtime-delete-confirm") }}"><button type="submit" class="button is-small is-white">{{ tr.t("delete") }}</button></form></td>{% endif %}</tr>
       {% endfor %}
       {% if bookings.is_empty() %}<tr><td class="time-empty">{{ tr.t("overtime-empty") }}</td></tr>{% endif %}
     </tbody>
@@ -80,9 +80,9 @@
   {% if can_edit %}
   <form method="post" action="/team/{{ user_id }}/overtime" class="time-form time-form-wide">
     <div class="time-form-row">
-      <div class="field"><label class="label is-small" for="o-month">{{ tr.t("overtime-month") }}</label><input class="input is-small" type="month" id="o-month" name="month" value="{{ this_month }}" required></div>
-      <div class="field"><label class="label is-small" for="o-hours">{{ tr.t("overtime-hours") }}</label><input class="input is-small" id="o-hours" name="hours" inputmode="decimal" required></div>
-      <div class="field"><label class="label is-small" for="o-note">{{ tr.t("absence-note") }}</label><input class="input is-small" id="o-note" name="note" maxlength="1000"></div>
+      <div class="field"><label class="label is-small" for="o-month">{{ tr.t("overtime-month") }}</label><input class="input is-small" type="month" id="o-month" name="month" value="{{ overtime.month }}" required></div>
+      <div class="field"><label class="label is-small" for="o-hours">{{ tr.t("overtime-hours") }}</label><input class="input is-small" id="o-hours" name="hours" value="{{ overtime.hours }}" inputmode="decimal" required></div>
+      <div class="field"><label class="label is-small" for="o-note">{{ tr.t("absence-note") }}</label><input class="input is-small" id="o-note" name="note" value="{{ overtime.note }}" maxlength="1000"></div>
     </div>
     <button type="submit" class="button is-small is-link">{{ tr.t("overtime-save") }}</button>
   </form>

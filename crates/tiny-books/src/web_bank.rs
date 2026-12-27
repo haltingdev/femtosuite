@@ -295,7 +295,12 @@ async fn set_aside(State(state): State<AppState>, who: Person, Form(pairs): Form
 }
 
 async fn undo(State(state): State<AppState>, who: Person, Path(id): Path<i64>) -> AppResult<Redirect> {
-    bank::undo(&state, &who, id).await?;
+    match bank::undo(&state, &who, id).await {
+        Ok(()) => {}
+        // Undone already, from an old page or by someone else.
+        Err(e) if e.code() == Some("bank-not-matched") => {}
+        Err(e) => return Err(e),
+    }
     Ok(Redirect::to("/bank?done=undone"))
 }
 

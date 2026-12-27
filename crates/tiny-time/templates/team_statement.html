@@ -22,6 +22,9 @@
     <span class="time-muted">{{ tr.t("month-close-hint") }}</span>
   </form>
   {% endif %}
+  {% if let Some((month, name)) = close_first %}
+  <p class="time-hint time-hint-top">{{ tr.t_var("month-earlier-open", "month", name.as_str()) }} <a href="/team/{{ s.user_id }}/{{ month }}">{{ name }}</a></p>
+  {% endif %}
   {% if can_reopen %}
   <form method="post" action="/team/{{ s.user_id }}/{{ s.month }}/reopen" class="time-close">
     <button type="submit" class="button is-small is-light">{{ tr.t("month-reopen") }}</button>

@@ -198,6 +198,7 @@ pay-cap-help = Fixed salary only. Overtime above this in a month doesn't count. 
 pay-days = Working days
 pay-state = State (public holidays)
 pay-save = Save pay model
+pay-delete-confirm = Delete this pay model? From the day it started, the one before it applies again, and every open statement is worked out anew.
 state-none = Nationwide holidays only
 
 team-heading = Team
@@ -223,6 +224,7 @@ absence-note = Note
 absence-help = From–until records every working day in between, skipping weekends and public holidays. Vacation and sick days lower the target; overtime off comes out of the balance.
 absence-help-plain = Every working day between “From” and “Until” is recorded, while weekends and public holidays are left out.
 absence-save = Save absence
+absence-delete-confirm = Delete this absence? The day then counts as an ordinary working day again.
 absences-empty = No absences this year.
 half-day = half day
 
@@ -230,6 +232,7 @@ overtime-empty = No overtime paid out yet.
 overtime-month = Month
 overtime-hours = Hours
 overtime-save = Book payout
+overtime-delete-confirm = Delete this payout? Its hours go back into the balance.
 
 holiday-new_year = New Year's Day
 holiday-epiphany = Epiphany
@@ -286,6 +289,7 @@ amount-invalid = That amount can't be read. Try 3200, 3.200,00 or 45,50.
 month-invalid = Please give a month as YYYY-MM.
 month-not-over = A month can be closed once it's over.
 month-later-closed = A later month is already closed. Months close in order.
+month-earlier-open = Months close in order so that the balance includes every one of them, and { $month } is still open.
 month-not-latest = Only the latest closed month can be opened again.
 month-pending = { $hours } hours in this month don't count yet. Submit or approve their weeks, or close anyway.
 absence-period-invalid = The period ends before it starts, or is longer than a year.

@@ -218,10 +218,12 @@ pub async fn list(pool: &SqlitePool, who: &Person, p: &ListParams) -> Result<Rec
     Ok(ReceiptList { receipts, total })
 }
 
-/// How many there are in each state.
-pub async fn counts(pool: &SqlitePool, who: &Person) -> Result<HashMap<String, i64>, sqlx::Error> {
-    let sql = format!("SELECT r.state, COUNT(*) FROM receipts r WHERE r.file_id IS NOT NULL AND {} GROUP BY r.state", who.sql("r"));
-    let rows: Vec<(String, i64)> = sqlx::query_as(AssertSqlSafe(sql)).fetch_all(pool).await?;
+/// How many match in each state, whatever state `p` asks for.
+pub async fn counts(pool: &SqlitePool, who: &Person, p: &ListParams) -> Result<HashMap<String, i64>, sqlx::Error> {
+    let mut q = QueryBuilder::new("SELECT r.state, COUNT(*) FROM receipts r");
+    filter(&mut q, who, &ListParams { state: None, ..p.clone() });
+    q.push(" GROUP BY r.state");
+    let rows: Vec<(String, i64)> = q.build_query_as().fetch_all(pool).await?;
     Ok(rows.into_iter().collect())
 }
 

@@ -93,8 +93,9 @@ layout: `tiny-time-api` (contract), `tiny-time-client`, `tiny-time`
   An open month counts the target up to today. The cost per hour (rate,
   or salary ÷ target hours) is shown only to `time.pay.read`.
 - **Closing a month** (admins) locks its entries, absences and payouts
-  and stores the statement as it is. Months close in order, after they
-  end, and not with hours that don't count yet unless forced. Only the
+  and stores the statement as it is. Months close in order (after
+  the first one, none can be left out: its hours would be missing from
+  the balance), after they end, and not with hours that don't count yet unless forced. Only the
   latest closed month can be opened again (audit `time.month_reopened`).
 - **Who sees pay data:** each person sees their own ("My month").
   Others' need the capability **`time.pay.read`** (admins have it);

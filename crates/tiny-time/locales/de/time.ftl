@@ -198,6 +198,7 @@ pay-cap-help = Nur bei Festgehalt. Überstunden darüber zählen im Monat nicht.
 pay-days = Arbeitstage
 pay-state = Bundesland (Feiertage)
 pay-save = Vergütung speichern
+pay-delete-confirm = Diese Vergütung löschen? Für die Tage ab ihrem Beginn gilt dann wieder die vorige, und alle offenen Abrechnungen werden danach neu berechnet.
 state-none = Nur bundesweite Feiertage
 
 team-heading = Team
@@ -223,6 +224,7 @@ absence-note = Notiz
 absence-help = Von–bis trägt jeden Arbeitstag dazwischen ein, ohne Wochenenden und Feiertage. Urlaub und Krankheit senken das Soll; Überstundenabbau geht vom Saldo ab.
 absence-help-plain = Zwischen „Von“ und „Bis“ wird jeder Arbeitstag eingetragen, während Wochenenden und Feiertage frei bleiben.
 absence-save = Abwesenheit speichern
+absence-delete-confirm = Diese Abwesenheit löschen? Der Tag zählt danach wieder als normaler Arbeitstag.
 absences-empty = Keine Abwesenheiten in diesem Jahr.
 half-day = halber Tag
 
@@ -230,6 +232,7 @@ overtime-empty = Noch keine Überstunden ausgezahlt.
 overtime-month = Monat
 overtime-hours = Stunden
 overtime-save = Auszahlung buchen
+overtime-delete-confirm = Diese Auszahlung löschen? Die Stunden stehen danach wieder im Saldo.
 
 holiday-new_year = Neujahr
 holiday-epiphany = Heilige Drei Könige
@@ -286,6 +289,7 @@ amount-invalid = Dieser Betrag lässt sich nicht lesen. Versuch 3200, 3.200,00 o
 month-invalid = Bitte gib einen Monat als JJJJ-MM an.
 month-not-over = Ein Monat lässt sich abschließen, sobald er vorbei ist.
 month-later-closed = Ein späterer Monat ist schon abgeschlossen. Monate werden der Reihe nach abgeschlossen.
+month-earlier-open = Monate werden der Reihe nach abgeschlossen, damit der Saldo jeden Monat enthält, und { $month } ist noch offen.
 month-not-latest = Nur der zuletzt abgeschlossene Monat lässt sich wieder öffnen.
 month-pending = { $hours } Stunden in diesem Monat zählen noch nicht. Reich ihre Wochen ein oder gib sie frei, oder schließ trotzdem ab.
 absence-period-invalid = Der Zeitraum endet vor dem Beginn oder ist länger als ein Jahr.

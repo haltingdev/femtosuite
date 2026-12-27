@@ -30,7 +30,7 @@
   <header class="suite-panel-head">
     <h1 class="suite-panel-title" id="receipts-heading">{{ tr.t("nav-receipts") }}</h1>
     {% if !adviser %}<nav class="suite-filter" aria-label="{{ tr.t("tabs-label") }}">
-      {% for t in tabs %}<a href="/?state={{ t.state }}"{% if t.current %} aria-current="page"{% endif %}>{{ t.label }} ({{ t.count }})</a>
+      {% for t in tabs %}<a href="{{ t.url }}"{% if t.current %} aria-current="page"{% endif %}>{{ t.label }} ({{ t.count }})</a>
       {% endfor %}
     </nav>{% endif %}
   </header>

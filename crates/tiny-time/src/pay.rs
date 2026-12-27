@@ -249,6 +249,9 @@ pub async fn close(pool: &SqlitePool, me: &Me, ctx: &Context<'_>, user: i64, mon
     if db::closed_months(pool, user).await?.first().is_some_and(|latest| latest.as_str() > month) {
         return Err(invalid(ValidationError::new("month-later-closed")));
     }
+    if let Some(first) = earlier_open(pool, user, month).await? {
+        return Err(invalid(ValidationError::new("month-earlier-open").arg("month", first)));
+    }
     let mut s = compute(pool, ctx, user, month).await?;
     if s.pending_minutes > 0 && !force {
         return Err(invalid(ValidationError::new("month-pending").arg("hours", format_minutes(s.pending_minutes))));
@@ -258,6 +261,14 @@ pub async fn close(pool: &SqlitePool, me: &Me, ctx: &Context<'_>, user: i64, mon
     db::close_month(pool, user, month, &json, &me.label).await?;
     tracing::info!(target: "audit", log = "audit", event = "time.month_closed", user, month, by = %me.label);
     load_or_compute(pool, ctx, user, month).await
+}
+
+/// The month that has to close before `month`: the balance carries from
+/// the latest closed month, so one left out in between would be lost.
+/// Before the first closed month there is nothing to carry.
+pub async fn earlier_open(pool: &SqlitePool, user: i64, month: &str) -> AppResult<Option<String>> {
+    let latest = db::closed_months(pool, user).await?.into_iter().next();
+    Ok(latest.map(|l| shift_month(&l, 1)).filter(|next| next.as_str() < month))
 }
 
 /// Opens the latest closed month again.
@@ -390,6 +401,7 @@ pub async fn delete_overtime(pool: &SqlitePool, me: &Me, id: i64) -> AppResult<O
     let b = db::get_overtime_booking(pool, id).await.map_err(not_found)?;
     check_open(pool, b.user_id, &format!("{}-01", b.month)).await?;
     db::delete_overtime_booking(pool, id).await?;
+    tracing::info!(target: "audit", log = "audit", event = "time.overtime_payout_deleted", user = b.user_id, month = %b.month, minutes = b.minutes, by = %me.label);
     Ok(b)
 }
 

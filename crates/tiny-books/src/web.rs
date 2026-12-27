@@ -108,7 +108,8 @@ fn title(r: &Receipt) -> String {
 // ---- List ----
 
 struct Tab {
-    state: &'static str,
+    /// Keeps the search and the filters.
+    url: String,
     label: String,
     count: i64,
     current: bool,
@@ -190,8 +191,8 @@ async fn render_home(state: &AppState, who: &Person, headers: &HeaderMap, q: Hom
     let (tr, fmt) = (tr(headers), Fmt::from_headers(headers));
     let shown = STATES.iter().copied().find(|s| *s == q.state).unwrap_or(STATE_INBOX);
     let shown = if who.adviser { STATE_CHECKED } else { shown };
-    let page = q.page.max(0);
-    let params = ListParams {
+    let mut page = q.page.max(0);
+    let mut params = ListParams {
         state: Some(shown.to_string()),
         q: Some(q.q.trim().to_string()).filter(|q| !q.is_empty()),
         month: Some(q.month.clone()).filter(|m| check_month(m).is_ok()),
@@ -200,13 +201,24 @@ async fn render_home(state: &AppState, who: &Person, headers: &HeaderMap, q: Hom
         limit: Some(PAGE),
         offset: Some(page.saturating_mul(PAGE)),
     };
-    let found = db::list(&state.pool, who, &params).await?;
-    let counts = db::counts(&state.pool, who).await?;
+    let mut found = db::list(&state.pool, who, &params).await?;
+    if found.receipts.is_empty() && found.total > 0 {
+        // The list got shorter since the link was made: its last page.
+        page = (found.total - 1) / PAGE;
+        params.offset = Some(page * PAGE);
+        found = db::list(&state.pool, who, &params).await?;
+    }
+    let counts = db::counts(&state.pool, who, &params).await?;
+    let link = |state: &str, page: i64| {
+        use tiny_core::web::urlencode as enc;
+        let page = if page > 0 { format!("&page={page}") } else { String::new() };
+        format!("/?state={state}&q={}&month={}&category={}{page}", enc(q.q.trim()), enc(&q.month), enc(&q.category))
+    };
     let categories = db::categories(&state.pool).await?;
     let category = |id: Option<i64>| categories.iter().find(|c| Some(c.id) == id).map(|c| category_label(&tr, c)).unwrap_or_default();
     let tabs = STATES
         .iter()
-        .map(|s| Tab { state: s, label: tr.t_enum("state", s), count: counts.get(*s).copied().unwrap_or(0), current: *s == shown })
+        .map(|s| Tab { url: link(s, 0), label: tr.t_enum("state", s), count: counts.get(*s).copied().unwrap_or(0), current: *s == shown })
         .collect();
     let receipts = found
         .receipts
@@ -228,14 +240,16 @@ async fn render_home(state: &AppState, who: &Person, headers: &HeaderMap, q: Hom
             }
         })
         .collect();
-    let link = |page: i64| {
-        use tiny_core::web::urlencode as enc;
-        format!("/?state={shown}&q={}&month={}&category={}&page={page}", enc(&q.q), enc(&q.month), enc(&q.category))
-    };
-    let newer = if page > 0 { link(page - 1) } else { String::new() };
-    let older = if params.offset.unwrap_or(0).saturating_add(PAGE) < found.total { link(page + 1) } else { String::new() };
-    let months = db::months(&state.pool, who, shown)
-        .await?
+    let newer = if page > 0 { link(shown, page - 1) } else { String::new() };
+    let older = if params.offset.unwrap_or(0).saturating_add(PAGE) < found.total { link(shown, page + 1) } else { String::new() };
+    let mut months = db::months(&state.pool, who, shown).await?;
+    // A month chosen in another tab may have nothing here; the filter
+    // still has to show it.
+    if let Some(m) = params.month.as_ref().filter(|m| !months.contains(m)) {
+        months.push(m.clone());
+        months.sort_by(|a, b| b.cmp(a));
+    }
+    let months = months
         .into_iter()
         .map(|m| Choice { label: month_label(&m, tr.locale()), selected: params.month.as_deref() == Some(&m), value: m })
         .collect();
@@ -590,8 +604,8 @@ struct ReceiptTemplate {
     payments: Vec<PaymentView>,
     payment_label: String,
     payment_class: &'static str,
-    today: String,
-    open_amount: String,
+    /// The form for another payment.
+    payment: PaymentForm,
     events: Vec<EventView>,
 }
 
@@ -640,9 +654,12 @@ fn change_text(tr: &Tr, fmt: &Fmt, currency: &str, c: &Change) -> String {
     }
 }
 
+#[derive(Default)]
 struct Shown {
     /// What was typed, when it couldn't be saved.
     fields: Option<Fields>,
+    /// The same for a payment.
+    payment: Option<PaymentForm>,
     notice: String,
     error: String,
 }
@@ -767,6 +784,10 @@ async fn render_receipt(state: &AppState, who: &Person, headers: &HeaderMap, id:
         })
         .collect();
     let payment_state = r.payment_state();
+    let payment = shown.payment.unwrap_or_else(|| PaymentForm {
+        paid_on: fmt.today(),
+        amount: field_text(r.total_cents.map(|t| t - r.paid_cents).filter(|c| *c != 0), locale),
+    });
     let read = db::einvoice(&state.pool, id).await?;
     let differences: Vec<String> = match &read {
         Some(i) if can_edit => einvoice::differences(i, &r).iter().map(|f| tr.t_enum("change", f)).collect(),
@@ -851,8 +872,7 @@ async fn render_receipt(state: &AppState, who: &Person, headers: &HeaderMap, id:
         payments,
         payment_label: tr.t_enum("payment", payment_state),
         payment_class: if payment_state == "paid" { "is-success" } else { "is-warning" },
-        today: fmt.today(),
-        open_amount: field_text(r.total_cents.map(|t| t - r.paid_cents).filter(|c| *c != 0), locale),
+        payment,
         events,
         home_currency,
         state: r.state,
@@ -881,16 +901,16 @@ async fn show(
         "reopened" => t.t("notice-reopened"),
         _ => String::new(),
     };
-    let page = render_receipt(&state, &who, &headers, id, Shown { fields: None, notice, error: String::new() }).await?;
+    let page = render_receipt(&state, &who, &headers, id, Shown { notice, ..Default::default() }).await?;
     Ok(HtmlTemplate(page).into_response())
 }
 
 /// The receipt again, with what went wrong. Anything that isn't for the
 /// person to put right goes on as an error.
-async fn again(state: &AppState, who: &Person, headers: &HeaderMap, id: i64, fields: Option<Fields>, e: AppError) -> AppResult<Response> {
+async fn again(state: &AppState, who: &Person, headers: &HeaderMap, id: i64, typed: Shown, e: AppError) -> AppResult<Response> {
     // What was typed over someone else's change is gone; the page says so
     // and shows the current details.
-    let fields = fields.filter(|_| e.code() != Some("receipt-changed"));
+    let fields = typed.fields.filter(|_| e.code() != Some("receipt-changed"));
     let (status, error) = match &e {
         AppError::BadRequestCode { code, args, .. } => {
             let tr = tr(headers);
@@ -900,7 +920,7 @@ async fn again(state: &AppState, who: &Person, headers: &HeaderMap, id: i64, fie
         AppError::Unavailable(_) => (StatusCode::SERVICE_UNAVAILABLE, tr(headers).t("files-unavailable")),
         _ => return Err(e),
     };
-    let page = render_receipt(state, who, headers, id, Shown { fields, notice: String::new(), error }).await?;
+    let page = render_receipt(state, who, headers, id, Shown { fields, error, ..typed }).await?;
     Ok((status, HtmlTemplate(page)).into_response())
 }
 
@@ -919,14 +939,14 @@ async fn save(
     };
     let receipt = match saved {
         Ok(r) => r,
-        Err(e) => return again(&state, &who, &headers, id, Some(fields), e).await,
+        Err(e) => return again(&state, &who, &headers, id, Shown { fields: Some(fields), ..Default::default() }, e).await,
     };
     if !pairs.iter().any(|(k, v)| k == "action" && v == "check") {
         return Ok(Redirect::to(&format!("/receipts/{id}?done=saved")).into_response());
     }
     if let Err(e) = service::check(&state, &who, id, receipt.revision).await {
         // Saved already: the form shows what is stored.
-        return again(&state, &who, &headers, id, None, e).await;
+        return again(&state, &who, &headers, id, Shown::default(), e).await;
     }
     let to = match db::next_in_inbox(&state.pool, &who, id).await? {
         Some(next) => format!("/receipts/{next}?done=next"),
@@ -949,7 +969,7 @@ async fn set_aside(
 ) -> AppResult<Response> {
     match service::set_aside(&state, &who, id, f.revision).await {
         Ok(_) => Ok(Redirect::to("/?done=set-aside").into_response()),
-        Err(e) => again(&state, &who, &headers, id, None, e).await,
+        Err(e) => again(&state, &who, &headers, id, Shown::default(), e).await,
     }
 }
 
@@ -962,14 +982,14 @@ async fn reopen(
 ) -> AppResult<Response> {
     match service::reopen(&state, &who, id, f.revision).await {
         Ok(_) => Ok(Redirect::to(&format!("/receipts/{id}?done=reopened")).into_response()),
-        Err(e) => again(&state, &who, &headers, id, None, e).await,
+        Err(e) => again(&state, &who, &headers, id, Shown::default(), e).await,
     }
 }
 
 async fn delete(State(state): State<AppState>, who: Person, headers: HeaderMap, Path(id): Path<i64>) -> AppResult<Response> {
     match service::delete(&state, &who, id).await {
         Ok(()) => Ok(Redirect::to("/?done=deleted").into_response()),
-        Err(e) => again(&state, &who, &headers, id, None, e).await,
+        Err(e) => again(&state, &who, &headers, id, Shown::default(), e).await,
     }
 }
 
@@ -994,7 +1014,7 @@ async fn add_payment(
     };
     match result {
         Ok(_) => Ok(Redirect::to(&format!("/receipts/{id}?done=saved")).into_response()),
-        Err(e) => again(&state, &who, &headers, id, None, e).await,
+        Err(e) => again(&state, &who, &headers, id, Shown { payment: Some(f), ..Default::default() }, e).await,
     }
 }
 
@@ -1006,7 +1026,7 @@ async fn remove_payment(
 ) -> AppResult<Response> {
     match service::remove_payment(&state, &who, id, payment).await {
         Ok(_) => Ok(Redirect::to(&format!("/receipts/{id}?done=saved")).into_response()),
-        Err(e) => again(&state, &who, &headers, id, None, e).await,
+        Err(e) => again(&state, &who, &headers, id, Shown::default(), e).await,
     }
 }
 
