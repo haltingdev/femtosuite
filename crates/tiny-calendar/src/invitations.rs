@@ -42,6 +42,8 @@ pub const PREFIX: &str = "/invitation/";
 
 const INVITE: &str = "invite";
 const UPDATE: &str = "update";
+/// The time is new, so they are asked again.
+const MOVED: &str = "moved";
 const CANCEL: &str = "cancel";
 
 /// Changes within this time are one mail.
@@ -711,7 +713,7 @@ pub async fn by_token(state: &AppState, token: &str) -> AppResult<Public> {
     let mut conn = state.pool.acquire().await?;
     let (guest, row) = access::invited_by_token(&mut conn, token).await?;
     let dates = db::guest_dates(&mut conn, guest.id).await?;
-    let again = match is_cancelled(&guest) {
+    let again = match is_cancelled(&guest) && tiny_core::features::on("calendar.booking") {
         true => db::booking_page_of(&mut conn, guest.invited_by).await?.filter(|p| p.enabled),
         false => None,
     };
@@ -811,8 +813,10 @@ pub async fn reply(state: &AppState, by: Option<&Caller>, input: &InvitationRepl
 // ---- The mails ----
 
 /// tiny-crm, whose mailboxes send to people outside. Sending takes a while.
+/// None while the org doesn't use it: a mail that would have to wait for
+/// that counts as not sent, rather than going out months later.
 pub fn crm(state: &AppState) -> Option<TinyCrmClient> {
-    let app = state.apps.iter().find(|a| a.id == "crm")?;
+    let app = state.apps.iter().find(|a| a.id == "crm" && tiny_core::features::on(a.id))?;
     let client = TinyCrmClient::with_timeout(&app.url, Duration::from_secs(90));
     Some(match tiny_core::config::stack_secret_from_env() {
         Some(secret) => client.with_stack_secret(secret),
@@ -856,7 +860,8 @@ fn reason(kind: &str, guest: &GuestRow) -> &'static str {
         INVITE => "invite",
         CANCEL if guest.removed => "uninvite",
         CANCEL => "cancel",
-        _ if guest.answer == ANSWER_OPEN => "moved",
+        MOVED if guest.answer == ANSWER_OPEN => "moved",
+        _ if guest.answer == ANSWER_OPEN => "open",
         _ => "update",
     }
 }

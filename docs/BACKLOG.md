@@ -209,6 +209,20 @@ fixed at once and are in
   - time entries in the suite-wide search;
   - CRM company/contact pickers on entries (the fields exist in the
     API).
+- [ ] **Shift rosters in tiny-time**: plan who works when, next to the
+  hours people record. Needs a plan first.
+  - Starting point: a template per person and weekday, weeks that stay a
+    draft until they are published, and people see their own shifts.
+  - Build on what tiny-time has (ADR 38): absences and public holidays
+    show in the roster, contracted hours are compared with the planned
+    ones, and the working-time checks (rest, breaks, daily maximum) warn
+    while planning.
+  - Published shifts appear in tiny-calendar, like absences do.
+  - The roster is an area with a switch of its own (ADR 97), since not
+    every team works in shifts.
+  - Open questions: who may plan (a new capability), shifts without a
+    person yet, swaps between colleagues, several places or teams, and
+    whether a shift can prefill the time entry.
 - [ ] tiny-crm company page (ADR 49 follow-ups): it shows contacts,
   tickets, deals and hours; orders and invoices per company are still
   missing (tiny-orders needs a lookup by CRM company).
@@ -379,6 +393,10 @@ page, the website in its own repository, a repository with one commit.
   repository keep earlier snapshots reachable. Add it again then:
   weekly for `github-actions`, `cargo` (limit 3) and `npm` in
   `/crates/tiny-wiki/editor` (limit 3), as ADR 61 and ADR 75 describe.
+- [ ] **Drop the `katex` override** in `crates/tiny-wiki/editor/package.json`
+  once `micromark-extension-math` allows katex 0.18.2 or later itself: its
+  3.1.0 asks for `^0.16.0`, which has an open advisory
+  (GHSA-238p-pmpm-9mq7). The wiki's bundle contains no KaTeX.
 - [ ] **Name** (ADR 53, accepted: FemtoSuite): trademark check (DPMA,
   EUIPO) before public use; a plan for the rename (crates, images, `TINY_*`, cookies,
   databases, volumes, running instances, the default of
@@ -401,6 +419,10 @@ ADR 57, have shipped).
   amount and name, and record the payment once a person confirms.
   Importing the same file twice adds nothing. Receipts match the same
   way once they exist. No live bank connection for now.
+- [ ] **Try calendar programs against a tiny-calendar that is off** (ADR
+  97, [plans/switch-apps.md](plans/switch-apps.md) step 5): Apple,
+  Thunderbird and DAVx⁵ in sync, and subscribed calendars, must keep their
+  copy and carry on afterwards. Folder sync with rclone does.
 - [ ] **Phone use**: make the suite installable as a web app (manifest,
   icons), and check the main phone tasks: photograph a receipt, start
   and stop the timer, answer a ticket. No native apps for now.
@@ -437,8 +459,7 @@ ADR 57, have shipped).
   (ADR 93), calendars kept elsewhere as busy time (ADR 95), and booking
   pages (ADR 96). All steps of the plan are built; what is left:
   - Booking pages: try them with real mail programs, ask for a click in a
-    mail before a time is taken if made-up bookings turn up, let the times
-    of cancelled appointments look free to colleagues too, and offer
+    mail before a time is taken if made-up bookings turn up, and offer
     several kinds of appointment or pages of teams once someone asks.
   - How long the names and messages of visitors are kept: at present as
     long as the event.
@@ -451,8 +472,6 @@ ADR 57, have shipped).
     choose others (needs a wider permission at Google).
   - Send invitations to Gmail, Outlook and Apple Mail, and answer them
     there, for a series and for one date of it. Only fakes have been tried.
-  - A guest who hasn't answered yet reads "changed the time" in the mail
-    about any change, a new title too.
   - Recognise invitations from others in tiny-mail (step 5 of the plan
     covers only our own), and send ours from a person's own account.
   - Try the sync with real devices: an iPhone that signs in with an app
@@ -461,14 +480,11 @@ ADR 57, have shipped).
     the steps on `/devices` with what these programs show.
   - A profile (`.mobileconfig`) could set up iPhones and Macs with one
     tap instead of typing server, name and password.
-  - Choosing a record to link an event with is a list of all of them; with
-    thousands of contacts it should be a search.
+  - Find contacts by the name of their company too when linking an event;
+    the search of tiny-crm doesn't know it.
   - Tasks have no person they are assigned to, so everyone sees all due
     tasks they may read. Give tasks an assignee in tiny-projects, then let
     the switch for due tasks offer "mine" (ADR 94).
-  - Events saved before the search was built are found by their title only,
-    until they are changed next. Fill `events.search_text` once for all of
-    them at a start, from the stored source.
   - Replace the hand-written `.ics` files in its tests by real exports
     from Apple, Google, Outlook and Thunderbird.
 
@@ -549,11 +565,19 @@ office documents, payroll.
   org-wide export is the app's own feature for users who leave or want
   a copy, in the app's own formats; host moves and backups don't use it
   (a hosting platform copies the SQLite files).
-- [ ] Customizable dashboards: CRM and projects have fixed dashboard
-  pages today. Idea: users pick, order and size widgets (open tickets,
-  hours this week, unpaid invoices, …), maybe widgets from several
-  apps on one suite start page. Open questions first: per user or per
-  org, which widgets, how apps provide them (an API per app?).
+- [ ] **Homespace**: one start page for the suite with overviews from all
+  apps, which people adapt to their needs. CRM and projects have fixed
+  dashboard pages today, and there is no page across apps. Needs a plan
+  first.
+  - People pick, order and size widgets: open tickets, due tasks, today's
+    appointments, hours this week, unpaid invoices, …
+  - A widget shows only what the person may see, and those of apps or
+    areas that are switched off are gone (ADR 97). The page itself can be
+    switched off as well.
+  - Open questions: per user or per org (perhaps a default from the org
+    that each person changes), which widgets come first, how apps provide
+    them (an API per app?), where the page lives, and whether it replaces
+    the dashboards in CRM and projects.
 
 ## Operations
 

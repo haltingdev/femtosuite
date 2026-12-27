@@ -6,6 +6,9 @@
 //!   TINY_ADDR               bind address (default: 127.0.0.1:3003)
 //!   TINY_ADMIN_EMAIL        initial admin, bootstrapped on an empty
 //!                           user table (accounts are invite-only)
+//!   TINY_SWITCHED_OFF       apps and areas a new org starts without, such
+//!                           as wiki,crm.deals; read until the first
+//!                           account exists (ADR 97)
 //!   TINY_STACK_SECRET       only checked for the public placeholder;
 //!                           tiny-auth itself never accepts it (ADR 24)
 //!   TINY_AUTH_PUBLIC_URL    browser-facing base URL for magic links
@@ -51,6 +54,8 @@ async fn main() -> anyhow::Result<()> {
         tracing::error!("{msg}");
         std::process::exit(1);
     }
+    // What a new org starts without, before it has an admin (ADR 97).
+    tiny_auth::org::first_start(&pool).await?;
     // The org's language, time zone and currency for this process's
     // fallbacks (plan settings.md, step 3).
     tiny_auth::org::publish(&pool, &config.public_url).await?;

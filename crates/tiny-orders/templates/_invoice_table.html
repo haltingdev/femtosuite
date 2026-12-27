@@ -1,0 +1,10 @@
+<div class="table-container">
+  <table class="table is-fullwidth is-striped is-hoverable suite-cards">
+    <thead>
+      <tr><th>{{ tr.t("table-number") }}</th><th>{{ tr.t("table-customer") }}</th>{% if tiny_core::features::on("orders.sources") %}<th class="is-hidden-mobile">{{ tr.t("table-order") }}</th>{% endif %}<th>{{ tr.t("table-amount") }}</th><th>{{ tr.t("table-status") }}</th><th class="is-hidden-mobile">{{ tr.t("table-due") }}</th><th>{{ tr.t("table-actions") }}</th></tr>
+    </thead>
+    <tbody>
+      {% for invoice in invoices %}{% include "_invoice_row.html" %}{% endfor %}
+    </tbody>
+  </table>
+</div>

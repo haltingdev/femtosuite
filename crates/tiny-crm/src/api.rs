@@ -76,22 +76,26 @@ async fn integration_state(State(state): State<AppState>, Path(id): Path<String>
 
 /// The CRM's part of the suite-wide search (plan search.md): contacts,
 /// companies, deals, tickets, ticket messages and waiting inbox mail.
-/// Tickets and inbox mail follow their mailbox's visibility (ADR 32).
+/// Tickets and inbox mail follow their mailbox's visibility (ADR 32), and
+/// what is in an area that is switched off isn't found (ADR 97).
 pub async fn search_records(
     pool: &sqlx::SqlitePool,
     viewer: &db::Viewer,
     params: &tiny_core::search::SearchParams,
 ) -> Result<tiny_core::search::SearchResponse, sqlx::Error> {
+    let off = |area: &str, kinds: &'static str| if tiny_core::features::on(area) { "''" } else { kinds };
     let filter = format!(
-        "CASE WHEN s.kind IN ('ticket', 'ticket_message')
+        "s.kind NOT IN ({}, {}) AND CASE WHEN s.kind IN ('ticket', 'ticket_message')
                 THEN EXISTS (SELECT 1 FROM tickets t WHERE t.id = s.record_id AND {})
               WHEN s.kind = 'inbox'
                 THEN EXISTS (SELECT 1 FROM inbox_mails im WHERE im.id = s.record_id AND {})
               ELSE 1 END",
+        off("crm.deals", "'deal'"),
+        off("crm.tickets", "'ticket', 'ticket_message', 'inbox'"),
         viewer.ticket_visible("t"),
         viewer.ticket_visible("im")
     );
-    let hits = tiny_core::search::search(pool, &params.q, params.limit(), &filter, |kind, id| {
+    let hits = tiny_core::search::search(pool, params, &filter, |kind, id| {
         Some(match kind {
             "contact" => format!("/contacts/{id}"),
             "company" => format!("/companies/{id}"),
@@ -127,6 +131,8 @@ async fn commands(caller: CallerExt, Query(params): Query<tiny_core::commands::C
         C::go("go.deals", "/deals", "nav-deals"),
         C::go("go.tickets", "/tickets", "nav-tickets"),
     ];
+    // Commands name the paths they open, so the areas (ADR 97) are known.
+    specs.retain(|c| tiny_core::features::area_of_path("crm", c.path()).is_none_or(|a| tiny_core::features::on(a.id)));
     if can("crm.mailboxes.manage") {
         specs.push(C::go("go.mailboxes", "/mailboxes", "nav-mailboxes"));
     }
@@ -201,6 +207,9 @@ async fn fetch_mailbox(State(state): State<AppState>, caller: CallerExt, Path(id
             failed: r.failed,
             more: r.more,
         })),
+        Err(FetchError::TicketsOff) => {
+            Err(AppError::bad_request_code("mailbox-tickets-off", crate::i18n::tr_en().t("mailbox-tickets-off")))
+        }
         Err(FetchError::Busy) => Err(AppError::bad_request_code("mailbox-fetch-busy", crate::i18n::tr_en().t("mailbox-fetch-busy"))),
         Err(FetchError::NeedsReconnect) => {
             Err(AppError::bad_request_code("mailbox-needs-reconnect", FetchError::NeedsReconnect.to_string()))
@@ -579,7 +588,7 @@ struct TagsQuery {
 }
 
 fn scope_of(raw: &str) -> AppResult<db::TagScope> {
-    db::TagScope::parse(raw).ok_or_else(|| validation_err(ValidationError::new("tag-scope-invalid").arg("allowed", TAG_SCOPES.join(", "))))
+    db::TagScope::parse_used(raw).map_err(validation_err)
 }
 
 async fn list_tags(State(state): State<AppState>, caller: CallerExt, Query(q): Query<TagsQuery>) -> AppResult<Json<Vec<Tag>>> {

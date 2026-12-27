@@ -337,6 +337,17 @@ async fn quotes_reach_the_other_apps() {
     assert!(w.mcp(MEMBER, "list_quotes", json!({"status": "draft"})).await.contains("By assistant"));
     assert!(w.mcp(MEMBER, "get_quote", json!({"quote_id": quote})).await.contains("Hosting"));
 
+    // --- The org doesn't use deals (ADR 97): the link rests, unmentioned ---
+    let areas = |off: &[&str]| tiny_core::org::OrgDefaults::default().with_switched_off(off.iter().map(|a| a.to_string()).collect());
+    tiny_core::org::set(Some(areas(&["crm.deals"])));
+    let page = w.page(&format!("/quotes/{open}")).await;
+    assert!(page.contains("Acme GmbH") && !page.contains("update_deal") && !page.contains("/deals/"), "{page}");
+    let to = w.form(&format!("/web/quotes/{open}/answer"), "answer=accepted&answered_on=&note=&update_deal=1").await;
+    assert_eq!(to, format!("/quotes/{open}?notice=accepted"), "not a failure");
+    w.call(OWNER, Method::DELETE, &format!("/quotes/{open}/answer"), json!({})).await;
+    tiny_core::org::set(Some(areas(&[])));
+    assert!(w.page(&format!("/quotes/{open}")).await.contains("/deals/"));
+
     // --- tiny-crm down: the answer counts, and the page says so ---
     crm_server.abort();
     let _ = crm_server.await;

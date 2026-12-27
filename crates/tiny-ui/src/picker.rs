@@ -75,7 +75,7 @@ pub async fn app_picker(locale: tiny_core::i18n::Locale, Query(query): Query<App
     let current = query.current.unwrap_or_default();
     let mut apps = Vec::new();
     let mut settings_url = None;
-    for app in tiny_core::config::suite_apps() {
+    for app in tiny_core::config::visible_apps() {
         let is_current = app.id == current;
         if !is_current && !tiny_core::availability::is_available(&app.url).await {
             continue;

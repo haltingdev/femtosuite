@@ -115,7 +115,7 @@ async fn render(
     };
     // The projects this person may see, like the hours of the preview.
     let projects = crate::rates::projects_as(reader.user_token()).await;
-    let projects_down = projects.is_none();
+    let projects_down = projects.is_none() && tiny_core::features::on("projects");
     let company_name = |id: i64| companies.iter().find(|c| c.id == id).map(|c| c.name.clone()).unwrap_or_else(|| format!("#{id}"));
     let mut company_options =
         vec![SelectOption { value: String::new(), label: tr.t("billing-pick-customer"), selected: form.crm_company_id.is_empty() }];

@@ -90,7 +90,9 @@ async fn render(state: &AppState, caller: &crate::CallerExt, headers: &HeaderMap
         })
         .collect();
     let has_mailbox = db::get_seller(&state.pool).await?.send_mailbox_id.is_some();
-    let bank_through = crate::bank::through(&state.pool).await?.map(|d| tr.t_var("bank-through", "date", fmt.date(&d))).unwrap_or_default();
+    // Old bank data says nothing once nobody imports any more (ADR 97).
+    let through = if tiny_core::features::on("orders.bank") { crate::bank::through(&state.pool).await? } else { None };
+    let bank_through = through.map(|d| tr.t_var("bank-through", "date", fmt.date(&d))).unwrap_or_default();
     let (can_issue, can_record) = (crate::can_issue(caller), crate::can_record_payments(caller));
     Ok(HtmlTemplate(RemindersTemplate { tr, can_issue, has_mailbox, bank_through, can_record, rows, notice, error }).into_response())
 }

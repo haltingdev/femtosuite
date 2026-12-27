@@ -12,5 +12,10 @@
   },
   "devDependencies": {
     "esbuild": "^0.25.0"
+  },
+  "overrides": {
+    "micromark-extension-math": {
+      "katex": "^0.19.0"
+    }
   }
 }

@@ -149,6 +149,36 @@ async fn a_colleague_gets_a_copy_with_their_yes() {
 }
 
 #[tokio::test]
+async fn a_mail_says_what_changed_to_who_has_not_answered() {
+    let (w, crm) = with_crm("invite-news").await;
+    let mara = w.client(MARA);
+    let event = mara.create_event(&own(talk())).await.unwrap();
+    mara.invite(event.id, &people(&[3])).await.unwrap();
+    mara.invite(event.id, &outside("anna@example.org")).await.unwrap();
+    assert_eq!(w.round(0).await, ["3 Invitation: Talk"]);
+    crm.lock().unwrap().mails.clear();
+    let last = || {
+        let (_, subject, text, ..) = crm.lock().unwrap().mails.remove(0);
+        (subject, text)
+    };
+
+    // The title alone is not a new time, though they are still asked.
+    let named = |title: &str| EventFields { title: title.into(), ..talk() };
+    mara.update_event(event.id, &change("all", None, named("Long talk"))).await.unwrap();
+    assert_eq!(w.round(2).await, ["3 Changed: Long talk"]);
+    let (subject, text) = last();
+    assert!(subject.ends_with("Changed: Long talk") && text.contains("your answer is still open"), "{subject} {text}");
+
+    // A new time is, also if the title changes before the mail goes out.
+    let moved = |title: &str| EventFields { title: title.into(), ..fields("", "2030-03-05T11:00", "2030-03-05T12:00") };
+    mara.update_event(event.id, &change("all", None, moved("Long talk"))).await.unwrap();
+    mara.update_event(event.id, &change("all", None, moved("Short talk"))).await.unwrap();
+    assert_eq!(w.round(2).await, ["3 New time: Short talk"]);
+    let (subject, text) = last();
+    assert!(subject.ends_with("New time: Short talk") && text.contains("answer once more"), "{subject} {text}");
+}
+
+#[tokio::test]
 async fn an_answer_makes_a_waiting_mail_needless() {
     let w = World::start("invite-early").await;
     let (mara, ole) = (w.client(MARA), w.client(OLE));

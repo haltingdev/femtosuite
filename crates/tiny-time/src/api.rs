@@ -72,6 +72,7 @@ async fn commands(c: CallerExt, Query(params): Query<tiny_core::commands::Comman
         specs.push(C::go("go.entries", "/entries", "nav-entries"));
         specs.push(C::go("go.month", "/month", "nav-month"));
         specs.push(C::go("go.worktime", "/worktime", "nav-worktime"));
+        specs.push(C::go("go.absences", "/absences", "person-absences"));
         specs.push(C::go("go.reports", "/reports", "nav-reports"));
         if me.approves {
             specs.push(C::go("go.approvals", "/approvals", "nav-approvals"));
@@ -83,6 +84,7 @@ async fn commands(c: CallerExt, Query(params): Query<tiny_core::commands::Comman
             specs.push(C::go("go.settings", "/settings", "nav-settings"));
         }
     }
+    specs.retain(|s| tiny_core::features::area_of_path("time", s.path()).is_none_or(|a| tiny_core::features::on(a.id)));
     Json(tiny_ui::command_list(
         "time",
         &[("en", crate::i18n::TIME_FTL_EN), ("de", crate::i18n::TIME_FTL_DE)],

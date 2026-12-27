@@ -76,8 +76,10 @@ or a project, and people look for it there. The search didn't know events.
   `suite::LAYERS` to show in the calendar.
 - Tasks have no person they are assigned to, so everyone sees all tasks
   they may read. Once they have one, the switch should offer "mine".
-- Opening an event one may change asks for all contacts, deals and
-  projects to choose from, as the task form does. With thousands of them it
-  should become a search.
-- Events saved before this step are found by their title until they are
-  changed next. There was no release with them.
+- A record to link with is searched for (since 2026-12-27; before, the page
+  asked for all contacts, deals and projects). The search of tiny-crm and
+  tiny-projects answers, limited to those with its new `kinds`, so tickets
+  and tasks don't take up places. A contact is found by its own name, mail
+  address, phone, notes and tags, not by the name of its company.
+- Events saved before this step get their text for the search once, at the
+  first start with migration 0011, without counting as changed.

@@ -43,8 +43,12 @@ impl SuiteLinks {
     }
 
     /// The browser URL of a record (wiki pages stay relative). `path`
-    /// overrides the usual one.
+    /// overrides the usual one. `None` while the org doesn't use the app or
+    /// the area it is in (ADR 97): the link would lead nowhere.
     pub fn href(&self, r: &SuiteRef, path: Option<&str>) -> Option<String> {
+        if !tiny_core::features::record_on(&r.app, &r.kind) {
+            return None;
+        }
         let path = match path {
             Some(p) => p.to_string(),
             None => record_path(r)?,
@@ -74,6 +78,8 @@ impl SuiteLinks {
     /// Records that could not be resolved are missing from the map.
     pub async fn resolve(&self, refs: &[SuiteRef], token: Option<&str>) -> HashMap<SuiteRef, Resolved> {
         let mut names = HashMap::new();
+        // A record in an area that is switched off isn't asked for (ADR 97).
+        let refs: Vec<&SuiteRef> = refs.iter().filter(|r| tiny_core::features::record_on(&r.app, &r.kind)).collect();
         let ids = |app: &str, kind: &str| -> Vec<i64> { refs.iter().filter(|r| r.app == app && r.kind == kind).map(|r| r.id).collect() };
         // CRM
         if refs.iter().any(|r| r.app == "crm") {

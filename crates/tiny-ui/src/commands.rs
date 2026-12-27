@@ -74,6 +74,11 @@ impl CommandSpec {
         CommandSpec { id, path: path.into(), title: false, arg: None, go: Some(nav_key) }
     }
 
+    /// The page it opens.
+    pub fn path(&self) -> &str {
+        &self.path
+    }
+
     /// The rest of the line fills the form's title (`?title=`).
     pub fn with_title(mut self) -> Self {
         self.title = true;
@@ -173,9 +178,9 @@ fn remember(cache: &mut HashMap<CacheKey, Cached>, key: CacheKey, lists: Vec<(&'
 async fn all_commands(headers: &HeaderMap, locale: Locale) -> Vec<(SuiteApp, CommandList)> {
     let token = tiny_core::web::session_token(headers);
     let cache_key = (token.clone().unwrap_or_default(), locale.tag());
-    let apps = tiny_core::config::suite_apps();
+    let apps = tiny_core::config::visible_apps();
     let with_apps = |lists: &[(&'static str, CommandList)]| -> Vec<(SuiteApp, CommandList)> {
-        tiny_core::config::suite_apps()
+        tiny_core::config::visible_apps()
             .into_iter()
             .filter_map(|a| lists.iter().find(|(id, _)| *id == a.id).map(|(_, l)| (a, l.clone())))
             .collect()
@@ -474,7 +479,7 @@ pub async fn command_pick(headers: HeaderMap, Query(query): Query<PickQuery>) ->
     let q = query.q.trim().to_string();
     let mut picks = Vec::new();
     if q.chars().count() >= 2 && tiny_core::search::fts_query(&q).is_some() {
-        if let Some(source) = tiny_core::config::suite_apps().into_iter().find(|a| a.id == arg.app) {
+        if let Some(source) = tiny_core::config::visible_apps().into_iter().find(|a| a.id == arg.app) {
             // The search has no kind filter; ask for more and keep the kind.
             let url = format!("{}/api/v1/search?q={}&limit=50", source.url, tiny_core::web::urlencode(&q));
             let token = tiny_core::web::session_token(&headers);

@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}{{ heading }} · tiny auth{% endblock %}
+{% block search %}{{ tiny_ui::search_bar(tr)|safe }}{% endblock %}
+{% block content %}
+{% let admin_tab = "apps" %}
+<h1 class="title is-4 mb-4">{{ tr.t("admin-title") }}</h1>
+{% include "_admin_tabs.html" %}
+
+<section class="suite-panel" aria-labelledby="switch-heading">
+  <header class="suite-panel-head">
+    <h2 class="suite-panel-title" id="switch-heading">{{ heading }}</h2>
+  </header>
+  <div class="suite-panel-body">
+    <div class="content">
+      {% for p in paragraphs %}<p>{{ p }}</p>{% endfor %}
+    </div>
+    <form method="post" action="/admin/apps/{{ id }}">
+      <input type="hidden" name="enabled" value="{{ enable }}">
+      <input type="hidden" name="along" value="{{ along }}">
+      <div class="admin-actions">
+        <button class="button is-link" type="submit">{{ action }}</button>
+        <a class="button is-light" href="/admin/apps">{{ tr.t("apps-cancel") }}</a>
+      </div>
+    </form>
+  </div>
+</section>
+{% endblock %}

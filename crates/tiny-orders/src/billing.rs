@@ -83,6 +83,7 @@ fn time_failed(e: ApiError) -> Fail {
     tracing::warn!("tiny-time billing call failed: {e:?}");
     match e {
         ApiError::Status { status: 409, .. } => ValidationError::new("billing-conflict").into(),
+        _ if !tiny_core::features::on("time") => ValidationError::new("billing-time-off").into(),
         _ => ValidationError::new("billing-time-down").into(),
     }
 }

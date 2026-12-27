@@ -927,13 +927,16 @@ pub async fn save_quote_defaults(pool: &SqlitePool, d: &QuoteDefaults) -> Result
 // ---- Stats ----
 
 pub async fn stats(pool: &SqlitePool) -> Result<Stats, sqlx::Error> {
-    let orders_total: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM orders").fetch_one(pool).await?;
+    // No orders in an org without them (ADR 97).
+    let has_orders = tiny_core::features::on("orders.sources");
+    let orders_total: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM orders WHERE ?1").bind(has_orders).fetch_one(pool).await?;
     // Totals are grouped by currency (ADR 15): summing cents across
     // currencies would produce meaningless numbers.
     let revenue: Vec<CurrencyAmount> = sqlx::query_as(
         "SELECT currency, SUM(total_cents) AS cents FROM orders
-         WHERE status = 'completed' GROUP BY currency ORDER BY currency",
+         WHERE status = 'completed' AND ?1 GROUP BY currency ORDER BY currency",
     )
+    .bind(has_orders)
     .fetch_all(pool)
     .await?;
     let invoices_open: i64 =

@@ -588,6 +588,10 @@ impl Run<'_> {
 pub fn spawn_worker(pool: SqlitePool, module: Brevo) -> tokio::task::JoinHandle<()> {
     tokio::spawn(async move {
         loop {
+            if !tiny_core::features::job_may_run("crm").await {
+                tokio::time::sleep(Duration::from_secs(60)).await;
+                continue;
+            }
             // In a task of its own: a panic must not end the worker.
             let (p, s) = (pool.clone(), module.clone());
             let more = match tokio::spawn(async move { run_due(&p, &s).await }).await {

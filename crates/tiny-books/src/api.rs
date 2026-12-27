@@ -79,7 +79,7 @@ async fn commands(
 async fn search(State(state): State<AppState>, Reader(who): Reader, Query(p): Query<SearchParams>) -> AppResult<Json<SearchResponse>> {
     let visible = format!("EXISTS (SELECT 1 FROM receipts r WHERE r.id = s.record_id AND r.file_id IS NOT NULL AND {})", who.sql("r"));
     let path = |kind: &str, id: i64| (kind == "receipt").then(|| format!("/receipts/{id}"));
-    let hits = tiny_core::search::search(&state.pool, &p.q, p.limit(), &visible, path).await?;
+    let hits = tiny_core::search::search(&state.pool, &p, &visible, path).await?;
     Ok(Json(SearchResponse { app: "books".into(), hits }))
 }
 

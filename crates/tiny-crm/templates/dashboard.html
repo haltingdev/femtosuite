@@ -16,6 +16,7 @@
       <p class="heading">{{ tr.t("dashboard-stat-companies") }}</p>
     </div></div>
   </div>
+  {% if tiny_core::features::on("crm.deals") %}
   <div class="column is-half-mobile">
     <div class="card"><div class="card-content has-text-centered py-4">
       <p class="title is-4 mb-1">{{ stats.deals }}</p>
@@ -32,6 +33,8 @@
       <p class="heading">{{ tr.t("dashboard-stat-open-pipeline") }}</p>
     </div></div>
   </div>
+  {% endif %}
+  {% if tiny_core::features::on("crm.tickets") %}
   <div class="column is-half-mobile">
     <div class="card"><div class="card-content has-text-centered py-4">
       <p class="title is-4 mb-1">{{ stats.tickets_open }}</p>
@@ -44,8 +47,10 @@
       <p class="heading">{{ tr.t("dashboard-stat-pending-tickets") }}</p>
     </div></div>
   </div>
+  {% endif %}
 </div>
 
+{% if tiny_core::features::on("crm.tickets") %}
 <section class="suite-panel" aria-labelledby="sec-recent">
 <header class="suite-panel-head"><h2 class="suite-panel-title" id="sec-recent">{{ tr.t("dashboard-recent-tickets") }}</h2></header>
 <div class="suite-panel-body is-flush">
@@ -65,4 +70,5 @@
 {% endif %}
 </div>
 </section>
+{% endif %}
 {% endblock %}

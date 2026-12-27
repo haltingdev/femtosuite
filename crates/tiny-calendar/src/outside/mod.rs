@@ -373,6 +373,9 @@ pub fn spawn(state: AppState) -> tokio::task::JoinHandle<()> {
         every.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
         loop {
             every.tick().await;
+            if !tiny_core::features::job_may_run("calendar").await {
+                continue;
+            }
             match tiny_core::lease::acquire(&state.pool, "outside").await {
                 Ok(Some(lease)) => {
                     if let Err(e) = run(&state, Timestamp::now()).await {

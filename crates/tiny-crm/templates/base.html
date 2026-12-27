@@ -26,9 +26,11 @@
       <div class="navbar-start">
         <a class="navbar-item" href="/contacts">{{ tr.t("nav-contacts") }}</a>
         <a class="navbar-item" href="/companies">{{ tr.t("nav-companies") }}</a>
-        <a class="navbar-item" href="/deals">{{ tr.t("nav-deals") }}</a>
+        {% if tiny_core::features::on("crm.deals") %}<a class="navbar-item" href="/deals">{{ tr.t("nav-deals") }}</a>{% endif %}
+        {% if tiny_core::features::on("crm.tickets") %}
         <a class="navbar-item" href="/tickets">{{ tr.t("nav-tickets") }}</a>
         <span hx-get="/web/inbox/nav-item" hx-trigger="load" hx-swap="outerHTML"></span>
+        {% endif %}
       </div>
       <div class="navbar-end">
         {{ tiny_ui::search_bar(tr)|safe }}

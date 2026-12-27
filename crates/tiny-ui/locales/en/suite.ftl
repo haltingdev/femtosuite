@@ -211,3 +211,18 @@ suite-settings-read-only = You can see these settings but not change them.
 source-link = Source code
 source-licence = free software under the AGPL-3.0
 source-licences = Licences of the libraries used
+
+# An app the org has switched off (ADR 97)
+switched-off-heading = { $app } is switched off
+switched-off-text = Your organisation doesn't use this app at the moment, so there is nothing to see here. Nothing has been deleted, and an admin can switch the app on again at any time.
+switched-off-area-heading = The area “{ $area }” is switched off
+switched-off-area-text = Your organisation doesn't use this area of { $app } at the moment, so there is nothing to see here. Nothing has been deleted, and an admin can switch the area on again at any time.
+area-crm-deals = Deals
+area-crm-tickets = Tickets
+area-orders-sources = Orders
+area-orders-quotes = Quotes
+area-orders-recurring = Recurring invoices
+area-orders-bank = Bank matching
+area-time-pay = Pay and monthly statements
+area-calendar-booking = Booking pages
+switched-off-apps = To the list of apps (for admins)

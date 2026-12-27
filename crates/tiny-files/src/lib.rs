@@ -207,6 +207,9 @@ pub fn app_with_auth(state: AppState, auth: tiny_auth_client::AuthClient) -> Rou
         // After that layer, so not behind it: these paths take a device
         // password and nothing else (ADR 84).
         .merge(sync::router())
+        // Nothing gets past this one while the org doesn't use the app
+        // (ADR 97), so it comes after every route.
+        .layer(axum::middleware::from_fn_with_state("files", tiny_ui::features_mw))
         .layer(axum::middleware::from_fn_with_state(
             tiny_ui::DevToolbar::from_env("tiny-files", vec![tiny_ui::DevToolbarItem::new("health", "/api/v1/health")]),
             tiny_ui::dev_toolbar_mw,

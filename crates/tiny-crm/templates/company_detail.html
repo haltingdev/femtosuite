@@ -56,6 +56,7 @@
 </div>
 </section>
 
+{% if tiny_core::features::on("crm.tickets") %}
 <section class="suite-panel" aria-labelledby="sec-tickets">
 <header class="suite-panel-head"><h2 class="suite-panel-title" id="sec-tickets">{{ tr.t("nav-tickets") }}</h2><span class="suite-panel-meta">{{ tickets.len() }}</span></header>
 <div class="suite-panel-body is-flush">
@@ -75,7 +76,9 @@
 {% endif %}
 </div>
 </section>
+{% endif %}
 
+{% if tiny_core::features::on("crm.deals") %}
 <section class="suite-panel" aria-labelledby="sec-deals">
 <header class="suite-panel-head"><h2 class="suite-panel-title" id="sec-deals">{{ tr.t("nav-deals") }}</h2><span class="suite-panel-meta">{{ deals.len() }}</span></header>
 <div class="suite-panel-body is-flush">
@@ -101,6 +104,7 @@
 {% endif %}
 </div>
 </section>
+{% endif %}
 
 <div hx-get="/web/time-hours?company={{ id }}&amp;name={{ name|urlencode }}" hx-trigger="load" hx-swap="outerHTML"></div>
 <div hx-get="/web/attachments?target=crm:company:{{ id }}" hx-trigger="load" hx-swap="outerHTML"></div>

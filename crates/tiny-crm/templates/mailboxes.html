@@ -2,7 +2,7 @@
 {% block title %}{{ tr.t("nav-mailboxes") }} · Tiny CRM{% endblock %}
 {% block content %}
 <h1 class="title is-4">{{ tr.t("mailboxes-heading") }}</h1>
-<p class="has-text-grey mb-4">{{ tr.t("mailboxes-intro") }}</p>
+<p class="has-text-grey mb-4">{% if tiny_core::features::on("crm.tickets") %}{{ tr.t("mailboxes-intro") }}{% else %}{{ tr.t("mailboxes-intro-sending") }}{% endif %}</p>
 {% if !has_key %}
 <div class="notification is-warning is-light py-2 px-3">{{ tr.t("mailboxes-no-key") }}</div>
 {% endif %}
@@ -36,7 +36,7 @@
     </div>
   </header>
 {% if mailboxes.is_empty() %}
-<p class="suite-empty">{{ tr.t("mailboxes-empty") }}</p>
+<p class="suite-empty">{% if tiny_core::features::on("crm.tickets") %}{{ tr.t("mailboxes-empty") }}{% else %}{{ tr.t("mailboxes-empty-sending") }}{% endif %}</p>
 {% else %}
 {% for m in mailboxes %}
 <div class="suite-source">
@@ -60,9 +60,11 @@
       <form method="post" action="/mailboxes/{{ m.id }}/test" class="mb-0">
         <button class="button is-small is-light" type="submit">{{ tr.t("mailbox-test") }}</button>
       </form>
+      {% if tiny_core::features::on("crm.tickets") %}
       <form method="post" action="/mailboxes/{{ m.id }}/fetch" class="mb-0">
         <button class="button is-small is-link is-light" type="submit">{{ tr.t("mailbox-fetch-now") }}</button>
       </form>
+      {% endif %}
       {% endif %}
       <a class="button is-small is-light" href="/mailboxes/{{ m.id }}/edit"
          hx-get="/mailboxes/{{ m.id }}/edit" hx-target="#modal-container" hx-swap="innerHTML"

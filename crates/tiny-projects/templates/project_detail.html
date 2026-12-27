@@ -61,7 +61,7 @@
 <div class="table-container">
   <table class="table is-fullwidth is-striped is-hoverable suite-cards">
     <thead>
-      <tr><th>{{ tr.t("table-title") }}</th><th>{{ tr.t("table-project") }}</th><th>{{ tr.t("table-priority") }}</th><th>{{ tr.t("table-due") }}</th><th>{{ tr.t("table-status") }}</th>{% if crm_up %}<th>{{ tr.t("table-crm-contact") }}</th><th class="is-hidden-mobile">{{ tr.t("table-crm-deal") }}</th>{% endif %}<th>{{ tr.t("table-actions") }}</th></tr>
+      <tr><th>{{ tr.t("table-title") }}</th><th>{{ tr.t("table-project") }}</th><th>{{ tr.t("table-priority") }}</th><th>{{ tr.t("table-due") }}</th><th>{{ tr.t("table-status") }}</th>{% if crm_up %}<th>{{ tr.t("table-crm-contact") }}</th>{% if tiny_core::features::on("crm.deals") %}<th class="is-hidden-mobile">{{ tr.t("table-crm-deal") }}</th>{% endif %}{% endif %}<th>{{ tr.t("table-actions") }}</th></tr>
     </thead>
     <tbody id="task-rows">
       {% for task in tasks %}{% include "_task_row.html" %}{% endfor %}

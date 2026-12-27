@@ -108,8 +108,8 @@
         </form>
         <p class="help" id="e-reminder-help">{{ tr.t("reminder-help") }}</p>
       </dd></div>
-      {% if !links.is_empty() || !link_groups.is_empty() %}
-      <div><dt>{% if link_groups.is_empty() %}{{ tr.t("field-links") }}{% else %}<label for="e-link">{{ tr.t("field-links") }}</label>{% endif %}</dt><dd>
+      {% if !links.is_empty() || link_search.is_some() %}
+      <div><dt>{{ tr.t("field-links") }}</dt><dd>
         {% if !links.is_empty() %}
         <ul class="cal-links">
           {% for l in links %}
@@ -126,12 +126,21 @@
           {% endfor %}
         </ul>
         {% endif %}
-        {% if !link_groups.is_empty() %}
-        <form method="post" action="/events/{{ id }}/link" class="cal-reminder">
+        {% if let Some((words, found)) = link_search %}
+        <form method="get" action="/events/{{ id }}" class="cal-record-search">
           <input type="hidden" name="view" value="{{ view }}">
           <input type="hidden" name="occurrence" value="{{ occurrence }}">
-          <div class="select is-small"><select id="e-link" name="target" required aria-describedby="e-link-help"><option value="">{{ tr.t("link-choose") }}</option>{% for g in link_groups %}<optgroup label="{{ g.label }}">{% for o in g.options %}<option value="{{ o.record }}">{{ o.name }}</option>{% endfor %}</optgroup>{% endfor %}</select></div>
-          <button type="submit" class="button is-small is-light">{{ tr.t("link-add") }}</button>
+          <label class="help" for="e-link">{{ tr.t("link-search") }}</label>
+          <div class="cal-reminder">
+            <input id="e-link" class="input is-small" type="search" name="q" value="{{ words }}" autocomplete="off" aria-describedby="e-link-help"
+                   hx-get="/records?event={{ id }}" hx-trigger="input changed delay:250ms" hx-target="#e-records" hx-sync="this:replace">
+            <button type="submit" class="button is-small is-light">{{ tr.t("link-search-button") }}</button>
+          </div>
+        </form>
+        <form method="post" action="/events/{{ id }}/link">
+          <input type="hidden" name="view" value="{{ view }}">
+          <input type="hidden" name="occurrence" value="{{ occurrence }}">
+          <div id="e-records" aria-live="polite">{{ found|safe }}</div>
         </form>
         <p class="help" id="e-link-help">{{ tr.t("link-help") }}</p>
         {% endif %}

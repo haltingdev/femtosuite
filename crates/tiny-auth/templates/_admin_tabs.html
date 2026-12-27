@@ -3,6 +3,7 @@
     <li{% if admin_tab == "users" %} class="is-active"{% endif %}><a href="/admin"{% if admin_tab == "users" %} aria-current="page"{% endif %}>{{ tr.t("admin-users") }}</a></li>
     <li{% if admin_tab == "groups" %} class="is-active"{% endif %}><a href="/admin/groups"{% if admin_tab == "groups" %} aria-current="page"{% endif %}>{{ tr.t("groups-title") }}</a></li>
     <li{% if admin_tab == "organization" %} class="is-active"{% endif %}><a href="/admin/organization"{% if admin_tab == "organization" %} aria-current="page"{% endif %}>{{ tr.t("admin-organization") }}</a></li>
+    <li{% if admin_tab == "apps" %} class="is-active"{% endif %}><a href="/admin/apps"{% if admin_tab == "apps" %} aria-current="page"{% endif %}>{{ tr.t("apps-title") }}</a></li>
     <li{% if admin_tab == "integrations" %} class="is-active"{% endif %}><a href="/admin/integrations"{% if admin_tab == "integrations" %} aria-current="page"{% endif %}>{{ tr.t("integrations-title") }}</a></li>
   </ul>
 </nav>

@@ -44,7 +44,7 @@
         <legend class="suite-panel-head"><span class="suite-panel-title">{{ tr.t("groups-capabilities") }}</span></legend>
         <p class="admin-intro">{{ tr.t("groups-capabilities-hint") }}</p>
         {% for app in apps %}
-        <p class="admin-check-app">{{ app.name }}</p>
+        <p class="admin-check-app">{{ app.name }}{% if app.off %} <span class="tag is-light">{{ tr.t("integrations-off") }}</span>{% endif %}</p>
         {% for c in app.capabilities %}
         <label class="checkbox admin-check"><input type="checkbox" name="cap_{{ c.key }}" value="1"{% if c.checked %} checked{% endif %}> <span>{{ c.label }}</span> <code class="admin-cap-key">{{ c.key }}</code></label>
         {% endfor %}
