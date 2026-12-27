@@ -8,7 +8,7 @@ use std::time::Duration;
 use jiff::civil::Date;
 use tiny_calendar_api::Record;
 use tiny_core::config::SuiteApp;
-use tiny_core::dates::{DatesResponse, SuiteDate, ABSENCE, HOLIDAY, INVOICE, TASK};
+use tiny_core::dates::{DatesResponse, DaysOff, SuiteDate, ABSENCE, HOLIDAY, INVOICE, TASK};
 use tiny_core::http::ApiError;
 use tiny_core::i18n::Tr;
 use tiny_crm_client::TinyCrmClient;
@@ -71,6 +71,21 @@ pub async fn dates(state: &AppState, token: Option<&str>, lang: &str, (from, to)
         }
     }
     all
+}
+
+/// The days someone doesn't work, for their booking page (ADR 96). None
+/// are known while tiny-time doesn't answer, or isn't there.
+pub async fn days_off(state: &AppState, person: i64, (from, to): (Date, Date)) -> Vec<Date> {
+    let Some(app) = app(state, "time") else { return Vec::new() };
+    let path = format!("/api/v1/days-off/{person}?from={from}&to={to}");
+    let secret = tiny_core::config::stack_secret_from_env();
+    match tiny_ui::search::ask::<DaysOff>(&app.url, &path, secret.as_deref()).await {
+        Ok(off) => off.unwrap_or_default().days.iter().filter_map(|d| d.parse().ok()).collect(),
+        Err(_) => {
+            tracing::warn!("tiny-time doesn't answer, so a booking page doesn't know who is away");
+            Vec::new()
+        }
+    }
 }
 
 /// A linked record as the person sees it.

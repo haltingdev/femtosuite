@@ -54,6 +54,7 @@ pub fn router() -> Router<AppState> {
         .route("/team", get(team))
         .route("/holidays", get(list_holidays))
         .route("/dates", get(dates))
+        .route("/days-off/{user}", get(days_off))
 }
 
 fn me(c: &CallerExt) -> AppResult<Me> {
@@ -461,6 +462,20 @@ async fn dates(
     Query(params): Query<tiny_core::dates::DatesParams>,
 ) -> AppResult<Json<tiny_core::dates::DatesResponse>> {
     Ok(Json(crate::dates::dates(&state, &me(&c)?, &params).await?))
+}
+
+/// For tiny-calendar's booking pages (ADR 96): the days someone doesn't
+/// work, and nothing about why. Only for the suite's apps.
+async fn days_off(
+    State(state): State<AppState>,
+    c: CallerExt,
+    Path(user): Path<i64>,
+    Query(params): Query<tiny_core::dates::DatesParams>,
+) -> AppResult<Json<tiny_core::dates::DaysOff>> {
+    if !matches!(caller(&c), Some(tiny_auth_client::Caller::Stack | tiny_auth_client::Caller::AuthDisabled)) {
+        return Err(tiny_core::error::AppError::Forbidden("only for the suite's apps".into()));
+    }
+    Ok(Json(crate::dates::days_off(&state, user, &params).await?))
 }
 
 #[derive(serde::Deserialize)]

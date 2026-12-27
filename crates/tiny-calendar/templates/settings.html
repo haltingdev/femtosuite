@@ -18,6 +18,18 @@
     <div><button type="submit" class="button is-link">{{ tr.t("button-save") }}</button></div>
   </form>
 </section>
+<section class="suite-panel" aria-labelledby="set-booking">
+  <header class="suite-panel-head"><h2 class="suite-panel-title" id="set-booking">{{ tr.t("settings-booking") }}</h2></header>
+  <form method="post" action="/settings/privacy" class="cal-form">
+    {% if !error.is_empty() %}<p class="notification is-danger is-light py-2 px-3 mb-0" role="alert">{{ error }}</p>{% endif %}
+    <div class="field">
+      <label class="label" for="s-privacy">{{ tr.t("settings-privacy") }}</label>
+      <input class="input" type="url" id="s-privacy" name="privacy_url" value="{{ privacy_url }}" maxlength="500" autocomplete="off" aria-describedby="s-privacy-help">
+      <p class="help" id="s-privacy-help">{{ tr.t("settings-privacy-help") }}</p>
+    </div>
+    <div><button type="submit" class="button is-link">{{ tr.t("button-save") }}</button></div>
+  </form>
+</section>
 {% if !providers.is_empty() %}
 <section class="suite-panel" aria-labelledby="set-providers">
   <header class="suite-panel-head"><h2 class="suite-panel-title" id="set-providers">{{ tr.t("settings-providers") }}</h2></header>

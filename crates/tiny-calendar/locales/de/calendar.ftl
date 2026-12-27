@@ -573,3 +573,108 @@ setup-tenant-help = Du findest sie in der Übersicht der App. Ohne Angabe könne
 setup-off = Diese Verbindung ist ausgeschaltet. Einschalten kannst du sie in der Verwaltung unter „Integrationen“.
 outside-setup-incomplete = Trage die Client-ID und den Clientschlüssel ein.
 outside-setup-invalid = Eine der Angaben sieht nicht richtig aus. Kopiere sie noch einmal aus der Verwaltung des Anbieters.
+
+# ---- Buchungsseite ----
+
+booking-link = Buchungsseite
+booking-title = Deine Buchungsseite
+booking-intro = Auf dieser Seite können sich Leute von außen eine freie Zeit in deinem Kalender aussuchen, ohne ein Konto zu brauchen. Sie sehen nur, welche Zeiten frei sind, und nie, was du sonst vorhast.
+booking-saved = Deine Buchungsseite ist gespeichert.
+booking-enabled = Die Seite ist für alle offen, die ihre Adresse haben
+booking-url = Adresse deiner Buchungsseite
+booking-open = Seite öffnen
+booking-no-mailbox = Für Einladungen ist noch kein Postfach ausgewählt, deshalb bekommen Besucher keine Bestätigung per Mail. Sie sehen ihren Termin stattdessen auf einer Seite, und ein Admin kann das Postfach in den Einstellungen des Kalenders auswählen.
+booking-slug = Ende der Adresse
+booking-slug-help = Die Seite ist dann unter { $base } und diesem Text zu finden. Möglich sind kleine Buchstaben, Ziffern und Bindestriche. Wenn du ihn änderst, gilt die alte Adresse nicht mehr.
+booking-what = Was gebucht werden kann
+booking-what-help = Das ist die Überschrift der Seite, und zusammen mit dem Namen des Besuchers wird daraus der Titel des Termins.
+booking-text = Beschreibung
+booking-text-help = Hier kannst du schreiben, worum es in dem Gespräch geht und was Besucher dafür vorbereiten sollten.
+booking-where = Ort oder Meeting-Link
+booking-where-help = Besucher erfahren das erst, wenn sie gebucht haben, nämlich in der Bestätigung und auf der Seite zu ihrem Termin.
+booking-length = Dauer
+booking-buffer = Pause davor und danach
+booking-notice = Vorlauf mindestens
+booking-ahead = Buchbar für die nächsten
+booking-none = Keine
+booking-minutes = { $count ->
+    [one] { $count } Minute
+   *[other] { $count } Minuten
+}
+booking-hours = { $count ->
+    [one] { $count } Stunde
+   *[other] { $count } Stunden
+}
+booking-days = { $count ->
+    [one] { $count } Tag
+   *[other] { $count } Tage
+}
+booking-when = Zeiten
+booking-starts = { $day }, von
+booking-ends = { $day }, bis
+booking-when-help = Die Zeiten gelten in der Zeitzone { $zone }. Tage ohne Zeiten sind nicht buchbar, ebenso Feiertage und Tage, an denen du laut tiny-time nicht da bist. Wenn deine Mittagspause frei bleiben soll, trage sie als wiederkehrenden Termin in deinen Kalender ein.
+booking-contact = Besucher als Kontakte in tiny-crm anlegen
+booking-contact-help = Gibt es dort schon einen Kontakt mit der Adresse, wird der Termin nur mit ihm verknüpft, und der Kontakt bleibt, wie er ist.
+booking-contact-note = Hat am { $date } über eine Buchungsseite einen Termin gebucht.
+booking-slug-invalid = Das Ende der Adresse braucht { $min } bis { $max } Zeichen. Möglich sind kleine Buchstaben, Ziffern und Bindestriche, aber kein Bindestrich am Anfang oder am Ende.
+booking-slug-taken = Diese Adresse hat schon die Buchungsseite von jemand anderem.
+booking-title-required = Bitte gib an, was gebucht werden kann.
+booking-text-too-long = Dieser Text darf höchstens { $max } Zeichen haben.
+booking-choice-invalid = { $value } gehört nicht zu den Werten, die zur Auswahl stehen.
+booking-hours-invalid = Jeder Tag braucht einen Anfang und ein Ende, und dazwischen muss mindestens ein Termin von { $minutes } Minuten passen.
+booking-hours-required = Bevor die Seite offen sein kann, braucht sie an mindestens einem Tag Zeiten.
+field-booked-by = Gebucht von
+field-booked-with = Termin mit
+
+book-choose = Zeit auswählen
+book-later = Spätere Tage
+book-first = Zurück zu den ersten Tagen
+book-nothing = Im Moment gibt es keine freien Zeiten.
+book-zone = Zeiten anzeigen
+book-zone-own = Ihr Gerät ist auf eine andere Zeitzone eingestellt.
+book-other = Andere Zeit auswählen
+book-name = Ihr Name
+book-email = Ihre E-Mail-Adresse
+book-email-help = An diese Adresse gehen die Bestätigung und spätere Änderungen am Termin.
+book-message = Nachricht (freiwillig)
+book-website = Bitte lassen Sie dieses Feld leer
+book-data = Wir verwenden Ihre Angaben für diesen Termin. { $name } bekommt sie zu sehen und ebenso alle, die hier die Kontakte pflegen.
+book-privacy = Datenschutzerklärung
+book-submit = Termin buchen
+
+booking-name-required = Bitte geben Sie Ihren Namen an.
+booking-name-invalid = Bitte geben Sie nur Ihren Namen an, ohne Web- oder E-Mail-Adressen und mit höchstens { $max } Zeichen.
+booking-email-invalid = Diese E-Mail-Adresse ist nicht gültig.
+booking-message-too-long = Die Nachricht darf höchstens { $max } Zeichen haben.
+booking-taken = Diese Zeit ist nicht mehr frei. Bitte wählen Sie eine andere.
+booking-page-full = Heute können hier keine weiteren Termine gebucht werden. Bitte versuchen Sie es morgen noch einmal.
+booking-too-many = Für diese E-Mail-Adresse stehen schon { $max } Termine bevor. Sobald einer davon vorbei ist, können Sie einen weiteren buchen.
+booking-cancelled = Dieser Termin wurde abgesagt, und seine Zeit kann inzwischen an jemand anderen vergeben sein. Bitte buchen Sie einen neuen.
+booking-closed = Termin buchen
+booking-not-there = Unter dieser Adresse gibt es keine Buchungsseite. Vielleicht wurde sie geschlossen, oder in der Adresse fehlt ein Zeichen.
+booking-unavailable = Im Moment lassen sich keine Termine buchen. Bitte versuchen Sie es in ein paar Minuten noch einmal.
+booking-too-often = Von Ihrem Anschluss kamen zu viele Anfragen. Bitte versuchen Sie es etwas später noch einmal.
+booking-refused = Die Buchung konnte nicht angenommen werden. Bitte öffnen Sie die Seite noch einmal und wählen Sie eine Zeit aus.
+
+booked-open = Die Zeit Ihres Termins hat sich geändert. Bitte geben Sie Bescheid, ob Ihnen die neue passt.
+booked-accepted = Ihr Termin ist gebucht.
+booked-maybe = Sie kommen vielleicht zu diesem Termin. Die Zeit ist für Sie reserviert.
+booked-declined = Sie haben diesen Termin abgesagt.
+booked-again = Neuen Termin buchen
+booked-thanks = Vielen Dank, Ihr Termin ist gebucht. Bitte heben Sie die Adresse dieser Seite auf, denn hier können Sie den Termin absagen.
+booked-thanks-mail = Vielen Dank, Ihr Termin ist gebucht. Eine Bestätigung kommt per Mail.
+booked-cancel = Termin absagen
+booked-cancel-note = Die Zeit wird dann für andere frei, deshalb lässt sich das nicht zurücknehmen.
+booked-cancel-now = Jetzt absagen
+
+mail-subject-booked = Termin: { $title }
+mail-out-booked = Ihr Termin mit { $name } ist gebucht.
+mail-out-booked-link = Auf dieser Seite, für die Sie kein Konto brauchen, können Sie den Termin ansehen und absagen:
+mail-subject-new-booking = Neuer Termin: { $title }
+mail-booked-text = { $name } hat auf deiner Buchungsseite einen Termin gebucht.
+mail-booked-message = Nachricht:
+
+settings-booking = Buchungsseiten
+settings-privacy = Adresse der Datenschutzerklärung
+settings-privacy-help = Mitglieder können eine Buchungsseite öffnen, auf der Leute von außen ihren Namen und ihre E-Mail-Adresse hinterlassen. Wenn du hier die Adresse eurer Datenschutzerklärung einträgst, verweist die Seite darauf.
+settings-privacy-invalid = Die Adresse der Datenschutzerklärung muss mit https:// oder http:// beginnen und darf keine Leerzeichen enthalten.

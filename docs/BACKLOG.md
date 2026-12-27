@@ -428,14 +428,20 @@ ADR 57, have shipped).
     impeccable), together with the pages for addresses.
 - [ ] **tiny-calendar**, a new app: appointments and team calendars, the
   suite's due dates and absences in one view, a feed, phones in sync,
-  invitations, and later a public booking page that creates the contact.
+  invitations, and a public booking page that creates the contact.
   In progress: [plans/calendar.md](plans/calendar.md). The library
   `tiny-ical` (ADR 78) and the app with its pages and reminders by mail
   (ADR 79, 89, 90) are built, as are the suite's dates, links with records
   and the search (ADR 94), a feed to subscribe to (ADR 91), phones in
   sync, both ways (ADR 92), invitations with free times side by side
-  (ADR 93), and calendars kept elsewhere as busy time (ADR 95); next is
-  the booking page (step 7).
+  (ADR 93), calendars kept elsewhere as busy time (ADR 95), and booking
+  pages (ADR 96). All steps of the plan are built; what is left:
+  - Booking pages: try them with real mail programs, ask for a click in a
+    mail before a time is taken if made-up bookings turn up, let the times
+    of cancelled appointments look free to colleagues too, and offer
+    several kinds of appointment or pages of teams once someone asks.
+  - How long the names and messages of visitors are kept: at present as
+    long as the event.
   - Connect real calendars: one each at Google and Microsoft 365 with an
     app of our own ([guide](guides/calendar-oauth.md)), and the secret
     addresses of Google, Outlook and iCloud. Only stand-ins have been

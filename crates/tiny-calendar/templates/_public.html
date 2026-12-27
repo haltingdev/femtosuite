@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="{{ tr.lang() }}" data-theme="light" data-app="calendar">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <meta name="referrer" content="no-referrer">
+  <title>{% block title %}{% endblock %}</title>
+  <link rel="stylesheet" href="/static/suite.css">
+  <script src="/static/calendar.js" defer></script>
+</head>
+<body class="cal-public">
+  <main class="section" id="main">
+    <div class="container is-max-tablet">
+      {% block content %}{% endblock %}
+    </div>
+  </main>
+  {{ tiny_ui::source_footer(tr)|safe }}
+</body>
+</html>

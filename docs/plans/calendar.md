@@ -24,7 +24,7 @@ the suite already holds.
   already there, both ways.
 - **The suite's dates:** due tasks, due invoices, who is away and public
   holidays in the same view, without entering anything twice.
-- Later: other calendars count as busy time, and a public booking page
+- **From outside:** other calendars count as busy time, and a public booking page
   that creates the contact.
 
 Not planned: rooms and equipment, video calls of our own (the meeting
@@ -152,6 +152,8 @@ Each step is useful alone.
    page that offers free slots, creates the contact and the event, and
    mails both sides with the person's meeting link. Limits against abuse
    as for the contact form. Two people can't take the same slot.
+   **Built on 2026-12-27** ([ADR 96](../adr/0096-booking-pages.md)): one
+   page per person. Not tried with real mail programs yet.
 
 After each step: UI review, translations, an ADR for what was settled.
 

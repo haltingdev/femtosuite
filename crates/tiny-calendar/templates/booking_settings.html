@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% block title %}{{ tr.t("booking-title") }} · Tiny Calendar{% endblock %}
+{% block content %}
+<p class="mb-4"><a href="/calendars" class="has-text-grey">&larr; {{ tr.t("nav-calendars") }}</a></p>
+<h1 class="title is-4">{{ tr.t("booking-title") }}</h1>
+{% if saved %}<p class="notification is-success is-light py-2 px-3" role="status">{{ tr.t("booking-saved") }}</p>{% endif %}
+<p class="has-text-grey cal-outside-intro">{{ tr.t("booking-intro") }}</p>
+<section class="suite-panel" aria-label="{{ tr.t("booking-title") }}">
+  <form method="post" action="/booking" class="cal-form">
+    {% if !error.is_empty() %}<p class="notification is-danger is-light py-2 px-3 mb-0" role="alert">{{ error }}</p>{% endif %}
+    <div class="field">
+      <label class="access-check"><input type="checkbox" name="enabled" value="1"{% if page.enabled %} checked{% endif %}> {{ tr.t("booking-enabled") }}</label>
+      {% if !url.is_empty() %}<div class="cal-feed-url"><input class="input is-small" value="{{ url }}" readonly spellcheck="false" aria-label="{{ tr.t("booking-url") }}" data-select><button type="button" class="button is-small is-light" hidden data-copy="{{ url }}" data-copied="{{ tr.t("feed-copied") }}">{{ tr.t("feed-copy") }}</button><a class="button is-small is-light" href="{{ url }}" target="_blank" rel="noopener">{{ tr.t("booking-open") }}</a></div>{% endif %}
+      {% if no_mailbox %}<p class="help">{{ tr.t("booking-no-mailbox") }}</p>{% endif %}
+    </div>
+    <div class="field">
+      <label class="label" for="b-slug">{{ tr.t("booking-slug") }}</label>
+      <input class="input cal-zone" id="b-slug" name="slug" value="{{ page.slug }}" required minlength="3" maxlength="40" pattern="[a-z0-9][a-z0-9\-]*[a-z0-9]" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="b-slug-help">
+      <p class="help" id="b-slug-help">{{ tr.t_var("booking-slug-help", "base", base.as_str()) }}</p>
+    </div>
+    <div class="field">
+      <label class="label" for="b-title">{{ tr.t("booking-what") }}</label>
+      <input class="input" id="b-title" name="title" value="{{ page.title }}" required maxlength="100" autocomplete="off" aria-describedby="b-title-help">
+      <p class="help" id="b-title-help">{{ tr.t("booking-what-help") }}</p>
+    </div>
+    <div class="field">
+      <label class="label" for="b-intro">{{ tr.t("booking-text") }}</label>
+      <textarea class="textarea" id="b-intro" name="intro" rows="3" maxlength="2000" aria-describedby="b-intro-help">{{ page.intro }}</textarea>
+      <p class="help" id="b-intro-help">{{ tr.t("booking-text-help") }}</p>
+    </div>
+    <div class="field">
+      <label class="label" for="b-location">{{ tr.t("booking-where") }}</label>
+      <input class="input" id="b-location" name="location" value="{{ page.location }}" maxlength="500" autocomplete="off" aria-describedby="b-location-help">
+      <p class="help" id="b-location-help">{{ tr.t("booking-where-help") }}</p>
+    </div>
+    <div class="cal-booking-choices">
+      <div class="field">
+        <label class="label" for="b-minutes">{{ tr.t("booking-length") }}</label>
+        <div class="select"><select id="b-minutes" name="minutes">{% for o in lengths %}<option value="{{ o.value }}"{% if o.selected %} selected{% endif %}>{{ o.label }}</option>{% endfor %}</select></div>
+      </div>
+      <div class="field">
+        <label class="label" for="b-buffer">{{ tr.t("booking-buffer") }}</label>
+        <div class="select"><select id="b-buffer" name="buffer_minutes">{% for o in buffers %}<option value="{{ o.value }}"{% if o.selected %} selected{% endif %}>{{ o.label }}</option>{% endfor %}</select></div>
+      </div>
+      <div class="field">
+        <label class="label" for="b-notice">{{ tr.t("booking-notice") }}</label>
+        <div class="select"><select id="b-notice" name="notice_hours">{% for o in notices %}<option value="{{ o.value }}"{% if o.selected %} selected{% endif %}>{{ o.label }}</option>{% endfor %}</select></div>
+      </div>
+      <div class="field">
+        <label class="label" for="b-ahead">{{ tr.t("booking-ahead") }}</label>
+        <div class="select"><select id="b-ahead" name="days_ahead">{% for o in ahead %}<option value="{{ o.value }}"{% if o.selected %} selected{% endif %}>{{ o.label }}</option>{% endfor %}</select></div>
+      </div>
+    </div>
+    <fieldset class="field">
+      <legend class="label">{{ tr.t("booking-when") }}</legend>
+      <div class="cal-booking-hours">
+        {% for d in days %}
+        <span>{{ d.name }}</span>
+        <input class="input" type="time" name="starts_{{ d.number }}" value="{{ d.starts }}" aria-label="{{ tr.t_var("booking-starts", "day", d.name.as_str()) }}">
+        <input class="input" type="time" name="ends_{{ d.number }}" value="{{ d.ends }}" aria-label="{{ tr.t_var("booking-ends", "day", d.name.as_str()) }}">
+        {% endfor %}
+      </div>
+      <p class="help">{{ tr.t_var("booking-when-help", "zone", zone.as_str()) }}</p>
+    </fieldset>
+    {% if has_crm %}
+    <div class="field">
+      <label class="access-check"><input type="checkbox" name="make_contact" value="1"{% if page.make_contact %} checked{% endif %} aria-describedby="b-contact-help"> {{ tr.t("booking-contact") }}</label>
+      <p class="help" id="b-contact-help">{{ tr.t("booking-contact-help") }}</p>
+    </div>
+    {% else if page.make_contact %}<input type="hidden" name="make_contact" value="1">{% endif %}
+    <div><button type="submit" class="button is-link">{{ tr.t("button-save") }}</button></div>
+  </form>
+</section>
+{% endblock %}

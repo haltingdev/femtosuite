@@ -7,10 +7,12 @@
 //!   - the REST API (JSON)           at /api/v1
 //!   - the MCP server                at /mcp
 //!   - calendars to subscribe to     at /feed (without signing in)
+//!   - booking pages                 at /book (without signing in)
 //!   - calendar programs (CalDAV)    at /dav (with an app password)
 
 pub mod access;
 pub mod api;
+pub mod booking;
 pub mod convert;
 pub mod dav;
 pub mod db;
@@ -57,6 +59,8 @@ pub struct AppState {
     pub apps: Arc<[tiny_core::config::SuiteApp]>,
     /// How calendars people keep elsewhere are read.
     pub outside: outside::Settings,
+    /// How often someone outside used a booking page lately.
+    pub visits: booking::Visits,
 }
 
 impl AppState {
@@ -66,6 +70,7 @@ impl AppState {
             auth: tiny_auth_client::AuthClient::disabled(),
             apps: tiny_core::config::suite_apps().into(),
             outside: outside::Settings::new(None, tiny_core::net::InternalHosts::Refuse),
+            visits: booking::Visits::default(),
         }
     }
 }
@@ -99,6 +104,7 @@ pub fn app_with_auth(state: AppState, auth: tiny_auth_client::AuthClient) -> Rou
         .layer(axum::middleware::from_fn_with_state(
             auth.with_open_prefix(feeds::PREFIX)
                 .with_open_prefix(invitations::PREFIX)
+                .with_open_prefix(booking::PREFIX)
                 .with_open_prefix(dav::PREFIX)
                 .with_open_prefix(dav::WELL_KNOWN),
             tiny_auth_client::auth_mw,
@@ -133,7 +139,8 @@ async fn spawn_router(router: Router) -> std::io::Result<(std::net::SocketAddr, 
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
     let addr = listener.local_addr()?;
     let handle = tokio::spawn(async move {
-        let _ = axum::serve(listener, router).await;
+        // With the address of each client, as `tiny_core::serve` does.
+        let _ = axum::serve(listener, router.into_make_service_with_connect_info::<std::net::SocketAddr>()).await;
     });
     Ok((addr, handle))
 }

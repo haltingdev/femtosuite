@@ -350,4 +350,12 @@ async fn colleagues_learn_who_is_away_and_never_why() {
     assert_eq!(titles(w.json(MARA, all_saints).await), [""; 0]);
     let epiphany = "/api/v1/dates?from=2026-01-06&to=2026-01-06";
     assert_eq!(titles(w.json(OLE, epiphany).await), [""; 0], "before the model");
+
+    // For booking pages: only the days, and only for the suite's apps.
+    let off = |user: i64| format!("/api/v1/days-off/{user}?from=2026-11-01&to=2026-11-09");
+    assert_eq!(w.json(STACK, &off(3)).await, json!({"days": ["2026-11-05", "2026-11-06", "2026-11-09"]}));
+    assert_eq!(w.json(STACK, &off(5)).await["days"][0], "2026-11-01", "a holiday in their state");
+    for token in [ADMIN, OLE, GUEST] {
+        assert_eq!(w.get(token, &off(3)).await.0, 403);
+    }
 }

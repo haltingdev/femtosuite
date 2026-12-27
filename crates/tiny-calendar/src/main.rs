@@ -51,6 +51,7 @@ async fn main() -> anyhow::Result<()> {
     tiny_calendar::reminders::spawn(state.clone());
     tiny_calendar::invitations::spawn(state.clone());
     tiny_calendar::outside::spawn(state.clone());
+    tiny_calendar::booking::spawn(state.clone());
     let app = tiny_calendar::app(state);
 
     let listener = tokio::net::TcpListener::bind(&addr).await?;

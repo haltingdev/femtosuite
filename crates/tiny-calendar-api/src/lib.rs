@@ -141,6 +141,147 @@ pub struct NewOutsideCalendar {
     pub address: String,
 }
 
+// ---- Booking page ----
+
+pub const MIN_SLUG: usize = 3;
+pub const MAX_SLUG: usize = 40;
+pub const MAX_INTRO: usize = 2000;
+pub const MAX_MESSAGE: usize = 1000;
+pub const BOOKING_LENGTHS: &[i64] = &[15, 20, 30, 45, 60, 90, 120];
+pub const BOOKING_BUFFERS: &[i64] = &[0, 5, 10, 15, 30, 60];
+/// From an hour to two weeks.
+pub const BOOKING_NOTICES: &[i64] = &[1, 4, 24, 48, 72, 168, 336];
+pub const BOOKING_DAYS_AHEAD: &[i64] = &[14, 30, 60, 90];
+
+/// `/api/v1/booking-page`: where people outside choose a free time in the
+/// asking person's own calendar (ADR 96).
+#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema, PartialEq, Eq)]
+pub struct BookingPage {
+    pub enabled: bool,
+    /// Ends the address: small letters, digits and hyphens.
+    pub slug: String,
+    /// What is booked, such as "First call". The title of the events.
+    pub title: String,
+    #[serde(default)]
+    pub intro: String,
+    /// Where it is, or a meeting link. Only who has booked learns it.
+    #[serde(default)]
+    pub location: String,
+    pub minutes: i64,
+    /// Kept free before and after.
+    #[serde(default)]
+    pub buffer_minutes: i64,
+    /// How long before it can still be booked.
+    pub notice_hours: i64,
+    pub days_ahead: i64,
+    /// Whoever books becomes a contact in tiny-crm.
+    #[serde(default)]
+    pub make_contact: bool,
+    /// At most one span for each day of the week; none: not on that day.
+    pub hours: Vec<BookingHours>,
+    /// Only in answers.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub url: Option<String>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema, PartialEq, Eq)]
+pub struct BookingHours {
+    /// 1 (Monday) to 7.
+    pub weekday: i64,
+    /// `09:00`, on the person's own clock.
+    pub starts: String,
+    pub ends: String,
+}
+
+/// Minutes since midnight of `HH:MM`.
+pub fn minutes_of(time: &str) -> Option<i64> {
+    let (h, m) = time.split_once(':')?;
+    let two = |t: &str| (t.len() == 2 && t.bytes().all(|b| b.is_ascii_digit())).then(|| t.parse::<i64>().ok()).flatten();
+    let (h, m) = (two(h)?, two(m)?);
+    (h < 24 && m < 60).then_some(h * 60 + m)
+}
+
+impl BookingPage {
+    pub fn validate(&self) -> Result<(), ValidationError> {
+        let slug_char = |c: char| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-';
+        if !(MIN_SLUG..=MAX_SLUG).contains(&self.slug.len())
+            || !self.slug.chars().all(slug_char)
+            || self.slug.starts_with('-')
+            || self.slug.ends_with('-')
+        {
+            return Err(ValidationError::new("booking-slug-invalid").arg("min", MIN_SLUG.to_string()).arg("max", MAX_SLUG.to_string()));
+        }
+        if self.title.trim().is_empty() {
+            return Err(ValidationError::new("booking-title-required"));
+        }
+        for (text, max) in [(&self.title, MAX_NAME), (&self.intro, MAX_INTRO), (&self.location, MAX_LOCATION)] {
+            if text.trim().chars().count() > max {
+                return Err(ValidationError::new("booking-text-too-long").arg("max", max.to_string()));
+            }
+        }
+        let choices = [
+            (self.minutes, BOOKING_LENGTHS),
+            (self.buffer_minutes, BOOKING_BUFFERS),
+            (self.notice_hours, BOOKING_NOTICES),
+            (self.days_ahead, BOOKING_DAYS_AHEAD),
+        ];
+        if let Some((value, _)) = choices.iter().find(|(value, all)| !all.contains(value)) {
+            return Err(ValidationError::new("booking-choice-invalid").arg("value", value.to_string()));
+        }
+        let mut days = Vec::new();
+        for h in &self.hours {
+            let span = minutes_of(&h.starts).zip(minutes_of(&h.ends));
+            if !(1..=7).contains(&h.weekday) || days.contains(&h.weekday) || !span.is_some_and(|(a, b)| b - a >= self.minutes) {
+                return Err(ValidationError::new("booking-hours-invalid").arg("minutes", self.minutes.to_string()));
+            }
+            days.push(h.weekday);
+        }
+        if self.enabled && self.hours.is_empty() {
+            return Err(ValidationError::new("booking-hours-required"));
+        }
+        Ok(())
+    }
+}
+
+/// What someone outside fills in.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct NewBooking {
+    pub name: String,
+    pub email: String,
+    pub message: String,
+}
+
+/// Whether a name carries an address of a page or a mailbox. The name goes
+/// into a mail to an address nobody has checked, which must not become a
+/// way to send advertising to strangers.
+fn has_link(name: &str) -> bool {
+    let word = |w: &str| {
+        w.contains(['/', '@', '\\'])
+            || w.to_lowercase().starts_with("www.")
+            || w.split('.').collect::<Vec<_>>().windows(2).any(|p| p[0].chars().count() > 1 && p[1].chars().count() > 1)
+    };
+    name.split_whitespace().any(word)
+}
+
+impl NewBooking {
+    pub fn validate(&self) -> Result<(), ValidationError> {
+        let name = self.name.trim();
+        if name.is_empty() {
+            return Err(ValidationError::new("booking-name-required"));
+        }
+        if name.chars().count() > MAX_NAME || name.chars().any(char::is_control) || has_link(name) {
+            return Err(ValidationError::new("booking-name-invalid").arg("max", MAX_NAME.to_string()));
+        }
+        if !is_plausible_email(self.email.trim()) {
+            return Err(ValidationError::new("booking-email-invalid"));
+        }
+        if self.message.chars().count() > MAX_MESSAGE {
+            return Err(ValidationError::new("booking-message-too-long").arg("max", MAX_MESSAGE.to_string()));
+        }
+        Ok(())
+    }
+}
+
 pub fn validate_name(name: &str) -> Result<(), ValidationError> {
     if name.trim().is_empty() {
         return Err(ValidationError::new("calendar-name-required"));
@@ -696,6 +837,49 @@ impl std::error::Error for ValidationError {}
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn names_of_people_and_not_of_pages() {
+        let ok =
+            |name: &str| super::NewBooking { name: name.into(), email: "a@example.com".into(), ..Default::default() }.validate().is_ok();
+        for name in ["Anna Weber", "Dr. Weber", "J.R. Tolkien", "Prof. Dr. O'Neill-Lang", "Jürgen", "王芳"] {
+            assert!(ok(name), "{name}");
+        }
+        for name in ["", " ", "Win at spam.com", "https://spam", "www.spam", "me@spam", "a\nb", &"a".repeat(101)] {
+            assert!(!ok(name), "{name}");
+        }
+    }
+
+    #[test]
+    fn a_booking_page_makes_sense() {
+        let hours = |weekday, starts: &str, ends: &str| super::BookingHours { weekday, starts: starts.into(), ends: ends.into() };
+        let page = super::BookingPage {
+            enabled: true,
+            slug: "mara".into(),
+            title: "Call".into(),
+            minutes: 30,
+            notice_hours: 24,
+            days_ahead: 30,
+            hours: vec![hours(1, "09:00", "17:00")],
+            ..Default::default()
+        };
+        assert!(page.validate().is_ok());
+        for slug in ["ab", "-ab", "Mara", "a b c", "mära", &"a".repeat(41)] {
+            assert!(super::BookingPage { slug: slug.into(), ..page.clone() }.validate().is_err(), "{slug}");
+        }
+        for bad in [
+            vec![],
+            vec![hours(8, "09:00", "17:00")],
+            vec![hours(1, "17:00", "09:00")],
+            vec![hours(1, "09:00", "09:15")],
+            vec![hours(1, "9:00", "17:00")],
+            vec![hours(1, "09:00", "24:00")],
+            vec![hours(1, "09:00", "10:00"), hours(1, "11:00", "12:00")],
+        ] {
+            assert!(super::BookingPage { hours: bad.clone(), ..page.clone() }.validate().is_err(), "{bad:?}");
+        }
+        assert!(super::BookingPage { minutes: 31, ..page }.validate().is_err());
+    }
+
     use super::*;
 
     #[test]

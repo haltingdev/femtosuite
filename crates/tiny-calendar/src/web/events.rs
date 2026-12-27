@@ -19,6 +19,7 @@ use tiny_ical::Series;
 use super::form::{invited, EventForm, KEEP, REPEATS};
 use super::{calendar_label, form_error, form_status, is_member, reader, text, view, view_name, HtmlTemplate};
 use crate::access::Reader;
+use crate::db::BookingRow;
 use crate::i18n::{tr, validation_err};
 use crate::suite::{self, LinkView, OptionGroup};
 use crate::{caller, invitations, service, AppState, CallerExt};
@@ -67,6 +68,9 @@ struct EventTemplate {
     /// The person's own invitation, if that is how the event came here.
     invitation: Option<OwnInvitation>,
     invited_by: String,
+    /// What someone outside wrote when they booked it, for those who may
+    /// change it.
+    booking: Option<BookingRow>,
     links: Vec<LinkView>,
     /// What else it could be linked with, for those who may change it.
     link_groups: Vec<OptionGroup>,
@@ -196,6 +200,7 @@ async fn page(state: &AppState, c: &CallerExt, headers: &HeaderMap, id: i64, q: 
         guest_view(&tr, g, dates)
     };
     let guests: Vec<_> = event.guests.into_iter().map(view_of).collect();
+    let booking = if event.can_edit { r.booking(id).await? } else { None };
     let status = form_status(&error);
     let token = session_token(headers);
     let records: Vec<Record> = event.links.iter().filter_map(|l| Record::parse(l).ok()).collect();
@@ -216,6 +221,7 @@ async fn page(state: &AppState, c: &CallerExt, headers: &HeaderMap, id: i64, q: 
             may_invite,
             invitation: event.invitation,
             invited_by,
+            booking,
             links,
             link_groups,
             elsewhere: own_clock().unwrap_or_default(),
@@ -444,7 +450,7 @@ struct FormTemplate {
 }
 
 /// Names for the time zone field, as this system has them.
-fn zones() -> &'static [String] {
+pub(super) fn zones() -> &'static [String] {
     static ZONES: std::sync::OnceLock<Vec<String>> = std::sync::OnceLock::new();
     ZONES.get_or_init(|| {
         let mut all: Vec<String> = jiff::tz::db().available().map(|z| z.to_string()).collect();

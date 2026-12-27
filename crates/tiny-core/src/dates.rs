@@ -58,6 +58,14 @@ pub struct DatesResponse {
     pub dates: Vec<SuiteDate>,
 }
 
+/// `GET /api/v1/days-off/{user}` of tiny-time: the days in the window
+/// someone doesn't work, without the reason.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema)]
+pub struct DaysOff {
+    /// `YYYY-MM-DD`, by date.
+    pub days: Vec<String>,
+}
+
 /// Something that belongs to a day.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct SuiteDate {

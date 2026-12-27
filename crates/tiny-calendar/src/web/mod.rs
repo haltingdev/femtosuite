@@ -1,6 +1,7 @@
 //! Server-rendered web UI (ADR 79): week, month, events, calendars, an
 //! import and the trash. Every form works without JavaScript.
 
+mod booking;
 mod calendars;
 mod devices;
 mod events;
@@ -49,7 +50,11 @@ pub fn router() -> Router<AppState> {
         // `crate::invitations::PREFIX`, open to whoever has the address.
         .route("/invitation/{token}", get(invitations::public).post(invitations::answer_public))
         .route("/invitation/{token}/event.ics", get(invitations::file))
+        .route("/booking", get(booking::settings).post(booking::save_settings))
+        // `crate::booking::PREFIX`, open to everyone.
+        .route("/book/{slug}", get(booking::public).post(booking::book))
         .route("/settings", get(invitations::settings).post(invitations::save_settings))
+        .route("/settings/privacy", post(invitations::save_privacy))
         .route("/settings/{provider}", get(outside::setup).post(outside::save_setup))
         .route("/outside", get(outside::page).post(outside::add))
         .route("/outside/connect/{provider}", post(outside::connect))

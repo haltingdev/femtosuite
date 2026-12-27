@@ -448,3 +448,12 @@ The suite's dates have no box and no colour, only an icon, so that they stay beh
 **Added on 2026-12-27 (ADR 93, answers to single dates):** an invitation to a series and its page for people outside, one date of the series in the guest's calendar, and the event as its organiser sees it, in German with made-up people. `impeccable detect` (4.13.16) ran on them at 1280x800 and 390x844 and found text cut off at the right edge of a phone, where the list of dates was wider than the screen; it fits now. Only the kept *hard-offset-shadow* is left. By hand: the button to take an invitation back had slipped below the dates a guest answered differently.
 
 **Added on 2026-12-27 (ADR 95):** the page for calendars kept elsewhere, empty, filled, with a sign-in that ran out and with a refused address, the page where an admin sets up a provider, and the busy hours in the week and in the comparison of free times, in German with made-up people. `impeccable detect` (4.13.16) ran on four of them at 1280x800 and 390x844 and found only the kept *hard-offset-shadow* and *repeated-container-text*. By hand: the buttons to connect an account weren't in line with the text above.
+
+**Added on 2026-12-27 (ADR 96):** the settings of one's own booking page, new, saved and with a mistake; the public page with its free times, with later days in another time zone, with the form and a refused name; the page of the appointment, booked and cancelled; an address without a page; and the booked event as its owner sees it, in German with made-up people. `impeccable detect` (4.13.16) ran on four of them at 1280x800 and 390x844 and found only the kept *hard-offset-shadow*. By hand at desktop and phone size:
+
+| Finding | Where | Fix |
+| --- | --- | --- |
+| Three links ran together like one sentence | "All calendars" | a row of links with room between them |
+| The time zone stood below fifty times | public page | it comes before the times |
+| Buttons touched each other | public page on a phone | room between them, and the button is in line with its field |
+| No way back to the free times | cancelled appointment | a link to book a new one |

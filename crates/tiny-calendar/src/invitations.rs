@@ -240,6 +240,7 @@ pub async fn event_split(tx: &mut SqliteConnection, from: i64, to: i64, new: &Se
             // Colleagues hear of the split from the event itself.
             pending: if g.email.is_some() { by_mail && may_come(tx, &g).await? } else { moved || g.answer == ANSWER_OPEN },
             whole: g.whole,
+            booked: g.booked,
         };
         let id = db::insert_guest(tx, &guest, &soon(now)).await?;
         let Some(id) = id.filter(|_| g.person_id.is_some()) else { continue };
@@ -368,7 +369,17 @@ pub async fn invite(state: &AppState, r: &Reader, by: Option<&Caller>, id: i64, 
                 let token = email.map(|_| random_token());
                 // Whoever invites themself means yes.
                 let answer = if own { ANSWER_ACCEPTED } else { ANSWER_OPEN };
-                let guest = NewGuest { event: id, person, email, token: token.as_deref(), answer, invited_by: me, pending, whole: own };
+                let guest = NewGuest {
+                    event: id,
+                    person,
+                    email,
+                    token: token.as_deref(),
+                    answer,
+                    invited_by: me,
+                    pending,
+                    whole: own,
+                    booked: false,
+                };
                 db::insert_guest(&mut tx, &guest, &at).await?
             }
         };
@@ -494,6 +505,12 @@ fn is_news(g: &GuestRow, last: &str, waiting: bool, answer: &str) -> bool {
     }
 }
 
+/// Whether they booked a time and cancelled it, so that others may have
+/// taken it since.
+fn is_cancelled(g: &GuestRow) -> bool {
+    g.booked && g.answer == ANSWER_DECLINED
+}
+
 /// Notes an answer for all of an event. It replaces those to single dates.
 async fn set_answer(tx: &mut SqliteConnection, g: &GuestRow, answer: &str, at: Timestamp, now: Timestamp) -> AppResult<()> {
     let dates = db::guest_dates(tx, g.id).await?;
@@ -547,7 +564,15 @@ async fn take_answer(
     if is_over(series, now) {
         return Err(invalid("event-over"));
     }
+    if is_cancelled(g) && answer != ANSWER_DECLINED {
+        return Err(invalid("booking-cancelled"));
+    }
     let Some(at) = occurrence.filter(|at| !at.is_empty()) else {
+        if g.booked && answer == ANSWER_DECLINED {
+            // A mail that still waits would speak of an appointment they
+            // have just cancelled.
+            db::set_pending(tx, g.id, None, false, &stamp(now)).await?;
+        }
         set_answer(tx, g, answer, now, now).await?;
         return Ok(None);
     };
@@ -671,6 +696,10 @@ pub async fn answer(state: &AppState, r: &Reader, id: i64, answer: &str, occurre
 pub struct Public {
     pub invitation: Invitation,
     pub over: bool,
+    /// They booked it; whether a mail about it goes out or went out.
+    pub booked: Option<bool>,
+    /// The page to book another time on, once this one is cancelled.
+    pub again: Option<String>,
     /// The clock the times are given on.
     pub zone: TimeZone,
     pub series: Series,
@@ -682,14 +711,20 @@ pub async fn by_token(state: &AppState, token: &str) -> AppResult<Public> {
     let mut conn = state.pool.acquire().await?;
     let (guest, row) = access::invited_by_token(&mut conn, token).await?;
     let dates = db::guest_dates(&mut conn, guest.id).await?;
+    let again = match is_cancelled(&guest) {
+        true => db::booking_page_of(&mut conn, guest.invited_by).await?.filter(|p| p.enabled),
+        false => None,
+    };
     drop(conn);
+    let again = again.map(|p| format!("{}{}", crate::booking::PREFIX, p.slug));
     let now = Timestamp::now();
     let series = series_of(&row)?;
     let zone = event_zone(&series);
     let (mut shown, over) = invitation(&guest, &row, now, &zone)?;
     shown.dates = dates_to_answer(&series, &guest, &dates, now, &zone)?;
     shown.invited_by_name = users(state).await.into_iter().find(|u| u.id == guest.invited_by).map(|u| u.name);
-    Ok(Public { invitation: shown, over, zone, series: series.for_guests() })
+    let booked = guest.booked.then(|| guest.pending.is_some() || guest.mailed_at.is_some());
+    Ok(Public { invitation: shown, over, booked, again, zone, series: series.for_guests() })
 }
 
 pub async fn answer_by_token(state: &AppState, token: &str, answer: &str, occurrence: Option<&str>) -> AppResult<Option<OccurrenceId>> {
@@ -734,7 +769,7 @@ pub async fn reply(state: &AppState, by: Option<&Caller>, input: &InvitationRepl
     let mut tx = begin_write(&state.pool).await?;
     let Some(guest) = db::guest_by_uid(&mut tx, &reply.uid, &reply.email).await? else { return not_ours };
     // About a time that no longer holds.
-    if reply.sequence < guest.asked_seq {
+    if reply.sequence < guest.asked_seq || is_cancelled(&guest) {
         return not_ours;
     }
     let at = reply.at.unwrap_or(now).min(now);
@@ -817,6 +852,7 @@ fn facts(tr: &Tr, series: &Series, zone: &TimeZone, name_zone: bool, now: Timest
 /// What a mail is about, as the end of its message keys.
 fn reason(kind: &str, guest: &GuestRow) -> &'static str {
     match kind {
+        INVITE if guest.booked && guest.answer == ANSWER_ACCEPTED => "booked",
         INVITE => "invite",
         CANCEL if guest.removed => "uninvite",
         CANCEL => "cancel",
@@ -955,7 +991,8 @@ impl Round<'_> {
         let (title, what) = facts(&tr, &series, &event_zone(&series), true, self.now)?;
         let mut body = vec![tr.t("mail-out-greeting"), tr.t_var(&format!("mail-out-{reason}"), "name", by.clone()), what];
         if let Some(token) = guest.token.as_deref().filter(|_| kind != CANCEL) {
-            body.push(format!("{}\n{}", tr.t("mail-out-answer"), answer_url(token)));
+            let where_to = if guest.booked { tr.t("mail-out-booked-link") } else { tr.t("mail-out-answer") };
+            body.push(format!("{where_to}\n{}", answer_url(token)));
         }
         let method = if kind == CANCEL { Method::Cancel } else { Method::Request };
         let answer = answer_of(&guest.answer);

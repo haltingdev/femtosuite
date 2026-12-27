@@ -576,3 +576,108 @@ setup-tenant-help = You will find it in the app's overview. If you leave it empt
 setup-off = This connection is switched off. You can switch it on in the administration under “Integrations”.
 outside-setup-incomplete = Enter the client ID and the client secret.
 outside-setup-invalid = One of the values doesn't look right. Copy it once more from the provider's administration.
+
+# ---- Booking page ----
+
+booking-link = Booking page
+booking-title = Your booking page
+booking-intro = People outside can choose a free time in your calendar on this page, and they don't need an account for it. They only see which times are free, and never what you have planned otherwise.
+booking-saved = Your booking page has been saved.
+booking-enabled = The page is open to everyone who has the address
+booking-url = Address of your booking page
+booking-open = Open the page
+booking-no-mailbox = No mailbox has been chosen for invitations yet, so visitors don't get a confirmation by mail. They see their appointment on a page instead, and an admin can choose a mailbox in the calendar settings.
+booking-slug = End of the address
+booking-slug-help = The page is then found at { $base } followed by this text. You can use small letters, digits and hyphens. Once you change it, the old address no longer works.
+booking-what = What can be booked
+booking-what-help = This is the heading of the page, and together with the visitor's name it becomes the title of the event.
+booking-text = Description
+booking-text-help = You can use this to say what the conversation is about and what visitors should prepare for it.
+booking-where = Place or meeting link
+booking-where-help = Visitors only learn this once they have booked, in the confirmation and on the page of their appointment.
+booking-length = Length
+booking-buffer = Break before and after
+booking-notice = Notice of at least
+booking-ahead = Bookable for the next
+booking-none = None
+booking-minutes = { $count ->
+    [one] { $count } minute
+   *[other] { $count } minutes
+}
+booking-hours = { $count ->
+    [one] { $count } hour
+   *[other] { $count } hours
+}
+booking-days = { $count ->
+    [one] { $count } day
+   *[other] { $count } days
+}
+booking-when = Hours
+booking-starts = { $day }, from
+booking-ends = { $day }, until
+booking-when-help = The times are for the time zone { $zone }. Days without times can't be booked, and neither can days on which tiny-time knows you to be away or a public holiday. If you want to keep your lunch break free, add it to your calendar as a repeating event.
+booking-contact = Add visitors to tiny-crm as contacts
+booking-contact-help = If there is already a contact with the address, the event is only linked with it and the contact stays as it is.
+booking-contact-note = Booked an appointment on a booking page on { $date }.
+booking-slug-invalid = The end of the address needs { $min } to { $max } characters. Small letters, digits and hyphens are possible, but no hyphen at the beginning or the end.
+booking-slug-taken = Someone else's booking page already has this address.
+booking-title-required = Please say what can be booked.
+booking-text-too-long = This text can have at most { $max } characters.
+booking-choice-invalid = { $value } isn't one of the values to choose from.
+booking-hours-invalid = Each day needs a beginning and an end, with room for at least one appointment of { $minutes } minutes in between.
+booking-hours-required = The page needs hours on at least one day before it can be opened.
+field-booked-by = Booked by
+field-booked-with = Appointment with
+
+book-choose = Choose a time
+book-later = Later days
+book-first = Back to the first days
+book-nothing = There are no free times at the moment.
+book-zone = Show times
+book-zone-own = Your device is set to another time zone.
+book-other = Choose another time
+book-name = Your name
+book-email = Your email address
+book-email-help = The confirmation and any changes to the appointment go to this address.
+book-message = Message (optional)
+book-website = Please leave this field empty
+book-data = We use your details for this appointment. { $name } sees them, and so do the people who look after the contacts here.
+book-privacy = Privacy policy
+book-submit = Book the appointment
+
+booking-name-required = Please enter your name.
+booking-name-invalid = Please enter just your name, without web or email addresses and with at most { $max } characters.
+booking-email-invalid = This email address isn't valid.
+booking-message-too-long = The message can have at most { $max } characters.
+booking-taken = This time is no longer free. Please choose another one.
+booking-page-full = No more appointments can be booked here today. Please try again tomorrow.
+booking-too-many = There are already { $max } upcoming appointments for this email address. You can book another one once one of them is over.
+booking-cancelled = This appointment has been cancelled, and its time may have been given to someone else. Please book a new one.
+booking-closed = Book an appointment
+booking-not-there = There is no booking page at this address. Perhaps it has been closed, or a character is missing in the address.
+booking-unavailable = Appointments can't be booked at the moment. Please try again in a few minutes.
+booking-too-often = There were too many requests from your connection. Please try again a little later.
+booking-refused = The booking couldn't be accepted. Please open the page again and choose a time.
+
+booked-open = The time of your appointment has changed. Please let us know whether the new one suits you.
+booked-accepted = Your appointment is booked.
+booked-maybe = You may come to this appointment. The time is reserved for you.
+booked-declined = You cancelled this appointment.
+booked-again = Book a new appointment
+booked-thanks = Thank you, your appointment is booked. Please keep the address of this page, since you can cancel the appointment here.
+booked-thanks-mail = Thank you, your appointment is booked. We are sending you a confirmation by mail.
+booked-cancel = Cancel the appointment
+booked-cancel-note = The time is then free for others, so you can't take this back.
+booked-cancel-now = Cancel now
+
+mail-subject-booked = Appointment: { $title }
+mail-out-booked = Your appointment with { $name } is booked.
+mail-out-booked-link = You can look at the appointment and cancel it on this page, for which you don't need an account:
+mail-subject-new-booking = New appointment: { $title }
+mail-booked-text = { $name } booked an appointment on your booking page.
+mail-booked-message = Message:
+
+settings-booking = Booking pages
+settings-privacy = Address of the privacy policy
+settings-privacy-help = Members can open a booking page, where people outside leave their name and email address. The page links to your privacy policy if you enter its address here.
+settings-privacy-invalid = The address of the privacy policy has to begin with https:// or http:// and can't contain spaces.

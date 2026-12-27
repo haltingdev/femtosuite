@@ -58,6 +58,9 @@
         <p class="help">{{ tr.t("invitation-event-help") }}</p>
       </dd></div>
       {% endif %}
+      {% if let Some(b) = booking %}
+      <div><dt>{{ tr.t("field-booked-by") }}</dt><dd>{{ b.name }}, <a href="mailto:{{ b.email }}">{{ b.email }}</a>{% if !b.message.is_empty() %}<p class="cal-notes">{{ b.message }}</p>{% endif %}</dd></div>
+      {% endif %}
       {% if !guests.is_empty() || may_invite %}
       <div id="guests"><dt>{{ tr.t("field-guests") }}</dt><dd>
         {% if !guests.is_empty() %}

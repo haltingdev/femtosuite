@@ -38,6 +38,8 @@ struct View {
     dates: Vec<DateChoice>,
     /// What was answered for the date that is chosen, in a sentence.
     date_state: String,
+    /// They booked it themselves.
+    booked: bool,
 }
 
 struct DateChoice {
@@ -46,7 +48,7 @@ struct DateChoice {
     selected: bool,
 }
 
-/// `for_whom` starts the message key: `invitation` or `public`.
+/// `for_whom` starts the message key: `invitation`, `public` or `booked`.
 /// `chosen`: the date to answer for.
 fn view(tr: &Tr, zone: &TimeZone, i: Invitation, for_whom: &str, chosen: &str) -> AppResult<View> {
     let local = |t: &str| t.parse::<Timestamp>().map(|t| zone.to_datetime(t)).map_err(|e| AppError::Internal(e.into()));
@@ -88,6 +90,7 @@ fn view(tr: &Tr, zone: &TimeZone, i: Invitation, for_whom: &str, chosen: &str) -
         event_id: i.event_id,
         dates,
         date_state,
+        booked: for_whom == "booked",
     })
 }
 
@@ -177,8 +180,10 @@ struct PublicTemplate {
     token: String,
     zone: String,
     over: bool,
-    /// Right after an answer.
-    thanks: bool,
+    /// Right after an answer, in a sentence.
+    thanks: String,
+    /// Where to book another time after cancelling; empty if nowhere.
+    again: String,
 }
 
 /// The address is a secret: it stays out of caches, search engines and
@@ -204,10 +209,20 @@ pub async fn public(
     let found = invitations::by_token(&state, &token).await?;
     let all_day = found.invitation.event.time.all_day;
     let zone = found.zone;
-    let i = view(&tr, &zone, found.invitation, "public", &q.occurrence)?;
+    let again = found.again.unwrap_or_default();
+    let mut i = view(&tr, &zone, found.invitation, if found.booked.is_some() { "booked" } else { "public" }, &q.occurrence)?;
+    if found.booked.is_some() {
+        // An appointment is kept or cancelled, and nothing in between.
+        i.dates.clear();
+    }
     let name = zone.iana_name().filter(|_| !all_day).unwrap_or_default().to_string();
-    let thanks = !q.done.is_empty() && (i.answer != ANSWER_OPEN || !i.date_state.is_empty());
-    Ok((PRIVATE, HtmlTemplate(PublicTemplate { tr, i, token, zone: name, over: found.over, thanks })).into_response())
+    let thanks = match (found.booked, i.answer.as_str()) {
+        _ if q.done.is_empty() || (i.answer == ANSWER_OPEN && i.date_state.is_empty()) => String::new(),
+        (Some(true), ANSWER_ACCEPTED) => tr.t("booked-thanks-mail"),
+        (Some(false), ANSWER_ACCEPTED) => tr.t("booked-thanks"),
+        _ => tr.t("public-thanks"),
+    };
+    Ok((PRIVATE, HtmlTemplate(PublicTemplate { tr, i, token, zone: name, over: found.over, thanks, again })).into_response())
 }
 
 pub async fn answer_public(State(state): State<AppState>, Path(token): Path<String>, Form(form): Form<AnswerForm>) -> AppResult<Response> {
@@ -237,9 +252,11 @@ struct SettingsTemplate {
     tr: Tr,
     current: &'static str,
     mailboxes: Vec<Mailbox>,
+    privacy_url: String,
     /// tiny-crm doesn't answer, so the mailboxes aren't known.
     crm_down: bool,
     saved: bool,
+    error: String,
     /// Those switched on, to be set up here.
     providers: Vec<&'static str>,
 }
@@ -255,11 +272,18 @@ pub async fn settings(
     Query(q): Query<PublicQuery>,
 ) -> AppResult<Response> {
     admin(&c)?;
-    let tr = tr(&headers);
+    settings_page(&state, &headers, !q.done.is_empty(), None).await
+}
+
+/// `wrong`: an address that wasn't saved, and why.
+async fn settings_page(state: &AppState, headers: &HeaderMap, saved: bool, wrong: Option<(String, String)>) -> AppResult<Response> {
+    let tr = tr(headers);
     let mut conn = state.pool.acquire().await?;
     let chosen = db::send_mailbox(&mut conn).await?;
+    let known = db::privacy_url(&mut conn).await?;
     drop(conn);
-    let senders = match invitations::crm(&state) {
+    let (privacy_url, error) = wrong.unwrap_or((known, String::new()));
+    let senders = match invitations::crm(state) {
         Some(crm) => crm.mail_senders().await.ok(),
         None => None,
     };
@@ -275,8 +299,9 @@ pub async fn settings(
     if let Some(id) = chosen.filter(|id| !mailboxes.iter().any(|m| m.id == *id)) {
         mailboxes.push(Mailbox { id, label: tr.t_var("settings-mailbox-unknown", "id", id), selected: true });
     }
-    Ok(HtmlTemplate(SettingsTemplate { tr, current: "settings", mailboxes, crm_down, saved: !q.done.is_empty(), providers })
-        .into_response())
+    let status = form_status(&error);
+    let page = SettingsTemplate { tr, current: "settings", mailboxes, privacy_url, crm_down, saved, error, providers };
+    Ok((status, HtmlTemplate(page)).into_response())
 }
 
 #[derive(Default, Deserialize)]
@@ -294,4 +319,29 @@ pub async fn save_settings(State(state): State<AppState>, c: CallerExt, Form(for
     db::set_send_mailbox(&state.pool, mailbox).await?;
     tracing::info!(target: "audit", log = "audit", event = "calendar.settings_changed", send_mailbox_id = ?mailbox, by = %by);
     Ok((StatusCode::SEE_OTHER, [(header::LOCATION, "/settings?done=1")]).into_response())
+}
+
+#[derive(Default, Deserialize)]
+#[serde(default)]
+pub struct PrivacyForm {
+    privacy_url: String,
+}
+
+/// Where booking pages say what becomes of the data (ADR 96).
+pub async fn save_privacy(
+    State(state): State<AppState>,
+    c: CallerExt,
+    headers: HeaderMap,
+    Form(form): Form<PrivacyForm>,
+) -> AppResult<Response> {
+    let by = admin(&c)?.label();
+    let url = form.privacy_url.trim().to_string();
+    let web = ["https://", "http://"].iter().any(|s| url.strip_prefix(s).is_some_and(|rest| !rest.is_empty()));
+    if !url.is_empty() && (!web || url.len() > MAX_LOCATION || url.contains(|c: char| c.is_whitespace() || c.is_control())) {
+        let error = tr(&headers).t("settings-privacy-invalid");
+        return settings_page(&state, &headers, false, Some((url, error))).await;
+    }
+    db::set_privacy_url(&state.pool, &url).await?;
+    tracing::info!(target: "audit", log = "audit", event = "calendar.settings_changed", privacy_url = %url, by = %by);
+    Ok(Redirect::to("/settings?done=1").into_response())
 }

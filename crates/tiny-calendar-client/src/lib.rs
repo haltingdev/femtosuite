@@ -203,6 +203,16 @@ impl TinyCalendarClient {
         self.send::<Option<()>>(self.http.delete(self.url(&format!("/api/v1/outside/{id}")))).await.map(|_| ())
     }
 
+    // ---- Booking page ----
+
+    pub async fn booking_page(&self) -> Result<BookingPage, ApiError> {
+        self.send(self.http.get(self.url("/api/v1/booking-page"))).await
+    }
+
+    pub async fn save_booking_page(&self, page: &BookingPage) -> Result<BookingPage, ApiError> {
+        self.send(self.http.put(self.url("/api/v1/booking-page")).json(page)).await
+    }
+
     // ---- Links with records of other apps ----
 
     /// Link an event with a contact, a deal or a project.

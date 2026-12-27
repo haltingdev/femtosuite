@@ -3,7 +3,7 @@
   <div><dt>{{ tr.t("field-when") }}</dt><dd>{{ i.when }}{% if !zone.is_empty() %}<br><span class="has-text-grey">{{ tr.t_var("invitation-zone", "zone", zone.to_string()) }}</span>{% endif %}</dd></div>
   {% if !i.repeat.is_empty() %}<div><dt>{{ tr.t("field-repeat") }}</dt><dd>{{ i.repeat }}</dd></div>{% endif %}
   {% if !i.location.is_empty() %}<div><dt>{{ tr.t("field-location") }}</dt><dd>{% if i.location_is_link %}<a href="{{ i.location }}" target="_blank" rel="noopener noreferrer">{{ i.location }}</a>{% else %}{{ i.location }}{% endif %}</dd></div>{% endif %}
-  <div><dt>{{ tr.t("field-invited-by") }}</dt><dd>{{ i.by }}</dd></div>
+  <div><dt>{% if i.booked %}{{ tr.t("field-booked-with") }}{% else %}{{ tr.t("field-invited-by") }}{% endif %}</dt><dd>{{ i.by }}</dd></div>
   {% if !i.notes.is_empty() %}<div><dt>{{ tr.t("field-notes") }}</dt><dd class="cal-notes">{{ i.notes }}</dd></div>{% endif %}
 </dl>
 {% endmacro %}

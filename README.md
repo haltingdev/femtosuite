@@ -26,7 +26,7 @@ Larger changes start as a plan in [docs/plans/](docs/plans/README.md)
 | **tiny-files** | folder | 3006 | Documents in folders; contents on S3 (any S3-compatible storage, RustFS locally) or a local folder, stored once per content, with a size limit and a quota (ADR 36); versions, trash, thumbnails, and attachments on any suite record (ADR 45) |
 | **tiny-time** | clock | 3004 | Time tracking: a week grid per person, a timer, entries on tiny-projects projects and tasks, weekly submission with optional approval, reports (ADR 38) |
 | **tiny-mail** | mail | 3007 | Mail domains: which DNS records a domain needs for its mail provider, what is missing, and a daily check that tells the admins when one disappears (ADR 77). Where the operator offers it, email addresses for people and the team (ADR 82). The mail program follows |
-| **tiny-calendar** | calendar | 3008 | Appointments of people and teams: week and month, repeating events, sharing by calendar and group, import of `.ics` files, due dates and absences from the other apps, addresses to subscribe to, phones in sync, invitations and free times, calendars kept elsewhere as busy time (ADR 79, 89 to 95) |
+| **tiny-calendar** | calendar | 3008 | Appointments of people and teams: week and month, repeating events, sharing by calendar and group, import of `.ics` files, due dates and absences from the other apps, addresses to subscribe to, phones in sync, invitations and free times, calendars kept elsewhere as busy time, pages where people outside book a time (ADR 79, 89 to 96) |
 | **tiny-books** | archive | 3009 | Bookkeeping, so far receipts and suppliers' invoices: handed in as a photo, PDF or e-invoice, read or typed in beside the original, checked by a person, handed over to the tax adviser by the month; members see their own (ADR 85) |
 | **tiny-auth** | lock | 3003 | Stack auth (ADR 17): magic links + 6-digit codes, sessions, invite-only accounts; every other app validates against it |
 
@@ -759,6 +759,7 @@ look. Web UI at `/`, REST API at `/api/v1`, MCP at `/mcp`
 | GET    | `/api/v1/team` | Everyone's pay model and balance (`time.pay.read`) |
 | GET    | `/api/v1/holidays?year=&state=` | Public holidays of a German state |
 | GET    | `/api/v1/dates?from=&to=&lang=` | For the calendar (ADR 94): public holidays in one's own state, and who is away on which day, without the reason |
+| GET    | `/api/v1/days-off/{user}?from=&to=` | For booking pages (ADR 96), with the stack secret only: the days someone is away or that are a public holiday, as dates alone |
 | GET    | `/api/v1/worktime/{user}/{2026-11}` | Working-time sheet with ArbZG warnings; `…/csv` as CSV |
 
 ## tiny-mail
@@ -817,7 +818,7 @@ MCP tools at `/mcp`: `list_mail_domains`, `check_mail_domain`,
 ## tiny-calendar
 
 Appointments of people and teams, next to the suite's own dates (ADR 79,
-89 to 95). A booking page follows ([plan](docs/plans/calendar.md)).
+89 to 96; [plan](docs/plans/calendar.md)).
 
 Everyone has a calendar of their own, of which colleagues and admins see
 only when it is taken until its owner shares more. Team calendars are
@@ -874,6 +875,16 @@ address, or with their sign-in at Google or Microsoft once an admin has
 [set that up](docs/guides/calendar-oauth.md). Their hours count as busy, and
 nothing else about them is stored (ADR 95).
 
+On `/booking` members open a page (`/book/{slug}`) where people outside
+choose a free time in their calendar without signing in (ADR 96). They set
+the hours of each weekday, the length, a break around appointments, the
+notice and how far ahead. Visitors see free times only; they get a mail
+from the mailbox above and can cancel on the page of their appointment.
+They become contacts in tiny-crm, if the page is set that way. An admin can
+enter the address of the privacy policy on `/settings`. A reverse proxy has
+to let `/book/` through and pass on the client's address in
+`X-Forwarded-For`, which the limits against abuse count by.
+
 ### REST API
 
 | Method | Path | Description |
@@ -892,6 +903,7 @@ nothing else about them is stored (ADR 95).
 | POST   | `/api/v1/events/{id}/guests` | Invite: `{"person_ids", "emails"}`; again for someone no mail reached |
 | DELETE | `/api/v1/events/{id}/guests/{guest}` | Take an invitation back |
 | GET/POST | `/api/v1/outside` | Calendars the person keeps elsewhere, whose hours count as busy / add one at a secret address: `{"name", "address"}`. `POST …/{id}/refresh` reads it now, `DELETE …/{id}` removes it. Google and Microsoft are connected on the page `/outside` |
+| GET/PUT | `/api/v1/booking-page` | The person's own booking page: `{"enabled", "slug", "title", "intro", "location", "minutes", "buffer_minutes", "notice_hours", "days_ahead", "make_contact", "hours": [{"weekday", "starts", "ends"}]}` |
 | GET    | `/api/v1/invitations` | The person's own invitations to events that aren't over |
 | GET/PUT | `/api/v1/invitations/{id}` | One of them, with the next dates of a series / answer: `{"answer": "accepted" \| "maybe" \| "declined"}`, with `"occurrence"` for one date only |
 | POST   | `/api/v1/invitations/reply` | An answer that came by mail, from tiny-crm with the stack secret |

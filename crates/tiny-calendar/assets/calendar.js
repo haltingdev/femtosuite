@@ -20,6 +20,21 @@
     input.addEventListener("focus", function () { input.select(); });
   });
 
+  // A booking page offers its times on the visitor's own clock.
+  var zones = document.querySelector("form[data-zone-form]");
+  if (zones) {
+    var own = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    var select = zones.elements.zone;
+    var known = Array.prototype.some.call(select.options, function (o) { return o.value === own; });
+    if (known && select.value !== own) {
+      var offer = zones.querySelector("[data-zone-own]");
+      var button = offer.querySelector("button");
+      button.textContent = own;
+      button.addEventListener("click", function () { select.value = own; });
+      offer.hidden = false;
+    }
+  }
+
   var form = document.querySelector("form[data-event-form]");
   if (!form) return;
   var field = form.elements;

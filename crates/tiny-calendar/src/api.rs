@@ -39,6 +39,7 @@ pub fn router() -> Router<AppState> {
         .route("/outside/{id}", delete(remove_outside))
         .route("/outside/{id}/refresh", post(refresh_outside))
         .route("/integrations/{id}", get(integration_state))
+        .route("/booking-page", get(booking_page).put(save_booking_page))
         .route("/linked", get(linked))
         .route("/search", get(search))
         .route("/trash", get(trash))
@@ -165,6 +166,18 @@ async fn remove_outside(State(state): State<AppState>, c: CallerExt, Path(id): P
 async fn integration_state(State(state): State<AppState>, Path(id): Path<String>) -> AppResult<Json<tiny_core::integrations::SetupState>> {
     let answer = crate::outside::accounts::state_of(&state, &id).await?;
     answer.map(Json).ok_or_else(|| AppError::NotFound(format!("integration {id}")))
+}
+
+// ---- Booking page ----
+
+async fn booking_page(State(state): State<AppState>, c: CallerExt) -> AppResult<Json<BookingPage>> {
+    Ok(Json(crate::booking::page_of(&state, &reader(&state, &c).await?, caller(&c)).await?))
+}
+
+async fn save_booking_page(State(state): State<AppState>, c: CallerExt, Json(input): Json<BookingPage>) -> AppResult<Json<BookingPage>> {
+    let r = reader(&state, &c).await?;
+    crate::booking::save_page(&state, &r, caller(&c), &input).await?;
+    Ok(Json(crate::booking::page_of(&state, &r, caller(&c)).await?))
 }
 
 // ---- Events ----

@@ -1,0 +1,61 @@
+{% extends "_public.html" %}
+{% block title %}{{ title }} · {{ owner }}{% endblock %}
+{% block content %}
+{% if !error.is_empty() %}<p class="notification is-danger is-light py-2 px-3" role="alert">{{ error }}</p>{% endif %}
+<section class="suite-panel suite-record">
+  <div class="suite-panel-body">
+    <h1 class="title is-4">{{ title }}</h1>
+    <p class="has-text-grey">{{ owner }}, {{ length }}</p>
+    {% if !intro.is_empty() %}<p class="cal-notes mt-3">{{ intro }}</p>{% endif %}
+  </div>
+  {% if let Some(c) = chosen %}
+  <form method="post" action="/book/{{ slug }}" class="cal-form cal-book">
+    <input type="hidden" name="at" value="{{ c.at }}">
+    <input type="hidden" name="zone" value="{{ zone }}">
+    <p><strong>{{ c.when }}</strong><br><span class="has-text-grey">{{ tr.t_var("invitation-zone", "zone", zone.as_str()) }}</span><br><a href="/book/{{ slug }}?zone={{ zone_param }}">{{ tr.t("book-other") }}</a></p>
+    <div class="field">
+      <label class="label" for="k-name">{{ tr.t("book-name") }}</label>
+      <input class="input" id="k-name" name="name" value="{{ c.name }}" required maxlength="100" autocomplete="name">
+    </div>
+    <div class="field">
+      <label class="label" for="k-email">{{ tr.t("book-email") }}</label>
+      <input class="input" type="email" id="k-email" name="email" value="{{ c.email }}" required maxlength="254" autocomplete="email" aria-describedby="k-email-help">
+      <p class="help" id="k-email-help">{{ tr.t("book-email-help") }}</p>
+    </div>
+    <div class="field">
+      <label class="label" for="k-message">{{ tr.t("book-message") }}</label>
+      <textarea class="textarea" id="k-message" name="message" rows="3" maxlength="1000">{{ c.message }}</textarea>
+    </div>
+    <div class="cal-trap" aria-hidden="true"><label for="k-website">{{ tr.t("book-website") }}</label><input id="k-website" name="website" tabindex="-1" autocomplete="off"></div>
+    <p class="help">{{ tr.t_var("book-data", "name", owner.as_str()) }}{% if !privacy_url.is_empty() %} <a href="{{ privacy_url }}" target="_blank" rel="noopener noreferrer">{{ tr.t("book-privacy") }}</a>{% endif %}</p>
+    <div><button type="submit" class="button is-link">{{ tr.t("book-submit") }}</button></div>
+  </form>
+  {% else %}
+  <div class="cal-form cal-book">
+    {% if days.is_empty() %}
+    <p>{{ tr.t("book-nothing") }}</p>
+    {% else %}
+    <form method="get" action="/book/{{ slug }}" class="field" data-zone-form>
+      {% if !from.is_empty() %}<input type="hidden" name="from" value="{{ from }}">{% endif %}
+      <label class="label" for="k-zone">{{ tr.t("field-zone") }}</label>
+      <div class="cal-feed-url">
+        <div class="select"><select id="k-zone" name="zone">{% for z in zones %}<option{% if z.as_str() == zone.as_str() %} selected{% endif %}>{{ z }}</option>{% endfor %}</select></div>
+        <button type="submit" class="button is-light">{{ tr.t("book-zone") }}</button>
+      </div>
+      <p class="help" hidden data-zone-own>{{ tr.t("book-zone-own") }} <button type="submit" class="button is-small is-light"></button></p>
+    </form>
+    <h2 class="title is-6 mb-0">{{ tr.t("book-choose") }}</h2>
+    {% for d in days %}
+    <section>
+      <h3 class="cal-book-day">{{ d.name }}</h3>
+      <ul class="cal-book-times">{% for t in d.times %}<li><a class="button" href="/book/{{ slug }}?at={{ t.at }}&amp;zone={{ zone_param }}" aria-label="{{ d.name }}, {{ t.label }}">{{ t.label }}</a></li>{% endfor %}</ul>
+    </section>
+    {% endfor %}
+    {% endif %}
+    {% if !from.is_empty() || !later.is_empty() %}
+    <p class="cal-pages">{% if !from.is_empty() %}<a class="button is-light" href="/book/{{ slug }}?zone={{ zone_param }}">{{ tr.t("book-first") }}</a> {% endif %}{% if !later.is_empty() %}<a class="button is-light" href="/book/{{ slug }}?from={{ later }}&amp;zone={{ zone_param }}">{{ tr.t("book-later") }}</a>{% endif %}</p>
+    {% endif %}
+  </div>
+  {% endif %}
+</section>
+{% endblock %}

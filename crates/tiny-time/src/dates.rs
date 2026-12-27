@@ -8,11 +8,28 @@
 
 use std::collections::HashMap;
 
-use tiny_core::dates::{DatesParams, DatesResponse, SuiteDate, ABSENCE, HOLIDAY};
+use tiny_core::dates::{DatesParams, DatesResponse, DaysOff, SuiteDate, ABSENCE, HOLIDAY};
 use tiny_core::error::{AppError, AppResult};
 
 use crate::access::Me;
 use crate::{db, holidays, pay, AppState};
+
+/// The days someone is away for all or half of, and public holidays, in one
+/// list that doesn't tell them apart.
+pub async fn days_off(state: &AppState, user: i64, params: &DatesParams) -> AppResult<DaysOff> {
+    let (from, to) = params.window()?;
+    let models = db::pay_models(&state.pool, user).await?;
+    let away = db::away(&state.pool, &from.to_string(), &to.to_string()).await?;
+    let mut days: std::collections::BTreeSet<String> = away.into_iter().filter(|a| a.0 == user).map(|a| a.1).collect();
+    for day in from.series(jiff::Span::new().days(1)).take_while(|d| *d <= to) {
+        let date = day.to_string();
+        let own_state = pay::model_on(&models, &date).map(|m| m.state.as_str()).unwrap_or("");
+        if holidays::on(day, own_state).is_some() {
+            days.insert(date);
+        }
+    }
+    Ok(DaysOff { days: days.into_iter().collect() })
+}
 
 pub async fn dates(state: &AppState, me: &Me, params: &DatesParams) -> AppResult<DatesResponse> {
     let (from, to) = params.window()?;

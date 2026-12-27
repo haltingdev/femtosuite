@@ -18,7 +18,7 @@ use std::collections::{BTreeSet, HashMap};
 
 use jiff::tz::TimeZone;
 use jiff::{SignedDuration, Timestamp};
-use sqlx::{SqliteConnection, SqlitePool};
+use sqlx::{SqliteConnection, SqliteExecutor, SqlitePool};
 use tiny_auth_client::Caller;
 use tiny_calendar_api::*;
 use tiny_core::access::Viewer;
@@ -28,7 +28,7 @@ use tiny_core::search::{self, SearchHit, SearchParams, SnippetPart};
 use tiny_ical::{Details, Moment, Series, When, Zone};
 
 use crate::convert::{ical_err, stamp, time_of};
-use crate::db::{self, CalendarRow, DateRow, EventRow, GuestRow, OutsideRow, OutsideTime};
+use crate::db::{self, BookingRow, CalendarRow, DateRow, EventRow, GuestRow, OutsideRow, OutsideTime};
 use crate::i18n::validation_err;
 
 /// What someone may do with a calendar; each includes the ones before.
@@ -402,7 +402,7 @@ impl Reader {
                     return Err(validation_err(ValidationError::new("entries-too-many").arg("max", MAX_ENTRIES.to_string())));
                 }
             }
-            for (name, (start, end), all_day) in self.taken_outside(c, (from, to), zone).await? {
+            for (name, (start, end), all_day) in self.taken_outside(&self.pool, c, (from, to), zone).await? {
                 let outside = (c.owner_id == self.person).then_some(name);
                 let busy = BusyEntry { calendar_id: c.id, all_day, starts_at: stamp(start), ends_at: stamp(end), outside };
                 found.push((start, Entry::Busy(busy)));
@@ -456,6 +456,7 @@ impl Reader {
     /// these hours too, but not the name.
     async fn taken_outside(
         &self,
+        conn: impl SqliteExecutor<'_>,
         c: &CalendarRow,
         (from, to): (Timestamp, Timestamp),
         zone: &TimeZone,
@@ -464,7 +465,7 @@ impl Reader {
         let day = SignedDuration::from_hours(24);
         let (first, last) = (stamp(from.saturating_sub(day).unwrap_or(from)), stamp(to.saturating_add(day).unwrap_or(to)));
         let mut found = Vec::new();
-        for (kind, name, time) in db::outside_times(&self.pool, owner, &first, &last).await? {
+        for (kind, name, time) in db::outside_times(conn, owner, &first, &last).await? {
             if !crate::outside::is_on(&kind) {
                 continue;
             }
@@ -475,6 +476,45 @@ impl Reader {
             }
         }
         Ok(found)
+    }
+
+    /// When this person is taken in their own calendar, for their booking
+    /// page: hours and nothing else. Whole days are by their own clock.
+    /// Within a transaction, so that nobody takes a time in between.
+    pub async fn own_taken(
+        &self,
+        tx: &mut SqliteConnection,
+        (from, to): (Timestamp, Timestamp),
+        zone: &TimeZone,
+    ) -> AppResult<Vec<(Timestamp, Timestamp)>> {
+        let own = self.own_calendar().ok_or_else(calendar_not_found)?;
+        let c = self.calendars.iter().find(|c| c.id == own).ok_or_else(calendar_not_found)?;
+        let day = SignedDuration::from_hours(24);
+        let (first, last) = (stamp(from.saturating_sub(day).unwrap_or(from)), stamp(to.saturating_add(day).unwrap_or(to)));
+        let cancelled = db::cancelled_bookings(tx, own).await?;
+        let mut taken = Vec::new();
+        for row in db::events_between(&mut *tx, own, &first, &last).await? {
+            if cancelled.contains(&row.id) {
+                continue;
+            }
+            let mut add = || -> tiny_ical::Result<()> {
+                for o in Series::parse(&row.source)?.occurrences(from, to, zone)?.into_iter().filter(|o| o.details.busy) {
+                    taken.push(o.when.instants(zone)?);
+                }
+                Ok(())
+            };
+            if let Err(e) = add() {
+                tracing::error!(event_id = row.id, "an event doesn't count for the booking page: {e}");
+            }
+        }
+        taken.extend(self.taken_outside(&mut *tx, c, (from, to), zone).await?.into_iter().map(|(_, time, _)| time));
+        Ok(taken)
+    }
+
+    /// What someone outside wrote when they booked an event. Only for one
+    /// from [`Reader::event`].
+    pub async fn booking(&self, event: i64) -> AppResult<Option<BookingRow>> {
+        Ok(db::booking_of(&self.pool, event).await?)
     }
 
     /// The calendars this person keeps elsewhere.
@@ -527,8 +567,12 @@ impl Reader {
         // Its owner has these where they come from. Sending them back could
         // go round in circles.
         if c.owner_id != self.person {
-            taken
-                .extend(self.taken_outside(c, (from, to), zone).await?.into_iter().map(|(_, (start, end), all_day)| (start, end, all_day)));
+            taken.extend(
+                self.taken_outside(&self.pool, c, (from, to), zone)
+                    .await?
+                    .into_iter()
+                    .map(|(_, (start, end), all_day)| (start, end, all_day)),
+            );
         }
         for (start, end, all_day) in taken {
             series.push(taken_time(calendar, busy, (start, end, all_day), zone).map_err(ical_err)?);
@@ -814,6 +858,8 @@ mod tests {
             "db::guest_by_token(",
             "db::outside_times(",
             "db::list_outside(",
+            "db::booking_of(",
+            "db::cancelled_bookings(",
             "search::search(",
         ];
         let files = |dir: &str| -> Vec<_> { std::fs::read_dir(dir).unwrap().flatten().map(|f| f.path()).filter(|f| f.is_file()).collect() };

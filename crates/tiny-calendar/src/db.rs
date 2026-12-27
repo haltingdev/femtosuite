@@ -1,7 +1,7 @@
 //! SQL for tiny-calendar's database. Reads of calendars and events are
 //! for `access::Reader` only, which knows what the caller may see.
 
-use sqlx::{FromRow, SqliteConnection, SqlitePool};
+use sqlx::{FromRow, SqliteConnection, SqliteExecutor, SqlitePool};
 use tiny_calendar_api::Record;
 
 #[derive(Debug, Clone, FromRow)]
@@ -111,7 +111,7 @@ pub async fn set_calendar_deleted(tx: &mut SqliteConnection, id: i64, at: Option
 const EVENT: &str = "SELECT id, calendar_id, uid, source, etag, title, starts_at, private, created_by, updated_at, deleted_at FROM events";
 
 /// Events of a calendar that may have occurrences in the window.
-pub async fn events_between(pool: &SqlitePool, calendar: i64, from: &str, to: &str) -> Result<Vec<EventRow>, sqlx::Error> {
+pub async fn events_between(pool: impl SqliteExecutor<'_>, calendar: i64, from: &str, to: &str) -> Result<Vec<EventRow>, sqlx::Error> {
     sqlx::query_as(sqlx::AssertSqlSafe(format!(
         "{EVENT} WHERE calendar_id = ?1 AND deleted_at IS NULL AND starts_at < ?3 AND (ends_at IS NULL OR ends_at >= ?2)"
     )))
@@ -582,10 +582,12 @@ pub struct GuestRow {
     /// Their calendar has the event but for the dates they declined, or
     /// else only the dates they accepted.
     pub whole: bool,
+    /// They booked it themselves.
+    pub booked: bool,
 }
 
 const GUEST: &str = "SELECT g.id, g.event_id, g.person_id, g.email, g.name, g.answer, g.answered_at, g.asked_seq, g.invited_by, g.copy_id,
-    g.token, g.pending, g.tries, g.mailed_at, g.failed, g.tell, g.removed, g.whole FROM event_guests g";
+    g.token, g.pending, g.tries, g.mailed_at, g.failed, g.tell, g.removed, g.whole, g.booked FROM event_guests g";
 
 /// A new guest. `pending`: whether a mail goes out.
 pub struct NewGuest<'a> {
@@ -597,6 +599,7 @@ pub struct NewGuest<'a> {
     pub invited_by: i64,
     pub pending: bool,
     pub whole: bool,
+    pub booked: bool,
 }
 
 /// Those no longer invited included, as long as they wait for their mail.
@@ -639,8 +642,8 @@ pub async fn invitations_of(tx: &mut SqliteConnection, person: i64) -> Result<Ve
 /// Nothing happens if they are invited already.
 pub async fn insert_guest(tx: &mut SqliteConnection, g: &NewGuest<'_>, now: &str) -> Result<Option<i64>, sqlx::Error> {
     sqlx::query_scalar(
-        "INSERT INTO event_guests (event_id, person_id, email, token, answer, invited_by, created_at, pending, next_at, asked_seq, whole)
-         SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, CASE WHEN ?8 THEN 'invite' END, ?7, invite_seq, ?9 FROM events WHERE id = ?1
+        "INSERT INTO event_guests (event_id, person_id, email, token, answer, invited_by, created_at, pending, next_at, asked_seq, whole, booked)
+         SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, CASE WHEN ?8 THEN 'invite' END, ?7, invite_seq, ?9, ?10 FROM events WHERE id = ?1
          ON CONFLICT DO NOTHING RETURNING id",
     )
     .bind(g.event)
@@ -652,6 +655,7 @@ pub async fn insert_guest(tx: &mut SqliteConnection, g: &NewGuest<'_>, now: &str
     .bind(now)
     .bind(g.pending)
     .bind(g.whole)
+    .bind(g.booked)
     .fetch_optional(tx)
     .await
 }
@@ -993,7 +997,7 @@ pub async fn outside_due(pool: &SqlitePool, now: &str, limit: i64) -> Result<Vec
 /// What a person's outside calendars take in a window: the kind and name
 /// of the calendar with each.
 pub async fn outside_times(
-    pool: &SqlitePool,
+    pool: impl SqliteExecutor<'_>,
     person: i64,
     first: &str,
     last: &str,
@@ -1127,4 +1131,191 @@ pub async fn sealed(pool: &SqlitePool) -> Result<Vec<(String, String)>, sqlx::Er
     )
     .fetch_all(pool)
     .await
+}
+
+// ---- Booking pages (ADR 96) ----
+
+#[derive(Debug, Clone, FromRow)]
+pub struct BookingPageRow {
+    pub person_id: i64,
+    pub slug: String,
+    pub enabled: bool,
+    pub title: String,
+    pub intro: String,
+    pub location: String,
+    pub minutes: i64,
+    pub buffer_minutes: i64,
+    pub notice_hours: i64,
+    pub days_ahead: i64,
+    pub make_contact: bool,
+}
+
+const BOOKING_PAGE: &str = "SELECT person_id, slug, enabled, title, intro, location, minutes, buffer_minutes, notice_hours, days_ahead,
+    make_contact FROM booking_pages";
+
+pub async fn booking_page_of(tx: &mut SqliteConnection, person: i64) -> Result<Option<BookingPageRow>, sqlx::Error> {
+    sqlx::query_as(sqlx::AssertSqlSafe(format!("{BOOKING_PAGE} WHERE person_id = ?1"))).bind(person).fetch_optional(tx).await
+}
+
+pub async fn open_booking_page(tx: &mut SqliteConnection, slug: &str) -> Result<Option<BookingPageRow>, sqlx::Error> {
+    sqlx::query_as(sqlx::AssertSqlSafe(format!("{BOOKING_PAGE} WHERE slug = ?1 AND enabled = 1"))).bind(slug).fetch_optional(tx).await
+}
+
+pub async fn booking_slug_taken(tx: &mut SqliteConnection, slug: &str, person: i64) -> Result<bool, sqlx::Error> {
+    sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM booking_pages WHERE slug = ?1 AND person_id <> ?2)")
+        .bind(slug)
+        .bind(person)
+        .fetch_one(tx)
+        .await
+}
+
+/// Weekday, start and end.
+pub async fn booking_hours(tx: &mut SqliteConnection, person: i64) -> Result<Vec<(i64, String, String)>, sqlx::Error> {
+    sqlx::query_as("SELECT weekday, starts, ends FROM booking_hours WHERE person_id = ?1 ORDER BY weekday").bind(person).fetch_all(tx).await
+}
+
+pub async fn set_booking_page(tx: &mut SqliteConnection, p: &BookingPageRow, hours: &[(i64, &str, &str)]) -> Result<(), sqlx::Error> {
+    sqlx::query(
+        "INSERT INTO booking_pages (person_id, slug, enabled, title, intro, location, minutes, buffer_minutes, notice_hours, days_ahead,
+         make_contact) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)
+         ON CONFLICT (person_id) DO UPDATE SET slug = excluded.slug, enabled = excluded.enabled, title = excluded.title,
+         intro = excluded.intro, location = excluded.location, minutes = excluded.minutes, buffer_minutes = excluded.buffer_minutes,
+         notice_hours = excluded.notice_hours, days_ahead = excluded.days_ahead, make_contact = excluded.make_contact",
+    )
+    .bind(p.person_id)
+    .bind(&p.slug)
+    .bind(p.enabled)
+    .bind(&p.title)
+    .bind(&p.intro)
+    .bind(&p.location)
+    .bind(p.minutes)
+    .bind(p.buffer_minutes)
+    .bind(p.notice_hours)
+    .bind(p.days_ahead)
+    .bind(p.make_contact)
+    .execute(&mut *tx)
+    .await?;
+    sqlx::query("DELETE FROM booking_hours WHERE person_id = ?1").bind(p.person_id).execute(&mut *tx).await?;
+    for (weekday, starts, ends) in hours {
+        sqlx::query("INSERT INTO booking_hours (person_id, weekday, starts, ends) VALUES (?1, ?2, ?3, ?4)")
+            .bind(p.person_id)
+            .bind(weekday)
+            .bind(starts)
+            .bind(ends)
+            .execute(&mut *tx)
+            .await?;
+    }
+    Ok(())
+}
+
+/// Events in a calendar that were booked and cancelled by who booked them,
+/// with nobody else invited: their time is free again.
+pub async fn cancelled_bookings(tx: &mut SqliteConnection, calendar: i64) -> Result<Vec<i64>, sqlx::Error> {
+    sqlx::query_scalar(
+        "SELECT e.id FROM events e JOIN event_guests g ON g.event_id = e.id WHERE e.calendar_id = ?1 AND g.booked = 1
+         AND g.answer = 'declined'
+         AND NOT EXISTS (SELECT 1 FROM event_guests o WHERE o.event_id = e.id AND o.id <> g.id AND o.removed = 0)",
+    )
+    .bind(calendar)
+    .fetch_all(tx)
+    .await
+}
+
+#[derive(Debug, Clone, FromRow)]
+pub struct BookingRow {
+    pub event_id: i64,
+    pub person_id: i64,
+    pub name: String,
+    pub email: String,
+    pub message: String,
+    pub starts_at: String,
+    pub created_at: String,
+    pub tell: bool,
+    pub contact: bool,
+    pub tries: i64,
+}
+
+const BOOKING: &str = "SELECT event_id, person_id, name, email, message, starts_at, created_at, tell, contact, tries FROM bookings";
+
+/// Due at once.
+pub async fn insert_booking(tx: &mut SqliteConnection, b: &BookingRow) -> Result<(), sqlx::Error> {
+    sqlx::query(
+        "INSERT INTO bookings (event_id, person_id, name, email, message, starts_at, created_at, tell, contact, next_at)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?7)",
+    )
+    .bind(b.event_id)
+    .bind(b.person_id)
+    .bind(&b.name)
+    .bind(&b.email)
+    .bind(&b.message)
+    .bind(&b.starts_at)
+    .bind(&b.created_at)
+    .bind(b.tell)
+    .bind(b.contact)
+    .execute(tx)
+    .await?;
+    Ok(())
+}
+
+pub async fn booking_of(pool: &SqlitePool, event: i64) -> Result<Option<BookingRow>, sqlx::Error> {
+    sqlx::query_as(sqlx::AssertSqlSafe(format!("{BOOKING} WHERE event_id = ?1"))).bind(event).fetch_optional(pool).await
+}
+
+/// How often a page was booked since, and how many appointments an address
+/// still has to come, with anyone.
+pub async fn booking_counts(
+    tx: &mut SqliteConnection,
+    person: i64,
+    since: &str,
+    email: &str,
+    now: &str,
+) -> Result<(i64, i64), sqlx::Error> {
+    sqlx::query_as(
+        "SELECT (SELECT COUNT(*) FROM bookings WHERE person_id = ?1 AND created_at > ?2),
+         (SELECT COUNT(*) FROM bookings WHERE email = ?3 AND starts_at > ?4)",
+    )
+    .bind(person)
+    .bind(since)
+    .bind(email)
+    .bind(now)
+    .fetch_one(tx)
+    .await
+}
+
+pub async fn bookings_due(pool: &SqlitePool, now: &str) -> Result<Vec<BookingRow>, sqlx::Error> {
+    sqlx::query_as(sqlx::AssertSqlSafe(format!("{BOOKING} WHERE (tell = 1 OR contact = 1) AND next_at <= ?1 ORDER BY event_id")))
+        .bind(now)
+        .fetch_all(pool)
+        .await
+}
+
+/// Takes the mail about a booking on; `false`: someone else has.
+pub async fn claim_booking_mail(pool: &SqlitePool, event: i64) -> Result<bool, sqlx::Error> {
+    let done = sqlx::query("UPDATE bookings SET tell = 0 WHERE event_id = ?1 AND tell = 1").bind(event).execute(pool).await?;
+    Ok(done.rows_affected() == 1)
+}
+
+pub async fn booking_contact_done(tx: &mut SqliteConnection, event: i64) -> Result<(), sqlx::Error> {
+    sqlx::query("UPDATE bookings SET contact = 0 WHERE event_id = ?1").bind(event).execute(tx).await?;
+    Ok(())
+}
+
+/// Tries again what is left to do.
+pub async fn retry_booking(pool: &SqlitePool, event: i64, tell: bool, next: &str) -> Result<(), sqlx::Error> {
+    sqlx::query("UPDATE bookings SET tell = MAX(tell, ?2), tries = tries + 1, next_at = ?3 WHERE event_id = ?1")
+        .bind(event)
+        .bind(tell)
+        .bind(next)
+        .execute(pool)
+        .await?;
+    Ok(())
+}
+
+pub async fn privacy_url(tx: &mut SqliteConnection) -> Result<String, sqlx::Error> {
+    sqlx::query_scalar("SELECT privacy_url FROM settings WHERE id = 1").fetch_one(tx).await
+}
+
+pub async fn set_privacy_url(pool: &SqlitePool, url: &str) -> Result<(), sqlx::Error> {
+    sqlx::query("UPDATE settings SET privacy_url = ?1 WHERE id = 1").bind(url).execute(pool).await?;
+    Ok(())
 }
