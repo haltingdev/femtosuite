@@ -303,6 +303,37 @@ async fn private_folders_on_every_read_path() {
     assert_eq!(mv(ACCOUNTS, open_file, Some(kunden)).await, 200);
     assert_eq!(w.get(OTHER, &format!("/api/v1/files/{open_file}")).await.0, 200);
 
+    // Renaming, and moving folders: members, on what they see, into what
+    // they see. A move changes who sees what is in the folder.
+    let rename = json!({"name": "neu"});
+    for (token, path, body, want) in [
+        (GUEST, format!("/api/v1/files/{fin_file}/rename"), &rename, 403),
+        (GUEST, format!("/api/v1/folders/{finanzen}/rename"), &rename, 403),
+        (GUEST, format!("/api/v1/folders/{finanzen}/move"), &json!({}), 403),
+        (OTHER, format!("/api/v1/files/{fin_file}/rename"), &rename, 404),
+        (OTHER, format!("/api/v1/folders/{finanzen}/rename"), &rename, 404),
+        (OTHER, format!("/api/v1/folders/{finanzen}/move"), &json!({"parent_id": kunden}), 404),
+        (OTHER, format!("/api/v1/folders/{kunden}/move"), &json!({"parent_id": finanzen}), 404),
+        // A hidden name is taken all the same, or the folder would hold it twice.
+        (OTHER, "/api/v1/folders".to_string(), &json!({"name": "finanzen"}), 409),
+        (ACCOUNTS, format!("/api/v1/folders/{kunden}/move"), &json!({"parent_id": finanzen}), 200),
+    ] {
+        let (s, answer) = w.post_json(token, &path, body.clone()).await;
+        assert_eq!(s, want, "{token:.4} {path} {answer}");
+    }
+    assert_eq!(w.get(OTHER, &format!("/api/v1/files/{open_file}")).await.0, 404, "private with its folder");
+    let (_, guest_page) = w.get(GUEST, &format!("/f/{finanzen}")).await;
+    assert!(!guest_page.contains("/rename\"") && !guest_page.contains("/move\""), "guests get no such forms");
+    let (s, back) = w.post_json(ACCOUNTS, &format!("/api/v1/folders/{kunden}/move"), json!({"parent_id": null})).await;
+    assert_eq!((s, &back["parent_id"]), (200, &Value::Null));
+    assert_eq!(w.get(OTHER, &format!("/api/v1/files/{open_file}")).await.0, 200);
+    // A folder keeps its own restriction wherever it goes.
+    let (s, moved) = w.post_json(ACCOUNTS, &format!("/api/v1/folders/{finanzen}/move"), json!({"parent_id": kunden})).await;
+    assert_eq!((s, &moved["group_ids"]), (200, &json!([10])));
+    assert_eq!(w.get(OTHER, &format!("/f/{finanzen}")).await.0, 404);
+    assert_eq!(w.get(ACCOUNTS, &format!("/f/{loehne}")).await.0, 404, "nor does what is in it open up");
+    assert_eq!(w.post_json(ACCOUNTS, &format!("/api/v1/folders/{finanzen}/move"), json!({})).await.0, 200);
+
     // The trash: members only, and only what they may see.
     assert_eq!(w.http.delete(format!("{}/api/v1/files/{fin_file}", w.base)).bearer_auth(GUEST).send().await.unwrap().status(), 403);
     assert_eq!(w.http.delete(format!("{}/api/v1/files/{fin_file}", w.base)).bearer_auth(OTHER).send().await.unwrap().status(), 404);
@@ -314,6 +345,36 @@ async fn private_folders_on_every_read_path() {
     assert_eq!(w.http.delete(format!("{}/api/v1/trash/{fin_file}", w.base)).bearer_auth(ACCOUNTS).send().await.unwrap().status(), 403);
     assert_eq!(w.post_json(ACCOUNTS, &format!("/api/v1/trash/{fin_file}/restore"), json!({})).await.0, 200);
     assert_eq!(ids(on_deal(ACCOUNTS).await), [open_file, fin_file], "restored with its attachments");
+
+    // Folders in the trash: members, on what they see, and never with a
+    // folder in it that is hidden from them (Löhne, from ACCOUNTS).
+    let del = |token: &'static str, path: String| {
+        let w = &w;
+        async move { w.http.delete(format!("{}/api/v1/{path}", w.base)).bearer_auth(token).send().await.unwrap().status().as_u16() }
+    };
+    assert_eq!(del(OTHER, format!("folders/{finanzen}")).await, 404);
+    assert_eq!(del(GUEST, format!("folders/{finanzen}")).await, 403);
+    assert_eq!(del(ACCOUNTS, format!("folders/{finanzen}")).await, 409, "holds a hidden folder");
+    let (s, page) = w.get(ACCOUNTS, &format!("/f/{finanzen}")).await;
+    assert!(s == 200 && page.contains("bilanz-geheim.txt"), "nothing happened");
+    assert_eq!(del(ADMIN, format!("folders/{finanzen}")).await, 204);
+    assert_eq!(w.get(GUEST, "/").await.0, 200, "the guest's top level without it");
+    assert_eq!(w.put_access(ADMIN, finanzen, &[]).await.0, 404, "gone until it is restored");
+    let folders_in_trash = |t| w.json(t, "/api/v1/trash/folders");
+    assert!(folders_in_trash(OTHER).await.as_array().unwrap().is_empty());
+    assert!(!w.get(OTHER, "/trash").await.1.contains("Finanzen"));
+    // Counted is only what the reader may see.
+    let (admin, accounts) = (folders_in_trash(ADMIN).await, folders_in_trash(ACCOUNTS).await);
+    assert_eq!((&admin[0]["files"], &accounts[0]["files"]), (&json!(3), &json!(2)), "{admin} {accounts}");
+    assert_eq!(del(ACCOUNTS, format!("trash/folders/{finanzen}")).await, 403, "needs files.delete");
+    let restore = format!("/api/v1/trash/folders/{finanzen}/restore");
+    assert_eq!(w.post_json(OTHER, &restore, json!({})).await.0, 404);
+    assert_eq!(w.post_json(GUEST, &restore, json!({})).await.0, 403);
+    let (s, back) = w.post_json(ACCOUNTS, &restore, json!({})).await;
+    assert_eq!((s, &back["group_ids"]), (200, &json!([10])), "with its restriction");
+    assert_eq!(w.get(OTHER, &format!("/api/v1/files/{fin_file}")).await.0, 404);
+    assert_eq!(w.get(ACCOUNTS, &format!("/api/v1/files/{pay_file}")).await.0, 404);
+    assert_eq!(w.get(ADMIN, &format!("/api/v1/files/{pay_file}")).await.0, 200);
 
     // Lifting the restriction opens the folder again.
     assert_eq!(w.put_access(ADMIN, finanzen, &[]).await.0, 200);

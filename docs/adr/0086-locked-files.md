@@ -38,5 +38,6 @@ with its own quota and backup.
 - Someone with access to the server can still change the database or the
   storage. The lock guards against mistakes and against people using the
   app, not against its operator.
-- Anything that changes many files at once, such as trashing a folder,
-  has to expect a locked one among them.
+- A folder that holds a locked file can't be trashed. Folder sync
+  ([ADR 84](0084-folder-sync.md)) answers 409 to the same things the
+  pages refuse; a renamed file stays the same file.

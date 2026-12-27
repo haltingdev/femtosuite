@@ -8,7 +8,7 @@ use axum::response::{Html, IntoResponse, Redirect, Response};
 use axum::routing::{get, post};
 use axum::Router;
 use serde::Deserialize;
-use tiny_core::error::AppResult;
+use tiny_core::error::{AppError, AppResult};
 use tiny_core::fmt::Fmt;
 use tiny_core::i18n::Tr;
 use tiny_files_api::*;
@@ -26,6 +26,8 @@ pub fn router(limits: &crate::Limits) -> Router<AppState> {
         .route("/f/{id}", get(folder))
         .route("/f/{id}/delete", post(delete_folder))
         .route("/f/{id}/access", post(set_access))
+        .route("/f/{id}/rename", post(rename_folder))
+        .route("/f/{id}/move", post(move_folder))
         .route("/upload", post(upload).layer(uploads))
         .route("/folders", post(create_folder))
         .route("/d/{id}", get(open_file))
@@ -34,15 +36,19 @@ pub fn router(limits: &crate::Limits) -> Router<AppState> {
         .route("/files/{id}", get(file_page))
         .route("/files/{id}/delete", post(delete_file))
         .route("/files/{id}/move", post(move_file))
+        .route("/files/{id}/rename", post(rename_file))
         .route("/files/{id}/versions", post(upload_version).layer(uploads))
         .route("/files/{id}/versions/{number}/restore", post(restore_version))
         .route("/trash", get(trash_page))
         .route("/trash/{id}/restore", post(restore_file))
         .route("/trash/{id}/purge", post(purge_file))
+        .route("/trash/folders/{id}/restore", post(restore_folder))
+        .route("/trash/folders/{id}/purge", post(purge_folder))
         .route("/attach/upload", post(attach_upload).layer(uploads))
         .route("/attach/{id}/detach", post(attach_detach))
         .route("/attach/{id}/attach", post(attach_existing))
         .route("/attach/pick", get(attach_pick))
+        .route("/sync", get(sync_page))
         .route("/search", get(search_page))
         .route("/static/files.js", get(files_js))
 }
@@ -66,6 +72,7 @@ pub(crate) struct Crumb {
 }
 
 pub(crate) struct FolderRow {
+    pub id: i64,
     pub name: String,
     pub path: String,
     /// Names of the groups this folder is restricted to ("" = open).
@@ -85,6 +92,8 @@ pub(crate) struct FileRow {
     pub size: String,
     pub by: String,
     pub at: String,
+    /// When the content was last changed.
+    pub modified: String,
     /// `image`, `pdf`, `text` or `file`: the icon and whether it opens in the browser.
     pub kind: &'static str,
     /// Has a thumbnail (`/t/{id}`).
@@ -101,6 +110,7 @@ fn file_row(f: &FileMeta, tr: &Tr, fmt: &Fmt) -> FileRow {
         size: human_size(f.size, tr.locale()),
         by: f.uploaded_by.clone(),
         at: fmt.datetime(&f.created_at),
+        modified: fmt.datetime(&f.modified_at),
         kind: kind_of(&f.content_type),
         thumb: crate::thumb::supported(&f.content_type),
         version: f.version,
@@ -117,9 +127,15 @@ pub(crate) struct ListingTemplate {
     pub crumbs: Vec<Crumb>,
     pub folders: Vec<FolderRow>,
     pub files: Vec<FileRow>,
-    /// May move files to the trash (members, not guests).
+    /// May move files and folders to the trash (members, not guests).
     pub can_delete: bool,
     pub error: String,
+    /// Uploads that got a number because their name was in use.
+    pub notice: String,
+    /// The form to rename and move this folder (a folder, a member).
+    pub show_place: bool,
+    /// Where this folder can go: every folder but itself and those in it.
+    pub move_options: Vec<MoveOption>,
     /// "1.2 MB of 10.0 GB used" or "1.2 MB used".
     pub usage: String,
     pub has_quota: bool,
@@ -130,6 +146,8 @@ pub(crate) struct ListingTemplate {
     pub max_upload: String,
     /// The caller is a guest: no usage meter, no access settings.
     pub is_guest: bool,
+    /// Link to the page about folder sync.
+    pub can_sync: bool,
     /// New folders here (not at a guest's top level).
     pub can_write: bool,
     /// Uploads here: `can_write`, and for a guest only when the
@@ -226,6 +244,11 @@ async fn render_listing(
         .as_ref()
         .map(|d| d.iter().map(|g| GroupOption { id: g.id, name: g.name.clone(), checked: own.contains(&g.id) }).collect())
         .unwrap_or_default();
+    let is_member = api::require_member(c).is_ok();
+    let move_options = match &l.folder {
+        Some(f) if is_member => folder_options(state, reader, Some(f.parent_id), Some(f.id), &tr).await?,
+        _ => Vec::new(),
+    };
     let mut crumbs = vec![Crumb { name: tr.t("nav-files"), path: "/".into() }];
     crumbs.extend(l.ancestors.iter().map(|f| Crumb { name: f.name.clone(), path: format!("/f/{}", f.id) }));
     let usage = api::current_usage(state).await?;
@@ -252,17 +275,21 @@ async fn render_listing(
         folders: l
             .folders
             .iter()
-            .map(|f| FolderRow { name: f.name.clone(), path: format!("/f/{}", f.id), restricted_to: names(&f.group_ids) })
+            .map(|f| FolderRow { id: f.id, name: f.name.clone(), path: format!("/f/{}", f.id), restricted_to: names(&f.group_ids) })
             .collect(),
         files: l.files.iter().map(|f| file_row(f, &tr, &fmt)).collect(),
-        can_delete: api::require_member(c).is_ok(),
+        can_delete: is_member,
         error,
+        notice: String::new(),
+        show_place: folder_id.is_some() && is_member,
+        move_options,
         usage: usage_text,
         has_quota: usage_percent.is_some(),
         usage_percent: usage_percent.unwrap_or(0),
         usage_full: usage_percent.is_some_and(|p| p >= 90),
         max_upload: human_size(usage.max_file_bytes, tr.locale()),
         is_guest,
+        can_sync: may_sync(state, c),
         can_write: tree.visible(&reader.viewer, folder_id),
         can_upload: tree.visible(&reader.viewer, folder_id) && service::may_upload(state, reader),
         restricted_to: names(&own),
@@ -279,9 +306,54 @@ fn db_folder_name(l: &Listing, id: i64) -> String {
     l.ancestors.iter().chain(l.folder.iter()).find(|f| f.id == id).map(|f| f.name.clone()).unwrap_or_else(|| format!("#{id}"))
 }
 
-async fn top(State(state): State<AppState>, c: CallerExt, headers: HeaderMap) -> AppResult<HtmlTemplate<ListingTemplate>> {
-    require_reader(&c)?;
-    Ok(HtmlTemplate(render_listing(&state, &c, &headers, None, String::new()).await?))
+/// `?numbered=3,4`: uploads that got a number, by id, so the page can
+/// say so after the redirect.
+#[derive(Deserialize)]
+pub(crate) struct NumberedQuery {
+    #[serde(default)]
+    numbered: String,
+    /// `1`: this folder was restored under another name.
+    #[serde(default)]
+    restored: String,
+}
+
+/// Names shown in the notice; the rest is counted.
+const NUMBERED_SHOWN: usize = 5;
+
+/// "Stored as offer (2).pdf because …", for the ids in the link that
+/// `reader` may see in this folder; empty without any.
+async fn numbered_notice(state: &AppState, c: &CallerExt, folder: Option<i64>, numbered: &str, tr: &Tr) -> String {
+    let mut names = Vec::new();
+    for id in numbered.split(',').filter_map(|id| id.parse().ok()).take(100) {
+        match api::visible_file(state, api::reader(c), id).await {
+            Ok(f) if f.folder_id == folder && !f.attachment_only => names.push(f.name),
+            _ => {}
+        }
+    }
+    if names.is_empty() {
+        return String::new();
+    }
+    let mut args = tiny_core::i18n::FluentArgs::new();
+    args.set("count", names.len() as i64);
+    args.set("more", names.len().saturating_sub(NUMBERED_SHOWN) as i64);
+    names.truncate(NUMBERED_SHOWN);
+    args.set("names", names.iter().map(|n| tr.t_var("quoted-name", "name", n.as_str())).collect::<Vec<_>>().join(", "));
+    tr.t_args("upload-numbered", Some(&args))
+}
+
+async fn show_folder(state: &AppState, c: &CallerExt, headers: &HeaderMap, id: Option<i64>, q: &NumberedQuery) -> AppResult<Response> {
+    require_reader(c)?;
+    let mut page = render_listing(state, c, headers, id, String::new()).await?;
+    page.notice = if q.restored == "1" && id.is_some() {
+        page.tr.t_var("restore-folder-numbered", "name", page.heading.as_str())
+    } else {
+        numbered_notice(state, c, id, &q.numbered, &page.tr).await
+    };
+    Ok(HtmlTemplate(page).into_response())
+}
+
+async fn top(State(state): State<AppState>, c: CallerExt, headers: HeaderMap, Query(q): Query<NumberedQuery>) -> AppResult<Response> {
+    show_folder(&state, &c, &headers, None, &q).await
 }
 
 async fn folder(
@@ -289,9 +361,9 @@ async fn folder(
     c: CallerExt,
     headers: HeaderMap,
     Path(id): Path<i64>,
-) -> AppResult<HtmlTemplate<ListingTemplate>> {
-    require_reader(&c)?;
-    Ok(HtmlTemplate(render_listing(&state, &c, &headers, Some(id), String::new()).await?))
+    Query(q): Query<NumberedQuery>,
+) -> AppResult<Response> {
+    show_folder(&state, &c, &headers, Some(id), &q).await
 }
 
 fn folder_path(id: Option<i64>) -> String {
@@ -304,8 +376,13 @@ fn folder_path(id: Option<i64>) -> String {
 /// the reason when it was refused.
 async fn upload(State(state): State<AppState>, c: CallerExt, headers: HeaderMap, form: Multipart) -> AppResult<Response> {
     require_reader(&c)?;
-    match service::receive(&state, form, api::reader(&c), &service::author(caller(&c))).await {
-        Ok(files) => Ok(Redirect::to(&folder_path(files[0].folder_id)).into_response()),
+    match service::receive_with_fields(&state, form, api::reader(&c), &service::author(caller(&c)), &mut Vec::new()).await {
+        Ok(files) => {
+            let numbered: Vec<String> = files.iter().filter(|s| s.numbered).map(|s| s.file.id.to_string()).collect();
+            let folder = folder_path(files[0].file.folder_id);
+            let to = if numbered.is_empty() { folder } else { format!("{folder}?numbered={}", numbered.join(",")) };
+            Ok(Redirect::to(&to).into_response())
+        }
         Err(e) => {
             if let service::UploadError::Store(err) = &e {
                 tracing::error!("upload failed: {err:#}");
@@ -341,30 +418,87 @@ async fn create_folder(State(state): State<AppState>, c: CallerExt, headers: Hea
     require_reader(&c)?;
     let parent_id: Option<i64> = f.parent_id.trim().parse().ok();
     let input = CreateFolder { name: f.name, parent_id };
-    if let Err(e) = input.validate() {
-        let msg = tr(&headers).t_code(e.code, &e.args);
-        let page = render_listing(&state, &c, &headers, parent_id, msg).await?;
-        return Ok((StatusCode::UNPROCESSABLE_ENTITY, HtmlTemplate(page)).into_response());
+    match service::create_folder(&state, api::reader(&c), &input, &service::author(caller(&c))).await {
+        Ok(folder) => Ok(Redirect::to(&folder_path(Some(folder.id))).into_response()),
+        Err(e) => refused_in_folder(&state, &c, &headers, parent_id, e).await,
     }
-    if !crate::access::load(&state.pool).await?.visible(&api::reader(&c).viewer, parent_id) {
-        return Err(tiny_core::error::AppError::NotFound("not found".into()));
-    }
-    let by = service::author(caller(&c));
-    let folder = db::create_folder(&state.pool, &input, &by).await.map_err(api::not_found)?;
-    tracing::info!(target: "audit", log = "audit", event = "folder.created", folder_id = folder.id, by = %by);
-    Ok(Redirect::to(&folder_path(Some(folder.id))).into_response())
 }
 
+/// The status of a refusal that the page explains; `None` for one that
+/// is an error page of its own (not found, not allowed, …).
+fn refusal(e: &AppError) -> Option<StatusCode> {
+    match e {
+        AppError::BadRequestCode { .. } => Some(StatusCode::UNPROCESSABLE_ENTITY),
+        AppError::ConflictCode { .. } => Some(StatusCode::CONFLICT),
+        _ => None,
+    }
+}
+
+/// The folder's page with the reason, in the reader's language.
+async fn refused_in_folder(
+    state: &AppState,
+    c: &CallerExt,
+    headers: &HeaderMap,
+    folder_id: Option<i64>,
+    e: AppError,
+) -> AppResult<Response> {
+    let Some(status) = refusal(&e) else {
+        return Err(e);
+    };
+    let page = render_listing(state, c, headers, folder_id, e.localized(&tr(headers))).await?;
+    Ok((status, HtmlTemplate(page)).into_response())
+}
+
+/// The same on a file's page.
+async fn refused_on_file(state: &AppState, c: &CallerExt, headers: &HeaderMap, id: i64, e: AppError) -> AppResult<Response> {
+    let Some(status) = refusal(&e) else {
+        return Err(e);
+    };
+    let page = render_file(state, c, headers, id, e.localized(&tr(headers))).await?;
+    Ok((status, HtmlTemplate(page)).into_response())
+}
+
+#[derive(Deserialize)]
+pub(crate) struct RenameForm {
+    name: String,
+}
+
+async fn rename_folder(
+    State(state): State<AppState>,
+    c: CallerExt,
+    headers: HeaderMap,
+    Path(id): Path<i64>,
+    Form(f): Form<RenameForm>,
+) -> AppResult<Response> {
+    require_reader(&c)?;
+    match service::rename_folder(&state, api::signed_in(&c)?, api::reader(&c), id, &Rename { name: f.name }).await {
+        Ok(_) => Ok(Redirect::to(&folder_path(Some(id))).into_response()),
+        Err(e) => refused_in_folder(&state, &c, &headers, Some(id), e).await,
+    }
+}
+
+async fn move_folder(
+    State(state): State<AppState>,
+    c: CallerExt,
+    headers: HeaderMap,
+    Path(id): Path<i64>,
+    Form(f): Form<MoveForm>,
+) -> AppResult<Response> {
+    require_reader(&c)?;
+    match service::move_folder(&state, api::signed_in(&c)?, api::reader(&c), id, f.folder()?).await {
+        Ok(_) => Ok(Redirect::to(&folder_path(Some(id))).into_response()),
+        Err(e) => refused_in_folder(&state, &c, &headers, Some(id), e).await,
+    }
+}
+
+/// To the trash, with everything in it; back to the folder above.
 async fn delete_folder(State(state): State<AppState>, c: CallerExt, headers: HeaderMap, Path(id): Path<i64>) -> AppResult<Response> {
     require_reader(&c)?;
     let parent = api::visible_folder(&state, api::reader(&c), id).await?.parent_id;
-    if !db::delete_folder(&state.pool, id).await.map_err(api::not_found)? {
-        let msg = tr(&headers).t("folder-not-empty");
-        let page = render_listing(&state, &c, &headers, Some(id), msg).await?;
-        return Ok((StatusCode::CONFLICT, HtmlTemplate(page)).into_response());
+    match service::trash_folder(&state, api::signed_in(&c)?, api::reader(&c), id).await {
+        Ok(()) => Ok(Redirect::to(&folder_path(parent)).into_response()),
+        Err(e) => refused_in_folder(&state, &c, &headers, Some(id), e).await,
     }
-    tracing::info!(target: "audit", log = "audit", event = "folder.deleted", folder_id = id, by = %service::author(caller(&c)));
-    Ok(Redirect::to(&folder_path(parent)).into_response())
 }
 
 /// Save who may see a folder: checkboxes `group_<id>`; none ticked
@@ -378,7 +512,7 @@ async fn set_access(
 ) -> AppResult<Response> {
     require_reader(&c)?;
     let Some(who) = caller(&c) else {
-        return Err(tiny_core::error::AppError::Unauthorized("authentication required".into()));
+        return Err(AppError::Unauthorized("authentication required".into()));
     };
     let groups: Vec<i64> = form.keys().filter_map(|k| k.strip_prefix("group_")?.parse().ok()).collect();
     match service::set_access(&state, who, id, &groups).await {
@@ -440,13 +574,26 @@ pub(crate) struct MoveOption {
 }
 
 /// Every folder `reader` may see, as "Parent / Child" paths, sorted.
-async fn folder_options(state: &AppState, reader: &crate::access::Reader, current: Option<i64>, tr: &Tr) -> AppResult<Vec<MoveOption>> {
+/// `current` is where the item is now (`Some(None)`: the top level,
+/// `None`: in no folder yet); `without` a folder to leave out together
+/// with everything in it, for moving that one.
+async fn folder_options(
+    state: &AppState,
+    reader: &crate::access::Reader,
+    current: Option<Option<i64>>,
+    without: Option<i64>,
+    tr: &Tr,
+) -> AppResult<Vec<MoveOption>> {
     let tree = crate::access::load(&state.pool).await?;
     let all = db::all_folders(&state.pool).await?;
     let by_id: std::collections::HashMap<i64, &Folder> = all.iter().map(|f| (f.id, f)).collect();
+    // `None` for `without` and the folders in it.
     let path = |mut id: i64| {
         let mut parts = Vec::new();
         while let Some(f) = by_id.get(&id) {
+            if Some(id) == without {
+                return None;
+            }
             parts.push(f.name.clone());
             match f.parent_id {
                 Some(p) if parts.len() < 64 => id = p,
@@ -454,16 +601,16 @@ async fn folder_options(state: &AppState, reader: &crate::access::Reader, curren
             }
         }
         parts.reverse();
-        parts.join(" / ")
+        Some(parts.join(" / "))
     };
     let mut out: Vec<MoveOption> = all
         .iter()
         .filter(|f| tree.visible(&reader.viewer, Some(f.id)))
-        .map(|f| MoveOption { value: f.id.to_string(), label: path(f.id), selected: current == Some(f.id) })
+        .filter_map(|f| Some(MoveOption { value: f.id.to_string(), label: path(f.id)?, selected: current == Some(Some(f.id)) }))
         .collect();
     out.sort_by_key(|o| o.label.to_lowercase());
     if tree.visible(&reader.viewer, None) {
-        out.insert(0, MoveOption { value: String::new(), label: tr.t("move-top-level"), selected: current.is_none() });
+        out.insert(0, MoveOption { value: String::new(), label: tr.t("move-top-level"), selected: current == Some(None) });
     }
     Ok(out)
 }
@@ -490,11 +637,13 @@ pub(crate) struct FileTemplate {
     /// Locked by a record's app (ADR 86).
     pub locked: bool,
     pub can_delete: bool,
-    /// Members: restore an older version, move the file.
+    /// Members: restore an older version, rename and move the file.
     pub can_restore: bool,
     /// Folders the file can be moved to, as paths ("Kunden / 2027").
     pub move_options: Vec<MoveOption>,
     pub error: String,
+    /// Restored under another name because its own was in use.
+    pub notice: String,
     pub max_upload: String,
     /// May add a version (a guest only when the operator allows it).
     pub can_upload: bool,
@@ -554,10 +703,10 @@ async fn render_file(state: &AppState, c: &CallerExt, headers: &HeaderMap, id: i
     let targets = db::targets_of(&state.pool, id).await?.iter().map(|t| TargetRow { label: t.to_string(), url: record_url(t) }).collect();
     let usage = api::current_usage(state).await?;
     // A file uploaded to a record has no folder yet: nothing is selected.
-    let current = if f.attachment_only { Some(-1) } else { f.folder_id };
+    let current = if f.attachment_only { None } else { Some(f.folder_id) };
     // A locked file (ADR 86) offers nothing that would be refused.
     let may_change = api::require_member(c).is_ok() && !f.locked;
-    let move_options = if may_change { folder_options(state, reader, current, &tr).await? } else { Vec::new() };
+    let move_options = if may_change { folder_options(state, reader, current, None, &tr).await? } else { Vec::new() };
     Ok(FileTemplate {
         move_options,
         type_label: type_words(&tr, &f.content_type, &f.name),
@@ -571,6 +720,7 @@ async fn render_file(state: &AppState, c: &CallerExt, headers: &HeaderMap, id: i
         can_restore: may_change,
         locked: f.locked,
         error,
+        notice: String::new(),
         max_upload: human_size(usage.max_file_bytes, tr.locale()),
         can_upload: service::may_upload(state, reader) && !f.locked,
         tr,
@@ -582,9 +732,14 @@ async fn file_page(
     c: CallerExt,
     headers: HeaderMap,
     Path(id): Path<i64>,
+    Query(q): Query<NumberedQuery>,
 ) -> AppResult<HtmlTemplate<FileTemplate>> {
     require_reader(&c)?;
-    Ok(HtmlTemplate(render_file(&state, &c, &headers, id, String::new()).await?))
+    let mut page = render_file(&state, &c, &headers, id, String::new()).await?;
+    if q.numbered == id.to_string() {
+        page.notice = page.tr.t_var("restore-numbered", "name", page.file.name.as_str());
+    }
+    Ok(HtmlTemplate(page))
 }
 
 async fn upload_version(
@@ -597,7 +752,7 @@ async fn upload_version(
     require_reader(&c)?;
     match service::receive_version(&state, form, api::reader(&c), id, &service::author(caller(&c))).await {
         Ok(_) => Ok(Redirect::to(&format!("/files/{id}")).into_response()),
-        Err(service::UploadError::NoSuchFile) => Err(tiny_core::error::AppError::NotFound("not found".into())),
+        Err(service::UploadError::NoSuchFile) => Err(AppError::NotFound("not found".into())),
         Err(e) => {
             if let service::UploadError::Store(err) = &e {
                 tracing::error!("upload failed: {err:#}");
@@ -619,7 +774,7 @@ async fn restore_version(
     api::require_member(&c)?;
     match service::restore_version(&state, api::reader(&c), id, number, &service::author(caller(&c))).await {
         Ok(_) => Ok(Redirect::to(&format!("/files/{id}")).into_response()),
-        Err(service::UploadError::NoSuchFile) => Err(tiny_core::error::AppError::NotFound("not found".into())),
+        Err(service::UploadError::NoSuchFile) => Err(AppError::NotFound("not found".into())),
         Err(e) => {
             let t = tr(&headers);
             let msg = t.t_code(e.code(), &api::upload_args(&state, t.locale()));
@@ -635,17 +790,42 @@ pub(crate) struct MoveForm {
     folder_id: String,
 }
 
-async fn move_file(State(state): State<AppState>, c: CallerExt, Path(id): Path<i64>, Form(f): Form<MoveForm>) -> AppResult<Response> {
+impl MoveForm {
+    /// The chosen folder; empty is the top level.
+    fn folder(&self) -> AppResult<Option<i64>> {
+        match self.folder_id.trim() {
+            "" => Ok(None),
+            v => v.parse().map(Some).map_err(|_| AppError::NotFound("folder not found".into())),
+        }
+    }
+}
+
+async fn move_file(
+    State(state): State<AppState>,
+    c: CallerExt,
+    headers: HeaderMap,
+    Path(id): Path<i64>,
+    Form(f): Form<MoveForm>,
+) -> AppResult<Response> {
     require_reader(&c)?;
-    let Some(who) = caller(&c) else {
-        return Err(tiny_core::error::AppError::Unauthorized("authentication required".into()));
-    };
-    let folder = match f.folder_id.trim() {
-        "" => None,
-        v => Some(v.parse::<i64>().map_err(|_| tiny_core::error::AppError::NotFound("folder not found".into()))?),
-    };
-    service::move_file(&state, who, api::reader(&c), id, folder).await?;
-    Ok(Redirect::to(&format!("/files/{id}")).into_response())
+    match service::move_file(&state, api::signed_in(&c)?, api::reader(&c), id, f.folder()?).await {
+        Ok(_) => Ok(Redirect::to(&format!("/files/{id}")).into_response()),
+        Err(e) => refused_on_file(&state, &c, &headers, id, e).await,
+    }
+}
+
+async fn rename_file(
+    State(state): State<AppState>,
+    c: CallerExt,
+    headers: HeaderMap,
+    Path(id): Path<i64>,
+    Form(f): Form<RenameForm>,
+) -> AppResult<Response> {
+    require_reader(&c)?;
+    match service::rename_file(&state, api::signed_in(&c)?, api::reader(&c), id, &Rename { name: f.name }).await {
+        Ok(_) => Ok(Redirect::to(&format!("/files/{id}")).into_response()),
+        Err(e) => refused_on_file(&state, &c, &headers, id, e).await,
+    }
 }
 
 // ---- Trash ----
@@ -659,10 +839,22 @@ pub(crate) struct TrashRow {
     pub kind: &'static str,
 }
 
+pub(crate) struct TrashFolderRow {
+    pub id: i64,
+    pub name: String,
+    /// How many files are in it, in words.
+    pub files: String,
+    pub size: String,
+    pub deleted: String,
+    pub purge_on: String,
+}
+
 #[derive(Template)]
 #[template(path = "trash.html")]
 pub(crate) struct TrashTemplate {
     pub tr: Tr,
+    pub folders: Vec<TrashFolderRow>,
+    pub error: String,
     pub files: Vec<TrashRow>,
     pub can_restore: bool,
     /// `files.delete`: remove for good.
@@ -670,36 +862,125 @@ pub(crate) struct TrashTemplate {
     pub days: i64,
 }
 
+// ---- Folder sync (ADR 84) ----
+
+/// Where people get DriveCraft, the app we test with. We link to it and
+/// don't ship it.
+const SYNC_APP_DOWNLOAD: &str = "https://github.com/fballiano/drivecraft/releases/latest";
+
+/// Folder sync is for signed-in members, and needs tiny-auth for the
+/// device's password.
+pub(crate) fn may_sync(state: &AppState, c: &CallerExt) -> bool {
+    state.auth.is_enabled() && api::require_member(c).is_ok()
+}
+
+#[derive(Template)]
+#[template(path = "sync.html")]
+struct SyncTemplate {
+    tr: Tr,
+    download: &'static str,
+    /// What the person enters as the server address.
+    address: String,
+    /// The person's list of devices in tiny-auth.
+    devices: String,
+    days: i64,
+}
+
+async fn sync_page(State(state): State<AppState>, c: CallerExt, headers: HeaderMap) -> AppResult<Response> {
+    api::require_member(&c)?;
+    if !may_sync(&state, &c) {
+        return Ok(StatusCode::NOT_FOUND.into_response());
+    }
+    Ok(HtmlTemplate(SyncTemplate {
+        tr: tr(&headers),
+        download: SYNC_APP_DOWNLOAD,
+        address: crate::sync::public_url(),
+        devices: format!("{}/settings#devices", state.auth.public_url()),
+        days: state.limits.trash_days,
+    })
+    .into_response())
+}
+
 async fn trash_page(State(state): State<AppState>, c: CallerExt, headers: HeaderMap) -> AppResult<HtmlTemplate<TrashTemplate>> {
     require_reader(&c)?;
-    let tr = tr(&headers);
-    let fmt = Fmt::from_headers(&headers);
-    let files = api::trash_for(&state, api::reader(&c))
+    Ok(HtmlTemplate(render_trash(&state, &c, &headers, String::new()).await?))
+}
+
+async fn render_trash(state: &AppState, c: &CallerExt, headers: &HeaderMap, error: String) -> AppResult<TrashTemplate> {
+    let tr = tr(headers);
+    let fmt = Fmt::from_headers(headers);
+    let deleted = |by: &str, at: &str| format!("{by} · {}", fmt.datetime(at));
+    let files = api::trash_for(state, api::reader(c))
         .await?
         .into_iter()
         .map(|t| TrashRow {
             id: t.file.id,
             name: t.file.name,
             size: human_size(t.file.size, tr.locale()),
-            deleted: format!("{} · {}", t.deleted_by, fmt.datetime(&t.deleted_at)),
+            deleted: deleted(&t.deleted_by, &t.deleted_at),
             purge_on: fmt.date(&t.purge_on),
             kind: kind_of(&t.file.content_type),
         })
         .collect();
-    Ok(HtmlTemplate(TrashTemplate {
+    let folders = service::trashed_folders(state, api::reader(c))
+        .await?
+        .into_iter()
+        .map(|t| TrashFolderRow {
+            id: t.folder.id,
+            name: t.folder.name,
+            files: tr.t_var("trash-folder-files", "count", t.files),
+            size: human_size(t.size, tr.locale()),
+            deleted: deleted(&t.deleted_by, &t.deleted_at),
+            purge_on: fmt.date(&t.purge_on),
+        })
+        .collect();
+    Ok(TrashTemplate {
+        folders,
         files,
-        can_restore: api::require_member(&c).is_ok(),
-        can_purge: caller(&c).is_some_and(|c| c.can("files.delete")),
+        error,
+        can_restore: api::require_member(c).is_ok(),
+        can_purge: caller(c).is_some_and(|c| c.can("files.delete")),
         days: state.limits.trash_days,
         tr,
-    }))
+    })
 }
 
-async fn restore_file(State(state): State<AppState>, c: CallerExt, Path(id): Path<i64>) -> AppResult<Response> {
+/// The trash with the reason, in the reader's language.
+async fn refused_in_trash(state: &AppState, c: &CallerExt, headers: &HeaderMap, e: AppError) -> AppResult<Response> {
+    let Some(status) = refusal(&e) else {
+        return Err(e);
+    };
+    let page = render_trash(state, c, headers, e.localized(&tr(headers))).await?;
+    Ok((status, HtmlTemplate(page)).into_response())
+}
+
+async fn restore_file(State(state): State<AppState>, c: CallerExt, headers: HeaderMap, Path(id): Path<i64>) -> AppResult<Response> {
     api::require_member(&c)?;
-    api::visible_trashed(&state, api::reader(&c), id).await?;
-    let file = service::restore(&state, id, &service::author(caller(&c))).await.map_err(api::not_found)?;
-    Ok(Redirect::to(&format!("/files/{}", file.id)).into_response())
+    let before = api::visible_trashed(&state, api::reader(&c), id).await?;
+    match service::restore(&state, id, &service::author(caller(&c))).await {
+        Ok(file) => {
+            let numbered = if file.name == before.name { String::new() } else { format!("?numbered={id}") };
+            Ok(Redirect::to(&format!("/files/{id}{numbered}")).into_response())
+        }
+        Err(e) => refused_in_trash(&state, &c, &headers, e).await,
+    }
+}
+
+async fn restore_folder(State(state): State<AppState>, c: CallerExt, headers: HeaderMap, Path(id): Path<i64>) -> AppResult<Response> {
+    require_reader(&c)?;
+    match service::restore_folder(&state, api::signed_in(&c)?, api::reader(&c), id).await {
+        Ok((_, numbered)) => Ok(Redirect::to(&format!("/f/{id}{}", if numbered { "?restored=1" } else { "" })).into_response()),
+        Err(e) => refused_in_trash(&state, &c, &headers, e).await,
+    }
+}
+
+async fn purge_folder(State(state): State<AppState>, c: CallerExt, headers: HeaderMap, Path(id): Path<i64>) -> AppResult<Response> {
+    require_reader(&c)?;
+    api::require_delete(&c)?;
+    match service::purge_folder(&state, api::reader(&c), id, &service::author(caller(&c))).await {
+        Ok(()) => Ok(Redirect::to("/trash").into_response()),
+        Err(e) => refused_in_trash(&state, &c, &headers, e).await,
+    }
 }
 
 async fn purge_file(State(state): State<AppState>, c: CallerExt, Path(id): Path<i64>) -> AppResult<Response> {
@@ -784,11 +1065,9 @@ async fn attach_detach(
     let raw = Some(f.return_to).filter(|r| !r.is_empty()).or_else(|| referer(&headers));
     let back = safe_return(raw.as_deref());
     match service::detach(&state, api::reader(&c), id, &target, &service::author(caller(&c))).await {
-        Ok(()) | Err(tiny_core::error::AppError::NotFound(_)) => Ok(Redirect::to(&back_to_record(&back, None)).into_response()),
-        Err(tiny_core::error::AppError::ConflictCode { code, .. }) => Ok(Redirect::to(&back_to_record(&back, Some(&code))).into_response()),
-        Err(tiny_core::error::AppError::Unavailable(_)) => {
-            Ok(Redirect::to(&back_to_record(&back, Some("record-unavailable"))).into_response())
-        }
+        Ok(()) | Err(AppError::NotFound(_)) => Ok(Redirect::to(&back_to_record(&back, None)).into_response()),
+        Err(AppError::ConflictCode { code, .. }) => Ok(Redirect::to(&back_to_record(&back, Some(&code))).into_response()),
+        Err(AppError::Unavailable(_)) => Ok(Redirect::to(&back_to_record(&back, Some("record-unavailable"))).into_response()),
         Err(e) => Err(e),
     }
 }

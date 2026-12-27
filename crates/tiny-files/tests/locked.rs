@@ -137,6 +137,29 @@ async fn a_locked_file_stays_as_it_is_on_every_path() {
     assert!(files.trash().await.unwrap().is_empty());
 }
 
+/// A document that was attached to a record and locked there keeps its
+/// folder out of the trash, and nothing else in it goes either.
+#[tokio::test]
+async fn a_folder_with_a_locked_file_stays() {
+    let w = World::start("folder").await;
+    let (files, stack) = (w.files(MEMBER), w.files(STACK));
+    let receipt = Target::new("books", "receipt", 7);
+    let top = files.create_folder(&CreateFolder { name: "2027".into(), parent_id: None }).await.unwrap();
+    let below = files.create_folder(&CreateFolder { name: "01".into(), parent_id: Some(top.id) }).await.unwrap();
+    files.upload(Some(top.id), "notes.txt", b"notes".to_vec()).await.unwrap();
+    let file = files.upload(Some(below.id), "invoice.txt", b"first".to_vec()).await.unwrap();
+    files.attach(file.id, &receipt).await.unwrap();
+    stack.lock(&lock(&file, &receipt)).await.unwrap();
+    assert_eq!(refused(files.delete_folder(top.id).await), (409, "file-locked".into()));
+    let live: i64 = sqlx::query_scalar(
+        "SELECT (SELECT COUNT(*) FROM files WHERE deleted_at IS NULL) + (SELECT COUNT(*) FROM folders WHERE deleted_at IS NULL)",
+    )
+    .fetch_one(&w.state.pool)
+    .await
+    .unwrap();
+    assert_eq!(live, 4);
+}
+
 #[tokio::test]
 async fn only_apps_lock_and_only_the_content_they_mean() {
     let w = World::start("who").await;

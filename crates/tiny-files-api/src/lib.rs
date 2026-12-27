@@ -61,6 +61,14 @@ pub struct FileMeta {
     /// folder, no deletion.
     #[serde(default)]
     pub locked: bool,
+    /// Hex SHA-1 of the content, for clients that compare that one.
+    /// Missing for a while on files from before it was kept.
+    #[serde(default)]
+    pub sha1: Option<String>,
+    /// When the current content was last changed, as the upload said; the
+    /// time of the upload when it didn't.
+    #[serde(default)]
+    pub modified_at: String,
 }
 
 fn first_version() -> i64 {
@@ -77,14 +85,36 @@ pub struct FileVersion {
     pub content_type: String,
     pub size: i64,
     pub sha256: String,
+    /// As in [`FileMeta`].
+    #[serde(default)]
+    pub sha1: Option<String>,
     pub uploaded_by: String,
     pub created_at: String,
+    /// As in [`FileMeta`].
+    #[serde(default)]
+    pub modified_at: String,
 }
 
 /// A file in the trash (`GET /api/v1/trash`).
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
 pub struct TrashedFile {
     pub file: FileMeta,
+    pub deleted_at: String,
+    pub deleted_by: String,
+    /// The day it is removed for good (`YYYY-MM-DD`).
+    pub purge_on: String,
+}
+
+/// A folder in the trash with what went there with it (`GET
+/// /api/v1/trash/folders`). What was deleted before the folder is not in
+/// it: files are listed on their own, but come back only after it.
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+pub struct TrashedFolder {
+    pub folder: Folder,
+    /// The files in it, at any depth, that the caller may see.
+    pub files: i64,
+    /// Their size together, in bytes.
+    pub size: i64,
     pub deleted_at: String,
     pub deleted_by: String,
     /// The day it is removed for good (`YYYY-MM-DD`).
@@ -251,6 +281,28 @@ impl CreateFolder {
 pub struct MoveFile {
     #[serde(default)]
     pub folder_id: Option<i64>,
+}
+
+/// `POST /api/v1/files/{id}/rename` and `/folders/{id}/rename`. 409
+/// (`name-taken`) when the folder already holds something with that name;
+/// upper and lower case make no difference.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema)]
+pub struct Rename {
+    pub name: String,
+}
+
+impl Rename {
+    pub fn validate(&self) -> Result<(), ValidationError> {
+        check_name(&self.name)
+    }
+}
+
+/// `POST /api/v1/folders/{id}/move`: put a folder, with everything in
+/// it, into another one (`None`: the top level).
+#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema)]
+pub struct MoveFolder {
+    #[serde(default)]
+    pub parent_id: Option<i64>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]

@@ -472,11 +472,12 @@ pub async fn remove_user(state: &AppState, user_id: i64) -> Result<(), AppError>
     Ok(())
 }
 
-/// End all of a user's sessions ("sign out everywhere").
+/// End all of a user's sessions and remove their devices ("sign out
+/// everywhere"): it is what an admin reaches for when a laptop is lost.
 pub async fn revoke_sessions(state: &AppState, user_id: i64) -> Result<u64, AppError> {
     let target = db::get_user(&state.pool, user_id).await.map_err(not_found)?;
-    let n = db::delete_sessions_for_user(&state.pool, user_id).await?;
-    tracing::info!(target: "audit", log = "audit", event = "user.sessions_revoked", user = %target.email, sessions = n);
+    let (n, devices) = db::delete_access_for_user(&state.pool, user_id).await?;
+    tracing::info!(target: "audit", log = "audit", event = "user.sessions_revoked", user = %target.email, sessions = n, devices);
     Ok(n)
 }
 

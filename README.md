@@ -200,6 +200,7 @@ cargo test --workspace
   `cargo fmt` before committing);
 - `cargo clippy`, where any warning fails the run;
 - build and `cargo test`;
+- `sync`: rclone keeps two folders in sync with tiny-files (ADR 84);
 - `deny`, `unused`: advisories, licences and sources of dependencies
   (`deny.toml`), and dependencies no code uses;
 - `licences`: the licence texts every app serves at
@@ -220,7 +221,7 @@ release can't fail CI by itself; moving to one is a deliberate change.
 
 ```bash
 scripts/ci.sh            # everything
-scripts/ci.sh compose    # one step: fmt | clippy | build | test | compose | editor
+scripts/ci.sh compose    # one step: fmt | clippy | build | test | sync | compose | editor
                          # | deny | unused | secrets | workflows | shell
 ```
 
@@ -583,13 +584,20 @@ upload only with `TINY_FILES_GUEST_UPLOADS=1` (ADR 76).
 
 **Versions, trash, thumbnails** (ADR 45): uploading on a file's page
 adds a version; the name stays and older versions stay downloadable
-(or are made current again, as a new version). A file's page also
-moves it to another folder; it then follows that folder's access.
-Deleting moves a file to the **trash** (`/trash`) for
+(or are made current again, as a new version).
+Deleting moves a file, or a folder with everything in it (ADR 81), to
+the **trash** (`/trash`) for
 `TINY_FILES_TRASH_DAYS` (default 30), where members restore it; after
 that, or on "delete for good" (`files.delete`), its blobs go once no
 version uses them. Images get a 256 px JPEG thumbnail, made on first
 view and kept next to the blob.
+
+**Names and places** (ADR 80): a name is there once per folder, for
+files and folders together and whatever the case. An upload or a file
+from the trash whose name is in use gets a number (`offer (2).pdf`);
+creating, renaming or moving something onto it is refused. Members
+rename and move a file on its page and a folder under "Rename or move",
+with everything in it; both then follow the access of the new place.
 
 **Attachments** (ADR 45): any record (`crm:contact:12`, `crm:deal:4`,
 `crm:ticket:7`, `projects:task:3`, `orders:invoice:2`, `orders:quote:3`,
@@ -615,25 +623,43 @@ Web UI
 at `/`, REST API at `/api/v1`, MCP at `/mcp` (5 tools: `list_files`,
 `search_files`, `get_file_text`, `list_attachments`, `attach_file`).
 
+**Folder sync** (ADR 84): desktop apps that can sync with a Nextcloud
+server keep a folder on a computer in sync with tiny-files; we test with
+[DriveCraft](https://github.com/fballiano/drivecraft). The app asks for
+the address of tiny-files, the person allows the device on a page of
+tiny-auth, and finds it in their settings from then on (ADR 83).
+Overwriting adds a version, deleting goes to the trash, and a file or
+folder renamed on the computer stays the same one here, with its
+versions, attachments and access. Members only; the page `/sync`
+explains the setup to them. Tried on macOS so far, not on Windows or
+Linux. The app must be reached
+over https at `TINY_FILES_PUBLIC_URL`.
+
 ### REST API
 
 | Method | Path | Description |
 |--------|------|-------------|
-| GET/POST | `/api/v1/files?folder_id=` | A folder's listing / upload (multipart: `folder_id` and/or `target`, then one or more `file` parts) |
+| GET/POST | `/api/v1/files?folder_id=` | A folder's listing / upload (multipart: `folder_id` and/or `target`, then one or more `file` parts, each optionally after a `modified` time in RFC 3339) |
 | GET/DELETE | `/api/v1/files/{id}` | One file's metadata / move to the trash (members) |
 | GET    | `/api/v1/files/{id}/content` | The content, always as a download |
 | GET    | `/api/v1/files/{id}/thumbnail` | JPEG thumbnail of an image (404 otherwise) |
 | GET/POST | `/api/v1/files/{id}/versions` | Versions, newest first / upload a new one (multipart `file`; 409 if unchanged) |
 | GET    | `/api/v1/files/{id}/versions/{n}/content` | One version's content |
 | POST   | `/api/v1/files/{id}/versions/{n}/restore` | Make version n current again (as a new version) |
-| POST   | `/api/v1/files/{id}/move` | `{"folder_id": n}` (or `null` for the top level): move into a folder you see |
+| POST   | `/api/v1/files/{id}/move` | `{"folder_id": n}` (or `null` for the top level): move into a folder you see (409 `name-taken`) |
+| POST   | `/api/v1/files/{id}/rename` | `{"name": ".."}` (409 `name-taken`; members) |
 | GET    | `/api/v1/files/{id}/attachments` | The records a file is attached to |
 | GET/POST/DELETE | `/api/v1/attachments?target=crm:deal:4` | A record's files / attach `{"file_id", "target"}` / detach (`&file_id=`) |
-| GET    | `/api/v1/trash` | The trash, with the day each file is removed |
-| POST   | `/api/v1/trash/{id}/restore` | Restore from the trash |
+| GET    | `/api/v1/trash` | The files in the trash, with the day each is removed |
+| POST   | `/api/v1/trash/{id}/restore` | Restore from the trash (409 `restore-folder-first`) |
 | DELETE | `/api/v1/trash/{id}` | Remove for good (`files.delete`) |
+| GET    | `/api/v1/trash/folders` | The folders in the trash |
+| POST   | `/api/v1/trash/folders/{id}/restore` | Restore with everything deleted with it (409 `restore-folder-first`; members) |
+| DELETE | `/api/v1/trash/folders/{id}` | Remove for good with everything in it (`files.delete`) |
 | GET/POST | `/api/v1/folders` | All folders / create one |
-| DELETE | `/api/v1/folders/{id}` | Delete an empty folder (409 otherwise) |
+| DELETE | `/api/v1/folders/{id}` | Move to the trash with everything in it (409 `folder-holds-hidden`; members) |
+| POST   | `/api/v1/folders/{id}/rename` | `{"name": ".."}` (409 `name-taken`; members) |
+| POST   | `/api/v1/folders/{id}/move` | `{"parent_id": n}` (or `null`): move with everything in it (409 `name-taken`, `folder-into-itself`; members) |
 | PUT    | `/api/v1/folders/{id}/access` | `{"group_ids": [..]}`: restrict to these groups (`[]` lifts it) |
 | GET    | `/api/v1/usage` | Bytes used, quota and size limit |
 | GET    | `/api/v1/search?q=` | Suite search endpoint (below) |
@@ -1014,6 +1040,10 @@ stacks.
   everyone else is invited from the admin page (`/admin` on tiny-auth)
   or `POST /api/v1/admin/invites`, with the role the account gets
   (`member` unless said otherwise, ADR 59).
+- **Device passwords** (ADR 83): a program that works on its own, such as
+  folder sync, gets a password of its own for one purpose, once the
+  person allows it on a page of tiny-auth. Their settings list the
+  devices, each with a button to remove it.
 - **Writes come from the app's own pages** (ADR 59): a
   state-changing request that rides on the session cookie is refused
   with 403 unless the browser says it is same-origin

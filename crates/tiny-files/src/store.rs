@@ -180,6 +180,22 @@ impl BlobStore {
         Ok(self.read(sha256).await?.into_stream().boxed())
     }
 
+    /// Bytes `range` of the content.
+    pub async fn get_range(
+        &self,
+        sha256: &str,
+        range: std::ops::Range<u64>,
+    ) -> object_store::Result<BoxStream<'static, object_store::Result<Bytes>>> {
+        let options = || object_store::GetOptions { range: Some(range.clone().into()), ..Default::default() };
+        let found = match self.inner.get_opts(&self.key(sha256), options()).await {
+            Err(object_store::Error::NotFound { .. }) if !self.prefix.is_empty() => {
+                self.inner.get_opts(&Path::from(Self::unprefixed(sha256)), options()).await
+            }
+            other => other,
+        };
+        Ok(found?.into_stream().boxed())
+    }
+
     /// The whole content (small files only: MCP text).
     pub async fn get_bytes(&self, sha256: &str) -> object_store::Result<Bytes> {
         self.read(sha256).await?.bytes().await

@@ -70,6 +70,7 @@ Keep this table in step with the frontmatter.
 | [One suite process per org](instance-readiness.md) | proposed | — |
 | [tiny-files: documents and files, attachable to any record](files.md) | in-progress | 36, 45, 62 |
 | [Document viewer in tiny-files (preview in the browser instead of downloading)](document-viewer.md) | proposed | — |
+| [Folder sync for tiny-files (DriveCraft as the client)](files-sync.md) | done | 80, 81, 83, 84 |
 | [Permissions and roles across the suite (groups, capabilities, guests)](permissions.md) | in-progress | 37 (amends 24, 32) |
 | [tiny-wiki: team wiki with links into the suite](wiki.md) | done | 34, 35 |
 | [Suite-wide search (one search bar across all apps)](search.md) | done | 35 |

@@ -13,6 +13,10 @@ CREATE INDEX idx_attachments_locked ON attachments(file_id) WHERE locked_at IS N
 CREATE TRIGGER files_locked_update
 BEFORE UPDATE OF folder_id, attachment_only, content_type, size, sha256, version, deleted_at ON files
 WHEN EXISTS (SELECT 1 FROM attachments WHERE file_id = OLD.id AND locked_at IS NOT NULL)
+ -- Folder sync writes the folder with every new name, also the same one.
+ AND (OLD.folder_id IS NOT NEW.folder_id OR OLD.attachment_only IS NOT NEW.attachment_only
+      OR OLD.content_type IS NOT NEW.content_type OR OLD.size IS NOT NEW.size OR OLD.sha256 IS NOT NEW.sha256
+      OR OLD.version IS NOT NEW.version OR OLD.deleted_at IS NOT NEW.deleted_at)
 BEGIN SELECT RAISE(ABORT, 'the file is locked'); END;
 
 CREATE TRIGGER files_locked_delete BEFORE DELETE ON files

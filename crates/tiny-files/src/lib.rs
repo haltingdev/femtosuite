@@ -5,14 +5,17 @@
 //!   - the web UI                    at /
 //!   - the REST API (JSON)           at /api/v1
 //!   - the MCP server                at /mcp
+//!   - folder sync for desktop apps  at /remote.php/dav
 
 pub mod access;
 pub mod api;
 pub mod db;
 pub mod i18n;
 pub mod mcp;
+pub mod names;
 pub mod service;
 pub mod store;
+pub mod sync;
 pub mod thumb;
 pub mod upload;
 pub mod web;
@@ -201,6 +204,9 @@ pub fn app_with_auth(state: AppState, auth: tiny_auth_client::AuthClient) -> Rou
         // take the suite apps' origins, everything else only this
         // app's own (ADR 59).
         .layer(axum::middleware::from_fn_with_state(auth.with_suite_writes("/attach/"), tiny_auth_client::auth_mw))
+        // After that layer, so not behind it: these paths take a device
+        // password and nothing else (ADR 84).
+        .merge(sync::router())
         .layer(axum::middleware::from_fn_with_state(
             tiny_ui::DevToolbar::from_env("tiny-files", vec![tiny_ui::DevToolbarItem::new("health", "/api/v1/health")]),
             tiny_ui::dev_toolbar_mw,
@@ -231,7 +237,7 @@ async fn spawn_router(router: Router) -> std::io::Result<(std::net::SocketAddr, 
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
     let addr = listener.local_addr()?;
     let handle = tokio::spawn(async move {
-        let _ = axum::serve(listener, router).await;
+        let _ = axum::serve(listener, router.into_make_service_with_connect_info::<std::net::SocketAddr>()).await;
     });
     Ok((addr, handle))
 }
