@@ -224,6 +224,18 @@ async fn thumbnails() {
     assert_eq!(r.headers()["content-type"], "image/jpeg");
     assert_eq!(r.headers()["x-content-type-options"], "nosniff");
 
+    // Asked for again each time, and sent only when it changed.
+    assert_eq!(r.headers()["cache-control"], "private, no-cache");
+    let etag = r.headers()["etag"].clone();
+    let again = |etag: &reqwest::header::HeaderValue| {
+        reqwest::Client::new().get(format!("{url}/t/{}", photo.id)).header("if-none-match", etag.clone()).send()
+    };
+    let same = again(&etag).await.unwrap();
+    assert_eq!((same.status().as_u16(), &same.headers()["etag"]), (304, &etag));
+    assert!(same.bytes().await.unwrap().is_empty());
+    let other = again(&"\"other\"".parse().unwrap()).await.unwrap();
+    assert_eq!(other.status(), 200);
+
     // Other types, and broken pictures, get none.
     let text = files.upload(None, "a.txt", b"hello".to_vec()).await.unwrap();
     assert!(files.thumbnail(text.id).await.unwrap_err().to_string().contains("404"));
@@ -294,4 +306,24 @@ async fn panel_forms_send_the_browser_back() {
     // The trash page lists it, with restore.
     let html = reqwest::get(format!("{url}/trash")).await.unwrap().text().await.unwrap();
     assert!(html.contains("notiz.txt") && html.contains(&format!("/trash/{id}/restore")), "{html}");
+}
+
+#[tokio::test]
+async fn names_are_found_whatever_the_case_of_an_umlaut() {
+    let (url, _state, _dir) = boot("umlaut", Limits::with_max_bytes(1000)).await;
+    let files = TinyFilesClient::new(&url);
+    files.upload(None, "Übersicht 2026.txt", b"x".to_vec()).await.unwrap();
+    files.upload(None, "100%.txt", b"x".to_vec()).await.unwrap();
+    for (q, found) in [("übersicht", true), ("ÜBERSICHT", true), ("bersicht 2027", false)] {
+        let page = reqwest::Client::new()
+            .get(format!("{url}/attach/pick"))
+            .query(&[("target", "crm:deal:4"), ("q", q)])
+            .send()
+            .await
+            .unwrap()
+            .text()
+            .await
+            .unwrap();
+        assert_eq!(page.contains("Übersicht 2026.txt"), found, "{q}");
+    }
 }

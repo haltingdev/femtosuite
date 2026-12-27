@@ -4,20 +4,34 @@ use super::*;
 
 // ---- Form actions ----
 
-pub(super) async fn sync_web(State(state): State<AppState>, caller: crate::CallerExt) -> AppResult<Redirect> {
+pub(super) async fn sync_web(State(state): State<AppState>, caller: crate::CallerExt, headers: HeaderMap) -> AppResult<Redirect> {
     crate::require_capability(&caller, "orders.sources.manage")?;
-    match external::sync_all(&state.pool, &state.crm, state.internal_hosts).await {
-        Ok(report) => {
-            Ok(Redirect::to(&format!("/orders?created={}&updated={}&failed={}", report.created, report.updated, report.errors.len())))
+    let result = external::sync_all(&state.pool, &state.crm, state.internal_hosts).await;
+    Ok(Redirect::to(&after_sync("/orders", result, &tr(&headers))))
+}
+
+/// Where a sync leads: `page` with what it did, or with why it, or some of
+/// the orders, failed.
+pub(super) fn after_sync(page: &str, result: AppResult<SyncReport>, tr: &Tr) -> String {
+    const REASONS: usize = 3;
+    let error = match result {
+        Ok(r) if r.errors.is_empty() => return format!("{page}?created={}&updated={}&failed=0", r.created, r.updated),
+        Ok(r) => {
+            let mut args = tiny_core::i18n::FluentArgs::new();
+            args.set("created", r.created);
+            args.set("updated", r.updated);
+            args.set("failed", r.errors.len());
+            let more = if r.errors.len() > REASONS { " …" } else { "" };
+            format!("{}. {}{more}", tr.t_args("sync-complete", Some(&args)), r.errors[..r.errors.len().min(REASONS)].join("; "))
         }
+        Err(AppError::BadRequest(m) | AppError::Unavailable(m)) => m,
+        Err(e @ AppError::BadRequestCode { .. }) => e.localized(tr),
         Err(e) => {
-            let msg = match &e {
-                AppError::BadRequest(m) => m.clone(),
-                other => format!("{other:?}"),
-            };
-            Ok(Redirect::to(&format!("/orders?error={}", urlencode(&msg))))
+            tracing::error!("a sync failed: {e:?}");
+            tr.t("sync-failed")
         }
-    }
+    };
+    format!("{page}?error={}", urlencode(&error))
 }
 
 /// "Create invoice" on an order: a draft from its lines, then its page.

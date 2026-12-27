@@ -39,6 +39,7 @@ pub(super) struct InvoicePageTemplate {
     pub(super) can_record: bool,
     pub(super) pay_date: String,
     pub(super) pay_amount: String,
+    pub(super) pay_note: String,
     pub(super) credit_notes: Vec<CreditView>,
     pub(super) can_credit_full: bool,
     pub(super) can_credit_partial: bool,
@@ -182,6 +183,27 @@ async fn render_page(
     error: String,
     notice: String,
 ) -> AppResult<Response> {
+    render_typed(state, caller, headers, invoice, Typed { draft: form, ..Default::default() }, error, notice).await
+}
+
+/// What a refused form of the page had typed, to show it again.
+#[derive(Default)]
+struct Typed {
+    draft: Option<DraftForm>,
+    payment: Option<PaymentForm>,
+    send: Option<SendForm>,
+}
+
+async fn render_typed(
+    state: &AppState,
+    caller: &crate::CallerExt,
+    headers: &HeaderMap,
+    invoice: Invoice,
+    typed: Typed,
+    error: String,
+    notice: String,
+) -> AppResult<Response> {
+    let Typed { draft: form, payment, send } = typed;
     let fmt = Fmt::from_headers(headers);
     let tr = tr(headers);
     let can_issue = crate::can_issue(caller);
@@ -220,6 +242,18 @@ async fn render_page(
     let can_credit = |full| can_issue && balance.is_some_and(|b| tiny_orders_api::check_can_credit(&invoice, &b, full).is_ok());
     let open = balance.map(|b| b.open_cents).unwrap_or(0);
     let number = invoice.display_number();
+    let payment = payment.unwrap_or_else(|| PaymentForm {
+        paid_on: crate::clock::today().to_string(),
+        amount: if open == 0 { String::new() } else { price_input(open, &fmt) },
+        note: String::new(),
+    });
+    let send = send.unwrap_or_else(|| {
+        let buyer = snapshot.as_ref().and_then(|s| s.buyer.as_ref());
+        SendForm {
+            to: buyer.map(|b| b.email.clone()).unwrap_or_default(),
+            include_xml: buyer.filter(|b| !b.buyer_reference.trim().is_empty()).map(|_| "1".into()),
+        }
+    });
     // Links into areas that are switched off lead nowhere (ADR 97).
     let quote_id = invoice.quote_id.filter(|_| tiny_core::features::on("orders.quotes"));
     let series_id = invoice.recurring_id.filter(|_| tiny_core::features::on("orders.recurring"));
@@ -253,8 +287,9 @@ async fn render_page(
             })
             .collect(),
         can_record,
-        pay_date: crate::clock::today().to_string(),
-        pay_amount: if open == 0 { String::new() } else { price_input(open, &fmt) },
+        pay_date: payment.paid_on,
+        pay_amount: payment.amount,
+        pay_note: payment.note,
         credit_notes: credit_notes
             .iter()
             .map(|c| CreditView {
@@ -292,8 +327,8 @@ async fn render_page(
         buyer_lines: snapshot.as_ref().and_then(|s| s.buyer.as_ref()).map(|b| buyer_lines(b, &tr)).unwrap_or_default(),
         can_send: can_issue && matches!(invoice.status.as_str(), "sent" | "paid") && snapshot.as_ref().is_some_and(|s| s.buyer.is_some()),
         has_mailbox: seller_mailbox.is_some(),
-        send_to: snapshot.as_ref().and_then(|s| s.buyer.as_ref()).map(|b| b.email.clone()).unwrap_or_default(),
-        send_xml: snapshot.as_ref().and_then(|s| s.buyer.as_ref()).is_some_and(|b| !b.buyer_reference.trim().is_empty()),
+        send_to: send.to,
+        send_xml: send.include_xml.is_some(),
         sends: sends
             .into_iter()
             .map(|s| SendView {
@@ -429,8 +464,11 @@ pub(super) async fn save_invoice_web(
     let tr = tr(&headers);
     let invoice = db::get_invoice(&state.pool, id).await?;
     if invoice.status != "draft" {
-        return Ok(Redirect::to(&format!("/invoices/{id}")).into_response());
+        // Issued in another tab: say so instead of dropping the edits
+        // silently.
+        return render_page(&state, &caller, &headers, invoice, None, tr.t("invoice-edit-not-draft"), String::new()).await;
     }
+    // Enter in a field presses the first button of the form, a hidden "save".
     let intent = field(&raw, "intent").to_string();
     let mut form = read_form(&raw, &tr);
     // A credit note keeps its invoice's recipient and currency; its form
@@ -526,14 +564,15 @@ pub(super) async fn send_invoice_web(
 ) -> AppResult<Response> {
     crate::require_capability(&caller, "orders.invoices.issue")?;
     let by = caller.as_ref().map(|c| c.0.label()).unwrap_or_default();
-    let send = SendInvoice { to: Some(input.to), include_xml: Some(input.include_xml.is_some()) };
+    let send = SendInvoice { to: Some(input.to.clone()), include_xml: Some(input.include_xml.is_some()) };
     match crate::invoices::send(&state, id, &send, &by).await {
         Ok(_) => Ok(Redirect::to(&format!("/invoices/{id}?notice=mailed")).into_response()),
         Err(e) => {
             let tr = tr(&headers);
             let msg = page_error(e, &tr)?;
             let invoice = db::get_invoice(&state.pool, id).await?;
-            render_page(&state, &caller, &headers, invoice, None, msg, String::new()).await
+            let typed = Typed { send: Some(input), ..Default::default() };
+            render_typed(&state, &caller, &headers, invoice, typed, msg, String::new()).await
         }
     }
 }
@@ -546,7 +585,7 @@ pub(super) async fn new_invoice_page(State(state): State<AppState>, caller: crat
         tr,
         company_options,
         contact_options,
-        currency: "EUR".into(),
+        currency: tiny_core::org::default_currency(),
         crm_down,
         has_error: false,
         error: String::new(),
@@ -636,7 +675,7 @@ pub(super) async fn record_payment_web(
     let by = caller.as_ref().map(|c| c.0.label()).unwrap_or_default();
     let result = match tiny_core::money::parse_decimal(&form.amount) {
         Ok(amount_cents) => {
-            let input = tiny_orders_api::RecordPayment { paid_on: form.paid_on.trim().to_string(), amount_cents, note: form.note };
+            let input = tiny_orders_api::RecordPayment { paid_on: form.paid_on.trim().to_string(), amount_cents, note: form.note.clone() };
             crate::invoices::record_payment(&state, id, &input, &by).await.map(|_| ())
         }
         Err(e) => Err(ValidationError::new(e.code).arg("value", form.amount.as_str()).into()),
@@ -646,7 +685,8 @@ pub(super) async fn record_payment_web(
         Err(e) => {
             let msg = page_error(e, &tr)?;
             let invoice = db::get_invoice(&state.pool, id).await?;
-            render_page(&state, &caller, &headers, invoice, None, msg, String::new()).await
+            let typed = Typed { payment: Some(form), ..Default::default() };
+            render_typed(&state, &caller, &headers, invoice, typed, msg, String::new()).await
         }
     }
 }

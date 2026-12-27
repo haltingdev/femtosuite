@@ -29,6 +29,9 @@ const NOW: &str = "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')";
 const CLAIM_MINUTES: i64 = 15;
 /// What a mail says whose send was cut off.
 pub const INTERRUPTED: &str = "Sending was interrupted and may or may not have gone out. Check with the recipient before sending again.";
+/// Two more reasons of our own; pages show all three translated.
+pub const MAILBOX_DELETED: &str = "the mailbox was deleted";
+pub const NO_SMTP_SERVER: &str = "no SMTP server set for this mailbox";
 
 /// Who wrote a message, for the thread and the audit log.
 #[derive(Debug, Clone, Default)]
@@ -219,7 +222,7 @@ pub async fn process_due(pool: &SqlitePool, settings: &MailSettings) -> Result<O
         let mailbox = match crate::db::get_mailbox(pool, q.mailbox_id).await {
             Ok(m) => m,
             Err(sqlx::Error::RowNotFound) => {
-                finish(pool, &q, Err(SendError::Permanent("the mailbox was deleted".into())), &mut report).await?;
+                finish(pool, &q, Err(SendError::Permanent(MAILBOX_DELETED.into())), &mut report).await?;
                 continue;
             }
             Err(e) => return Err(e),
@@ -301,7 +304,7 @@ pub async fn send_from(pool: &SqlitePool, settings: &MailSettings, mailbox: &Mai
         Err(e) => return Err(SendError::Other(e.to_string())),
     };
     if mailbox.smtp_host.trim().is_empty() {
-        return Err(SendError::Other("no SMTP server set for this mailbox".into()));
+        return Err(SendError::Other(NO_SMTP_SERVER.into()));
     }
     mail.from = if mailbox.name.trim().is_empty() {
         mailbox.address.clone()

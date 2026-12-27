@@ -201,7 +201,7 @@ async fn a_visitor_books_and_cancels() {
     assert_eq!(w.post.lock().unwrap().mails[0].1, "anna@example.org hat abgesagt: First call: Anna Weber");
     assert_eq!(book(&w, "09:30", "Ben", "ben@example.org").await.0, 303);
     let (status, text) = visit(&w, path, Some(&[("answer", "accepted")]), None).await;
-    assert!(status == 400 && text.contains("booking-cancelled"), "{status} {text}");
+    assert!(status == 400 && text.contains("<h1") && text.contains("has been cancelled"), "{status} {text}");
 }
 
 #[tokio::test]

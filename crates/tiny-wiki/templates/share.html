@@ -40,7 +40,7 @@
     <form method="post" action="/p/{{ id }}/share" class="field is-grouped is-grouped-multiline">
       <div class="control">
         <label class="label is-small" for="expires_on">{{ tr.t("share-expires-on") }}</label>
-        <input class="input is-small" type="date" id="expires_on" name="expires_on">
+        <input class="input is-small" type="date" id="expires_on" name="expires_on" min="{{ today }}">
       </div>
       <div class="control wiki-align-end"><button class="button is-small is-link" type="submit">{{ tr.t("share-create") }}</button></div>
     </form>

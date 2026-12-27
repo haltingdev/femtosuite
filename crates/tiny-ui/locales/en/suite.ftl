@@ -173,6 +173,7 @@ attachments-choose = Add files
 attachments-upload = Upload
 attachments-empty = No files attached yet.
 attachments-details = Details of "{ $name }"
+attachments-remove-confirm = Remove “{ $name }” here? A file that is attached to nothing else goes to the trash.
 attachments-remove = Remove "{ $name }" from this record
 attachments-error-upload-too-large = The file is too large. The limit is { $max } per file.
 attachments-error-upload-over-quota = There is not enough storage left for this upload: the limit for all files together is { $quota }. An admin can raise it (setting TINY_FILES_QUOTA_GB).

@@ -2,7 +2,7 @@
 {% block title %}{{ tr.t("orders-title") }} · Tiny Orders{% endblock %}
 {% block content %}
 <h1 class="title is-4">{{ tr.t("orders-title") }}</h1>
-<p class="has-text-grey is-size-7 mb-3">{{ tr.t("orders-intro-1") }} <a href="/sources">{{ tr.t("orders-intro-link") }}</a> {{ tr.t("orders-intro-2") }}</p>
+{% if can_manage_sources %}<p class="has-text-grey is-size-7 mb-3">{{ tr.t("orders-intro-1") }} <a href="/sources">{{ tr.t("orders-intro-link") }}</a> {{ tr.t("orders-intro-2") }}</p>{% endif %}
 
 {% if flash.show %}
 <div class="notification {% if flash.is_error %}is-danger is-light{% else %}is-success is-light{% endif %} py-2 px-3">

@@ -11,6 +11,7 @@
   {% for c in crumbs %}<span aria-hidden="true">/</span> <a href="{{ c.path }}">{{ c.title }}</a> {% endfor %}
 </nav>
 
+{% if !error.is_empty() %}<div class="notification is-danger is-light" role="alert">{{ error }}</div>{% endif %}
 {% if let Some(b) = trash_blocked %}
 <div class="notification is-danger is-light" role="alert">
   <p><strong>{{ tr.t("trash-blocked-title") }}</strong></p>

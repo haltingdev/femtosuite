@@ -58,6 +58,9 @@
   </div>
 </header>
 <div class="suite-panel-body is-flush">
+{% if tasks.is_empty() %}
+<p class="suite-empty">{{ tr.t("tasks-empty") }}</p>
+{% else %}
 <div class="table-container">
   <table class="table is-fullwidth is-striped is-hoverable suite-cards">
     <thead>
@@ -68,6 +71,7 @@
     </tbody>
   </table>
 </div>
+{% endif %}
 </div>
 </section>
 <div hx-get="/web/time-hours?project={{ project.id }}" hx-trigger="load" hx-swap="outerHTML"></div>

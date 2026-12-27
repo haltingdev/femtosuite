@@ -370,13 +370,20 @@ fn folder_path(id: Option<i64>) -> String {
     id.map(|i| format!("/f/{i}")).unwrap_or_else(|| "/".into())
 }
 
+/// The folder a page's address names (`…/f/3?numbered=7`).
+fn folder_in_url(url: &str) -> Option<i64> {
+    let (_, rest) = url.split_once("/f/")?;
+    rest.split(['?', '#', '/']).next()?.parse().ok()
+}
+
 // ---- Upload ----
 
 /// Upload from the folder page; back to the folder, or the folder with
 /// the reason when it was refused.
 async fn upload(State(state): State<AppState>, c: CallerExt, headers: HeaderMap, form: Multipart) -> AppResult<Response> {
     require_reader(&c)?;
-    match service::receive_with_fields(&state, form, api::reader(&c), &service::author(caller(&c)), &mut Vec::new()).await {
+    let mut fields = Vec::new();
+    match service::receive_with_fields(&state, form, api::reader(&c), &service::author(caller(&c)), &mut fields).await {
         Ok(files) => {
             let numbered: Vec<String> = files.iter().filter(|s| s.numbered).map(|s| s.file.id.to_string()).collect();
             let folder = folder_path(files[0].file.folder_id);
@@ -389,12 +396,12 @@ async fn upload(State(state): State<AppState>, c: CallerExt, headers: HeaderMap,
             }
             let t = tr(&headers);
             let msg = t.t_code(e.code(), &api::upload_args(&state, t.locale()));
-            // The folder is not known once the form was cut off: the top.
-            let folder_id = headers
-                .get(axum::http::header::REFERER)
-                .and_then(|r| r.to_str().ok())
-                .and_then(|r| r.rsplit("/f/").next().filter(|_| r.contains("/f/")))
-                .and_then(|id| id.trim_end_matches('/').parse().ok());
+            // The form names the folder before the files. If it was refused
+            // before that was read, the page it came from says it; else the top.
+            let folder_id = match fields.iter().find(|(k, _)| k == "folder_id") {
+                Some((_, id)) => id.trim().parse().ok(),
+                None => headers.get(axum::http::header::REFERER).and_then(|r| r.to_str().ok()).and_then(folder_in_url),
+            };
             let folder_id = match folder_id {
                 Some(id) if api::visible_folder(&state, api::reader(&c), id).await.is_ok() => Some(id),
                 _ => None,
@@ -1087,8 +1094,13 @@ async fn attach_existing(
     api::require_member(&c)?;
     let target = Target::parse(&f.target).map_err(crate::i18n::validation_err)?;
     let raw = Some(f.return_to).filter(|r| !r.is_empty()).or_else(|| referer(&headers));
-    service::attach(&state, api::reader(&c), id, &target, &service::author(caller(&c))).await?;
-    Ok(Redirect::to(&back_to_record(&safe_return(raw.as_deref()), None)).into_response())
+    let back = safe_return(raw.as_deref());
+    match service::attach(&state, api::reader(&c), id, &target, &service::author(caller(&c))).await {
+        Ok(_) => Ok(Redirect::to(&back_to_record(&back, None)).into_response()),
+        Err(AppError::ConflictCode { code, .. }) => Ok(Redirect::to(&back_to_record(&back, Some(&code))).into_response()),
+        Err(AppError::Unavailable(_)) => Ok(Redirect::to(&back_to_record(&back, Some("record-unavailable"))).into_response()),
+        Err(e) => Err(e),
+    }
 }
 
 #[derive(Deserialize)]

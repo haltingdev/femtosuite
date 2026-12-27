@@ -70,6 +70,7 @@ status-billed = Billed
 timer-start = Start timer
 timer-stop = Stop
 timer-discard = Discard
+timer-discard-confirm = Discard the running timer? The time since its start is lost.
 timer-running-since = Running since { $time }
 timer-description-placeholder = What are you working on?
 
@@ -153,6 +154,7 @@ month-close = Close month
 month-close-hint = Locks the month's hours and absences and keeps this statement.
 month-close-force = Close anyway, without the hours that don't count yet
 month-reopen = Open month again
+entry-delete-confirm = Delete this entry? It can’t be restored.
 month-locked = That month is closed. An admin has to open it again first.
 
 statement-model = Pay model

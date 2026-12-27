@@ -138,6 +138,7 @@ mode-push = Push
 mode-both = Fetch + Push
 
 # Flash messages
+sync-failed = The sync did not work. Try again in a few minutes.
 sync-complete = Sync complete: {$created} created, {$updated} updated, {$failed} failed
 
 # Invoice page (ADR 39)
@@ -189,6 +190,7 @@ invoice-new-intro = Pick who the invoice is for. You add the lines on the next p
 invoice-new-intro-plain = Pick who the invoice is for. You add the lines on the next page.
 invoice-new-create = Create draft
 order-open-invoice = Open invoice
+invoice-edit-not-draft = This invoice is no longer a draft, because it has been issued in the meantime. Your changes were not saved.
 invoice-notice-saved = Draft saved.
 invoice-notice-issued = Invoice issued.
 invoice-notice-paid = Marked as paid.
@@ -478,6 +480,7 @@ rates-price = Price
 rates-valid-from = Valid from
 rates-used = used
 rates-used-help = An invoice line used this rate, so it stays. For a new price, add a rate from a later date.
+rates-delete-confirm = Delete this rate? New invoices then use the next rate that applies.
 rates-delete = Delete rate
 rates-all-customers = All customers
 rates-no-project = No project
@@ -615,6 +618,7 @@ recurring-drafted = { $count ->
     [one] 1 draft made.
    *[other] { $count } drafts made.
 }
+recurring-notice-saved = The series was saved.
 recurring-notice-deleted = The series was deleted; its invoices stay.
 recurring-schedule = Schedule
 recurring-next-heading = Next draft

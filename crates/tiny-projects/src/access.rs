@@ -151,8 +151,8 @@ impl Reader {
         Ok(db::list_tasks(&self.pool, params).await?.into_iter().filter(|t| self.sees_task_in(t.project_id)).collect())
     }
 
-    pub async fn list_overdue(&self, limit: i64) -> Result<Vec<Task>, sqlx::Error> {
-        let all = db::list_overdue(&self.pool, i64::MAX).await?;
+    pub async fn list_overdue(&self, today: &str, limit: i64) -> Result<Vec<Task>, sqlx::Error> {
+        let all = db::list_overdue(&self.pool, today, i64::MAX).await?;
         Ok(all.into_iter().filter(|t| self.sees_task_in(t.project_id)).take(limit.max(0) as usize).collect())
     }
 
@@ -170,14 +170,14 @@ impl Reader {
         }
     }
 
-    /// Counts over what the reader sees.
-    pub async fn stats(&self) -> Result<Stats, sqlx::Error> {
+    /// Counts over what the reader sees; overdue is what was due before
+    /// `today` (`YYYY-MM-DD`).
+    pub async fn stats(&self, today: &str) -> Result<Stats, sqlx::Error> {
         if self.sees_all() {
-            return db::stats(&self.pool).await;
+            return db::stats(&self.pool, today).await;
         }
         let projects = self.list_projects().await?;
         let tasks = self.list_tasks(&ListTasksParams::default()).await?;
-        let today: String = sqlx::query_scalar("SELECT date('now')").fetch_one(&self.pool).await?;
         let count = |s: &str| tasks.iter().filter(|t| t.status == s).count() as i64;
         Ok(Stats {
             projects_active: projects.iter().filter(|p| p.status == "active").count() as i64,
@@ -185,8 +185,7 @@ impl Reader {
             tasks_todo: count("todo"),
             tasks_doing: count("doing"),
             tasks_done: count("done"),
-            tasks_overdue: tasks.iter().filter(|t| t.status != "done" && t.due_date.as_deref().is_some_and(|d| d < today.as_str())).count()
-                as i64,
+            tasks_overdue: tasks.iter().filter(|t| t.status != "done" && t.due_date.as_deref().is_some_and(|d| d < today)).count() as i64,
         })
     }
 

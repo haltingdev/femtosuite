@@ -39,6 +39,7 @@ admin-invite-role = Role
 admin-invite-role-hint = A guest sees only what is shared with their groups.
 admin-table-role = Role
 admin-sign-out-everywhere = Sign out everywhere
+admin-sign-out-everywhere-confirm = Sign { $email } out everywhere? All sessions end, and connected devices have to be set up again.
 admin-sign-out-everywhere-title = End all of this user's sessions and remove their devices
 admin-remove-user = Remove user
 admin-remove-user-aria = Remove {$email}

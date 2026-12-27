@@ -725,6 +725,8 @@ pub(super) async fn send_quote_web(
     }
 }
 
+/// The form starts with a switched-off button, so that Enter in a field
+/// doesn't accept the quote.
 pub(super) async fn answer_quote_web(
     State(state): State<AppState>,
     caller: crate::CallerExt,

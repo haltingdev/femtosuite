@@ -278,8 +278,10 @@ async fn the_editor_saves_lines_and_issues_with_a_snapshot() {
             .unwrap();
     let r = http.get(format!("{base}/invoices/{}/xrechnung.xml", drafts.id)).send().await.unwrap();
     assert_eq!(r.status().as_u16(), 404, "drafts have no e-invoice");
+    // An edit from before it was issued isn't saved, and the page says so.
     let r = post(format!("/invoices/{id}"), body(pairs)).await.unwrap();
-    assert_eq!(r.status().as_u16(), 303);
+    assert_eq!(r.status().as_u16(), 200);
+    assert!(r.text().await.unwrap().contains("ist kein Entwurf mehr"));
     assert_eq!(tiny_orders::db::invoice_lines(&pool, id).await.unwrap().len(), 3);
 
     // Paid: a payment of the whole amount (plan B19).

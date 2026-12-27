@@ -1201,7 +1201,8 @@ button.app-picker-item {
   border-top: 0;
   border-bottom: 1px solid var(--suite-rule);
 }
-.suite-reveal:target {
+.suite-reveal:target,
+.suite-reveal.is-open {
   display: block;
 }
 

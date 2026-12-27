@@ -21,7 +21,9 @@ with the usual layout: `tiny-wiki-api` (contract), `tiny-wiki-client`,
 
 - **Pages** are Markdown (pulldown-cmark, then ammonia), nested under a
   parent, with a slug in the URL (`/p/{id}-{slug}`; the id is what
-  counts, a stale slug redirects with 308).
+  counts, a stale slug redirects with 307,
+  because browsers remember a permanent one and a page renamed back
+  would then loop).
 - **Every save is a revision.** Saves carry the revision they were based
   on; if someone saved in between, the save is refused (409) and the
   edit page shows both texts, so nothing is overwritten silently.

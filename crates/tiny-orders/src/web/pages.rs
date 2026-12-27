@@ -40,6 +40,7 @@ pub(super) async fn dashboard(
         has_recent,
         invoices,
         can_issue: crate::can_issue(&caller),
+        can_manage_sources: caller.as_ref().is_some_and(|c| c.0.can("orders.sources.manage")),
     }))
 }
 
@@ -59,6 +60,7 @@ pub(super) async fn orders_page(
     let has_fetch_sources = db::list_sources(&state.pool).await?.iter().any(|s| s.enabled && s.can_fetch());
     let can_manage_sources = caller.as_ref().is_some_and(|c| c.0.can("orders.sources.manage"));
     Ok(HtmlTemplate(OrdersTemplate {
+        can_issue: crate::can_issue(&caller),
         tr: tr.clone(),
         orders: rows,
         has_orders,

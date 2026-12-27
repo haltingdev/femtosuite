@@ -70,6 +70,7 @@ contact-delete-confirm = Diesen Kontakt löschen?
 companies-title = Firmen
 companies-heading = Firmen
 companies-all = Alle Firmen
+companies-none-match = Keine Firma passt zu diesem Filter.
 companies-empty = Noch keine Firmen.
 company-add = Firma hinzufügen
 company-delete-confirm = Diese Firma löschen?
@@ -279,6 +280,9 @@ ticket-reply-no-recipient = Für dieses Ticket gibt es keine E-Mail-Adresse: Die
 ticket-reply-note = Dieses Ticket hat kein Postfach: Die Antwort wird als Notiz gespeichert, es wird keine E-Mail gesendet.
 mailbox-field-append-sent = Gesendete Antworten in den Ordner „Gesendet“ kopieren
 field-sent-folder = Ordner für Gesendetes
+delivery-error-interrupted = Das Senden wurde unterbrochen, und die Mail ist vielleicht trotzdem rausgegangen. Frag beim Empfänger nach, bevor du sie noch einmal sendest.
+delivery-error-mailbox-deleted = Das Postfach wurde gelöscht.
+delivery-error-no-smtp = Für dieses Postfach ist kein SMTP-Server eingetragen.
 message-delivery-attempts = { $count ->
     [one] 1 Versuch
    *[other] { $count } Versuche
@@ -405,9 +409,13 @@ tag-name-taken = Ein Schlagwort mit diesem Namen gibt es schon. Führe die beide
 tag-merge-into = Zusammenführen mit
 tag-merge = Zusammenführen
 tag-merge-help = Jeder Eintrag mit diesem Schlagwort bekommt das andere; dieses wird danach gelöscht.
+tag-merge-confirm = Die beiden Schlagwörter zusammenführen? Das lässt sich nicht rückgängig machen.
 tag-merge-none = Es gibt kein anderes Schlagwort zum Zusammenführen.
 tag-merge-invalid = Schlagwörter lassen sich nur mit einem anderen derselben Art zusammenführen.
-tag-delete-confirm = Dieses Schlagwort löschen? Es wird von { $uses } Einträgen entfernt.
+tag-delete-confirm = { $uses ->
+    [one] Dieses Schlagwort löschen? Es wird von { $uses } Eintrag entfernt.
+   *[other] Dieses Schlagwort löschen? Es wird von { $uses } Einträgen entfernt.
+}
 
 ## Eingang zur Vorsortierung (Plan mail-triage.md)
 nav-inbox = Eingang
@@ -421,7 +429,7 @@ inbox-intro = Neue Mail aus geteilten Postfächern wartet hier, bis jemand entsc
 inbox-waiting = Wartend
 inbox-decided = Entschieden
 inbox-view-filter = Anzeigen
-inbox-no-mailboxes = Kein für Sie sichtbares Postfach sortiert neue Mail hier vor. Schalten Sie die Vorsortierung in den Einstellungen eines Postfachs ein.
+inbox-no-mailboxes = Kein Postfach, das du sehen kannst, sortiert neue Mails hier vor. Schalte die Vorsortierung in den Einstellungen eines Postfachs ein.
 inbox-empty = Nichts wartet. Neue Mail erscheint hier.
 inbox-decided-empty = Noch nichts entschieden.
 inbox-from = Von

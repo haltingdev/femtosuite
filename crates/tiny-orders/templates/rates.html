@@ -67,7 +67,7 @@
         <td class="has-text-grey is-size-7 is-hidden-mobile">{{ r.note }}</td>
         {% if editable %}<td class="actions-cell">
           {% if r.used %}<span class="has-text-grey is-size-7" title="{{ tr.t("rates-used-help") }}">{{ tr.t("rates-used") }}</span>{% else %}
-          <form method="post" action="/settings/rates/{{ r.id }}/delete" class="inline-form">
+          <form method="post" action="/settings/rates/{{ r.id }}/delete" class="inline-form" data-confirm="{{ tr.t("rates-delete-confirm") }}">
             <button type="submit" class="button is-small is-danger is-light" title="{{ tr.t("rates-delete") }}" aria-label="{{ tr.t("rates-delete") }}"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-trash"/></svg></button>
           </form>{% endif %}
         </td>{% endif %}
@@ -88,10 +88,10 @@
   <div class="field"><label class="label" for="r-service">{{ tr.t("rates-service") }}</label><div class="select is-fullwidth"><select id="r-service" name="service_type_id">
     {% for o in service_options %}<option value="{{ o.value }}"{% if o.selected %} selected{% endif %}>{{ o.label }}</option>{% endfor %}
   </select></div></div>
-  <div class="field"><label class="label" for="r-amount">{{ tr.t("rates-price") }}</label><input class="input invoice-num" id="r-amount" name="amount" inputmode="decimal" required></div>
+  <div class="field"><label class="label" for="r-amount">{{ tr.t("rates-price") }}</label><input class="input invoice-num" id="r-amount" name="amount" value="{{ amount }}" inputmode="decimal" required></div>
   <div class="field"><label class="label" for="r-currency">{{ tr.t("field-currency") }}</label><input class="input invoice-currency" id="r-currency" name="currency" value="{{ currency }}" maxlength="3" required></div>
   <div class="field"><label class="label" for="r-from">{{ tr.t("rates-valid-from") }}</label><input class="input" type="date" id="r-from" name="valid_from" value="{{ today }}" required></div>
-  <div class="field rates-add-wide"><label class="label" for="r-note">{{ tr.t("field-note") }}</label><input class="input" id="r-note" name="note" maxlength="500"></div>
+  <div class="field rates-add-wide"><label class="label" for="r-note">{{ tr.t("field-note") }}</label><input class="input" id="r-note" name="note" value="{{ note }}" maxlength="500"></div>
   <div class="field"><button class="button is-link" type="submit">{{ tr.t("rates-add") }}</button></div>
 </form>
 {% endif %}

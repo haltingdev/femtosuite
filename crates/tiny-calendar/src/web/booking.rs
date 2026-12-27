@@ -187,6 +187,8 @@ struct Time {
 /// The time that is chosen, and what was filled in.
 struct Chosen {
     at: String,
+    /// Its day, to go back to.
+    day: String,
     when: String,
     name: String,
     email: String,
@@ -219,14 +221,15 @@ struct PublicTemplate {
 /// Instead of the page, in a sentence.
 #[derive(Template)]
 #[template(path = "booking_closed.html")]
-struct ClosedTemplate {
-    tr: Tr,
-    text: String,
+pub(super) struct ClosedTemplate {
+    pub tr: Tr,
+    pub title: String,
+    pub text: String,
 }
 
 fn closed(tr: Tr, status: StatusCode, key: &str) -> Response {
     let text = tr.t(key);
-    (status, HEAD, HtmlTemplate(ClosedTemplate { tr, text })).into_response()
+    (status, HEAD, HtmlTemplate(ClosedTemplate { title: tr.t("booking-closed"), tr, text })).into_response()
 }
 
 fn too_often(tr: Tr) -> Response {
@@ -263,8 +266,11 @@ async fn page(state: &AppState, tr: Tr, slug: String, open: Open, q: PublicQuery
     let now = Timestamp::now();
     let asked = Some(q.zone.as_str()).filter(|z| z.len() < 60).and_then(parse_time_zone);
     let zone: TimeZone = asked.unwrap_or_else(|| open.owner.zone.clone());
-    let from = q.from.parse::<Date>().ok();
     let free = open.free(state, now).await?;
+    // Someone took the chosen time: the other times of that day are next.
+    let missed = q.at.parse::<Timestamp>().ok().filter(|at| !free.iter().any(|(start, _)| start == at));
+    let missed = missed.map(|at| zone.to_datetime(at).date()).filter(|d| free.iter().any(|(s, _)| zone.to_datetime(*s).date() >= *d));
+    let from = q.from.parse::<Date>().ok().or(missed);
     let mut error = error;
     let chosen = q.at.parse::<Timestamp>().ok().and_then(|at| {
         let found = free.iter().find(|(start, _)| *start == at);
@@ -274,6 +280,7 @@ async fn page(state: &AppState, tr: Tr, slug: String, open: Open, q: PublicQuery
         let (start, end) = found?;
         Some(Chosen {
             at: start.to_string(),
+            day: zone.to_datetime(*start).date().to_string(),
             when: text::when(&tr, false, zone.to_datetime(*start), zone.to_datetime(*end)),
             name: form.name,
             email: form.email,

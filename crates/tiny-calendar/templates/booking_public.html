@@ -12,7 +12,7 @@
   <form method="post" action="/book/{{ slug }}" class="cal-form cal-book">
     <input type="hidden" name="at" value="{{ c.at }}">
     <input type="hidden" name="zone" value="{{ zone }}">
-    <p><strong>{{ c.when }}</strong><br><span class="has-text-grey">{{ tr.t_var("invitation-zone", "zone", zone.as_str()) }}</span><br><a href="/book/{{ slug }}?zone={{ zone_param }}">{{ tr.t("book-other") }}</a></p>
+    <p><strong>{{ c.when }}</strong><br><span class="has-text-grey">{{ tr.t_var("invitation-zone", "zone", zone.as_str()) }}</span><br><a href="/book/{{ slug }}?from={{ c.day }}&amp;zone={{ zone_param }}">{{ tr.t("book-other") }}</a></p>
     <div class="field">
       <label class="label" for="k-name">{{ tr.t("book-name") }}</label>
       <input class="input" id="k-name" name="name" value="{{ c.name }}" required maxlength="100" autocomplete="name">

@@ -44,6 +44,8 @@ pub(super) struct TasksTemplate {
     pub(super) tasks: Vec<TaskRow>,
     pub(super) crm_up: bool,
     /// Current status filter ("" = all), for the filter tabs.
+    /// This page with its filter, to come back to.
+    pub(super) next: String,
     pub(super) status_filter: String,
 }
 

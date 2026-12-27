@@ -70,6 +70,7 @@ contact-delete-confirm = Delete this contact?
 companies-title = Companies
 companies-heading = Companies
 companies-all = All companies
+companies-none-match = No companies match this filter.
 companies-empty = No companies yet.
 company-add = Add company
 company-delete-confirm = Delete this company?
@@ -279,6 +280,9 @@ ticket-reply-no-recipient = No email address for this ticket: the reply is saved
 ticket-reply-note = This ticket has no mailbox: the reply is saved as a note, no email is sent.
 mailbox-field-append-sent = Copy sent replies to the Sent folder
 field-sent-folder = Sent folder
+delivery-error-interrupted = Sending was interrupted, and the mail may have gone out all the same. Check with the recipient before you send it again.
+delivery-error-mailbox-deleted = The mailbox was deleted.
+delivery-error-no-smtp = This mailbox has no SMTP server set.
 message-delivery-attempts = { $count ->
     [one] 1 attempt
    *[other] { $count } attempts
@@ -405,9 +409,13 @@ tag-name-taken = A tag with this name exists. Merge the two instead.
 tag-merge-into = Merge into
 tag-merge = Merge
 tag-merge-help = Every record with this tag gets the other one; this tag is then deleted.
+tag-merge-confirm = Merge the two tags? This can't be undone.
 tag-merge-none = There is no other tag to merge into.
 tag-merge-invalid = Tags can only be merged into another tag of the same kind.
-tag-delete-confirm = Delete this tag? It is removed from { $uses } records.
+tag-delete-confirm = { $uses ->
+    [one] Delete this tag? It is removed from { $uses } record.
+   *[other] Delete this tag? It is removed from { $uses } records.
+}
 
 ## Triage inbox (plan mail-triage.md)
 nav-inbox = Inbox

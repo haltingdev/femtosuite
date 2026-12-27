@@ -20,7 +20,10 @@
       <span>{{ tr.t_var("timer-running-since", "time", t.since.as_str()) }}</span>
       <strong>{{ t.label }}</strong>{% if !t.description.is_empty() %} <span class="time-muted">{{ t.description }}</span>{% endif %}
       <button type="submit" class="button is-small is-link">{{ tr.t("timer-stop") }}</button>
-      <button type="submit" class="button is-small is-white" formaction="/timer/discard">{{ tr.t("timer-discard") }}</button>
+      <button type="submit" class="button is-small is-white" form="timer-discard">{{ tr.t("timer-discard") }}</button>
+    </form>
+    <form method="post" action="/timer/discard" id="timer-discard" data-confirm="{{ tr.t("timer-discard-confirm") }}">
+      <input type="hidden" name="week" value="{{ week }}">
     </form>
     {% when None %}
     <form method="post" action="/timer/start" class="time-timer-start">

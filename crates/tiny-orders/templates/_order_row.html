@@ -9,7 +9,7 @@
   <td class="actions-cell">
     <a class="button is-small is-light" href="/orders/{{ order.id }}"
        title="{{ tr.t("order-view-action") }}" aria-label="{{ tr.t("order-view-action") }}"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-eye"/></svg></a>
-    {% if order.has_invoice %}{% else %}
+    {% if can_issue && !order.has_invoice %}
     <form method="post" action="/web/orders/{{ order.id }}/invoice" class="inline-form">
       <button type="submit" class="button is-small is-link is-light"
               title="{{ tr.t("invoice-create-action") }}" aria-label="{{ tr.t("invoice-create-action") }}">{{ tr.t("invoice-button-label") }}</button>

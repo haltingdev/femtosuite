@@ -27,7 +27,7 @@
   </form>
 </div>
 <p class="suite-record-meta">
-  {% if contact.company_id > 0 %}<a href="/companies/{{ contact.company_id }}">{{ contact.company }}</a>{% endif %} · {{ contact.email }} · {{ contact.phone }} · {{ tr.t_var("contact-since", "date", contact.created_at) }}
+  {% if contact.company_id > 0 %}<a href="/companies/{{ contact.company_id }}">{{ contact.company }}</a> · {% endif %}{% if !contact.email.is_empty() %}<a href="mailto:{{ contact.email|urlencode }}">{{ contact.email }}</a> · {% endif %}{% if !contact.phone.is_empty() %}<a href="tel:{{ contact.phone.replace(' ', "") }}">{{ contact.phone }}</a> · {% endif %}{{ tr.t_var("contact-since", "date", contact.created_at) }}
   {% if !contact.tags.is_empty() %}<br>{% for t in contact.tags %}<a class="tag is-rounded" href="/contacts?tag={{ t|urlencode }}">{{ t }}</a> {% endfor %}{% endif %}
 </p>
 {% if contact.has_notes %}

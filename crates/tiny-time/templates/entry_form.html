@@ -33,7 +33,7 @@
     </div>
   </form>
   {% if !delete_action.is_empty() %}
-  <form method="post" action="{{ delete_action }}" class="time-form-delete"><button type="submit" class="button is-small is-danger is-outlined">{{ tr.t("delete") }}</button></form>
+  <form method="post" action="{{ delete_action }}" class="time-form-delete" data-confirm="{{ tr.t("entry-delete-confirm") }}"><button type="submit" class="button is-small is-danger is-outlined">{{ tr.t("delete") }}</button></form>
   {% endif %}
 </section>
 {% endblock %}

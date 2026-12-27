@@ -19,6 +19,8 @@ pub(super) struct RatesTemplate {
     pub(super) company_options: Vec<SelectOption>,
     pub(super) project_options: Vec<SelectOption>,
     pub(super) service_options: Vec<SelectOption>,
+    pub(super) amount: String,
+    pub(super) note: String,
     pub(super) currency: String,
     pub(super) today: String,
     pub(super) crm_down: bool,
@@ -69,7 +71,14 @@ fn rule_label(r: &Rounding, tr: &Tr) -> String {
     format!("{}, {}", tr.t_enum("rounding-mode", &r.mode), step_label(r.minutes, tr))
 }
 
-async fn page(state: &AppState, caller: &crate::CallerExt, headers: &HeaderMap, error: String, saved: bool) -> AppResult<Response> {
+async fn page(
+    state: &AppState,
+    caller: &crate::CallerExt,
+    headers: &HeaderMap,
+    error: String,
+    saved: bool,
+    typed: RateForm,
+) -> AppResult<Response> {
     crate::require_rates_read(caller)?;
     let tr = tr(headers);
     let fmt = Fmt::from_headers(headers);
@@ -101,22 +110,30 @@ async fn page(state: &AppState, caller: &crate::CallerExt, headers: &HeaderMap, 
     .collect();
     let head = tiny_ui::settings_head(&tr, &sections, saved, !editable);
 
-    let mut company_options = vec![SelectOption { value: String::new(), label: tr.t("rates-all-customers"), selected: true }];
-    company_options.extend(companies.iter().map(|c| SelectOption { value: c.id.to_string(), label: c.name.clone(), selected: false }));
-    let mut project_options = vec![SelectOption { value: String::new(), label: tr.t("rates-no-project"), selected: true }];
+    let mut company_options =
+        vec![SelectOption { value: String::new(), label: tr.t("rates-all-customers"), selected: typed.crm_company_id.is_empty() }];
+    let picked = |id: i64, typed: &str| typed == id.to_string();
+    company_options.extend(companies.iter().map(|c| SelectOption {
+        value: c.id.to_string(),
+        label: c.name.clone(),
+        selected: picked(c.id, &typed.crm_company_id),
+    }));
+    let mut project_options =
+        vec![SelectOption { value: String::new(), label: tr.t("rates-no-project"), selected: typed.project_id.is_empty() }];
     project_options.extend(projects.iter().filter(|p| p.status != "archived").map(|p| SelectOption {
         value: p.id.to_string(),
         label: match p.crm_company_id {
             Some(c) => format!("{} ({})", p.name, company_name(c)),
             None => p.name.clone(),
         },
-        selected: false,
+        selected: picked(p.id, &typed.project_id),
     }));
-    let mut service_options = vec![SelectOption { value: String::new(), label: tr.t("rates-all-services"), selected: true }];
+    let mut service_options =
+        vec![SelectOption { value: String::new(), label: tr.t("rates-all-services"), selected: typed.service_type_id.is_empty() }];
     service_options.extend(services.iter().filter(|s| !s.archived).map(|s| SelectOption {
         value: s.id.to_string(),
         label: s.name.clone(),
-        selected: false,
+        selected: picked(s.id, &typed.service_type_id),
     }));
     let rounding_company_options: Vec<SelectOption> =
         companies.iter().map(|c| SelectOption { value: c.id.to_string(), label: c.name.clone(), selected: false }).collect();
@@ -159,8 +176,10 @@ async fn page(state: &AppState, caller: &crate::CallerExt, headers: &HeaderMap, 
         company_options,
         project_options,
         service_options,
-        currency: tiny_core::org::default_currency(),
-        today: crate::clock::today().to_string(),
+        amount: typed.amount,
+        note: typed.note,
+        currency: if typed.currency.is_empty() { tiny_core::org::default_currency() } else { typed.currency },
+        today: if typed.valid_from.is_empty() { crate::clock::today().to_string() } else { typed.valid_from },
         crm_down,
         projects_down,
         default_mode_options: opts_enum(ROUNDING_MODES, &rounding.default.mode, &tr, "rounding-mode"),
@@ -194,7 +213,7 @@ pub(super) async fn rates_page(
     headers: HeaderMap,
     Query(q): Query<RatesQuery>,
 ) -> AppResult<Response> {
-    page(&state, &caller, &headers, String::new(), q.saved.is_some()).await
+    page(&state, &caller, &headers, String::new(), q.saved.is_some(), RateForm::default()).await
 }
 
 /// After a change: back to the section, or the page with the error.
@@ -209,7 +228,7 @@ async fn done(
         Ok(()) => Ok(Redirect::to(&format!("/settings/rates?saved=1#{anchor}")).into_response()),
         Err(crate::invoices::Fail::Invalid(e)) => {
             let msg = tr(headers).t_code(e.code, &e.args);
-            page(state, caller, headers, msg, false).await
+            page(state, caller, headers, msg, false, RateForm::default()).await
         }
         Err(crate::invoices::Fail::Other(e)) => Err(e),
     }
@@ -263,7 +282,7 @@ pub(super) async fn update_service_web(
     done(&state, &caller, &headers, result, "services").await
 }
 
-#[derive(Deserialize)]
+#[derive(Default, Deserialize)]
 pub(super) struct RateForm {
     #[serde(default)]
     pub(super) crm_company_id: String,
@@ -311,6 +330,10 @@ pub(super) async fn create_rate_web(
         crate::rates::save_rate(&state.pool, None, &input, &label(&caller)).await.map(|_| ())
     }
     .await;
+    if let Err(crate::invoices::Fail::Invalid(e)) = &result {
+        let msg = tr(&headers).t_code(e.code, &e.args);
+        return page(&state, &caller, &headers, msg, false, f).await;
+    }
     done(&state, &caller, &headers, result, "rates").await
 }
 

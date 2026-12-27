@@ -9,8 +9,8 @@
     <span class="suite-panel-meta">{{ contacts.len() }}</span>
     <div class="suite-panel-actions">
       <a class="button is-small is-light" href="/contacts/import"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-upload"/></svg>{{ tr.t("import-button") }}</a>
-      <a class="button is-small is-link" href="/contacts/new?next=/contacts"
-         hx-get="/contacts/new?next=/contacts" hx-target="#modal-container" hx-swap="innerHTML"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-plus"/></svg>{{ tr.t("contact-add") }}</a>
+      <a class="button is-small is-link" href="/contacts/new?next={{ next|urlencode }}"
+         hx-get="/contacts/new?next={{ next|urlencode }}" hx-target="#modal-container" hx-swap="innerHTML"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-plus"/></svg>{{ tr.t("contact-add") }}</a>
     </div>
   </header>
   <form class="suite-panel-body suite-filter-form" method="get" action="/contacts" aria-label="{{ tr.t("contacts-filter") }}">

@@ -21,6 +21,7 @@
 
 {% if editing %}
 <form method="post" action="/quotes/{{ id }}" class="invoice-editor">
+<button type="submit" name="intent" value="save" hidden></button>
 <section class="suite-panel" aria-labelledby="sec-recipient">
 <header class="suite-panel-head"><h2 class="suite-panel-title" id="sec-recipient">{{ tr.t("invoice-recipient-heading") }}</h2></header>
 <div class="suite-panel-body">
@@ -133,6 +134,7 @@
 <div class="suite-panel-body">
   {% if can_answer %}
   <form method="post" action="/web/quotes/{{ id }}/answer">
+    <button type="submit" disabled hidden></button>
     <div class="invoice-fields">
       <div class="field"><label class="label" for="a-date">{{ tr.t("quote-answer-date") }}</label>
         <input class="input" type="date" id="a-date" name="answered_on" value="{{ answer.answered_on }}" required></div>

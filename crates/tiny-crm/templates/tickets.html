@@ -8,15 +8,14 @@
     <h2 class="suite-panel-title" id="list-title">{{ tr.t("tickets-all") }}</h2>
     {% if !mailbox_tabs.is_empty() %}
     <nav class="suite-filter" aria-label="{{ tr.t("tickets-mailbox-filter") }}">
-      <a href="/tickets"{% if mailbox_filter.is_empty() %} aria-current="page"{% endif %}>{{ tr.t("tickets-mailbox-all") }}</a>
-      {% for tab in mailbox_tabs %}<a href="/tickets?mailbox={{ tab.value }}"{% if mailbox_filter == tab.value %} aria-current="page"{% endif %}>{{ tab.label }}</a>
+      {% for tab in mailbox_tabs %}<a href="{{ tab.href }}"{% if tab.current %} aria-current="page"{% endif %}>{{ tab.label }}</a>
       {% endfor %}
     </nav>
     {% endif %}
     <span class="suite-panel-meta">{{ tickets.len() }}</span>
     <div class="suite-panel-actions">
-      <a class="button is-small is-link" href="/tickets/new?next=/tickets"
-         hx-get="/tickets/new?next=/tickets" hx-target="#modal-container" hx-swap="innerHTML"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-plus"/></svg>{{ tr.t("ticket-open") }}</a>
+      <a class="button is-small is-link" href="/tickets/new?next={{ next|urlencode }}"
+         hx-get="/tickets/new?next={{ next|urlencode }}" hx-target="#modal-container" hx-swap="innerHTML"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-plus"/></svg>{{ tr.t("ticket-open") }}</a>
     </div>
   </header>
   <form class="suite-panel-body suite-filter-form" method="get" action="/tickets" aria-label="{{ tr.t("tickets-filter") }}">

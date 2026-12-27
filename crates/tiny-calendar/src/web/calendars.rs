@@ -8,10 +8,10 @@ use axum::http::HeaderMap;
 use axum::response::{IntoResponse, Redirect, Response};
 use tiny_calendar_api::*;
 use tiny_core::error::{AppError, AppResult};
-use tiny_core::fmt::Fmt;
+use tiny_core::fmt::{display_tz, Fmt};
 use tiny_core::i18n::Tr;
 
-use super::{calendar_label, form_error, form_status, is_member, reader, HtmlTemplate};
+use super::{calendar_label, form_error, form_status, is_member, reader, text, HtmlTemplate};
 use crate::i18n::{tr, validation_err};
 use crate::{caller, service, AppState, CallerExt};
 
@@ -249,6 +249,8 @@ pub async fn delete(State(state): State<AppState>, c: CallerExt, Path(id): Path<
 struct TrashRow {
     action: String,
     title: String,
+    /// The day of the event; empty for a calendar.
+    when: String,
     /// Where the event was, or that this is a calendar.
     place: String,
     deleted: String,
@@ -269,19 +271,27 @@ async fn trash_page(state: &AppState, c: &CallerExt, headers: &HeaderMap, error:
     let trash = reader(state, c).await?.trash().await?;
     let calendars = service::calendars(state, caller(c)).await?;
     let place = |id: i64| calendars.iter().find(|c| c.id == id).map(|c| calendar_label(&tr, c)).unwrap_or_default();
+    let zone = display_tz(headers);
+    let day = |at: &str| at.parse::<jiff::Timestamp>().map(|at| text::day_long(&tr, zone.to_datetime(at).date())).unwrap_or_default();
     let mut rows: Vec<(String, TrashRow)> = Vec::new();
     for e in trash.events {
         let action = format!("/trash/events/{}/restore", e.id);
         rows.push((
             e.deleted_at.clone(),
-            TrashRow { action, title: e.title, place: place(e.calendar_id), deleted: fmt.datetime(&e.deleted_at) },
+            TrashRow {
+                action,
+                title: if e.title.is_empty() { tr.t("event-untitled") } else { e.title },
+                when: day(&e.starts_at),
+                place: place(e.calendar_id),
+                deleted: fmt.datetime(&e.deleted_at),
+            },
         ));
     }
     for c in trash.calendars {
         let action = format!("/trash/calendars/{}/restore", c.id);
         rows.push((
             c.deleted_at.clone(),
-            TrashRow { action, title: c.name, place: tr.t("trash-calendar"), deleted: fmt.datetime(&c.deleted_at) },
+            TrashRow { action, title: c.name, when: String::new(), place: tr.t("trash-calendar"), deleted: fmt.datetime(&c.deleted_at) },
         ));
     }
     rows.sort_by(|a, b| b.0.cmp(&a.0));

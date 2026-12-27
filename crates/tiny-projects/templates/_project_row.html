@@ -12,7 +12,7 @@
       <input type="hidden" name="next" value="{{ project.next }}">
       <button type="submit" class="button is-small is-danger is-light"
               hx-post="/web/projects/{{ project.id }}/delete"
-              hx-confirm="{{ tr.t("project-delete-confirm") }}" title="{{ tr.t_var("button-delete-named", "name", project.name.as_str()) }}" aria-label="{{ tr.t_var("button-delete-named", "name", project.name.as_str()) }}"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-trash"/></svg></button>
+              hx-confirm="{% if project.restricted %}{{ tr.t("project-delete-confirm-restricted") }}{% else %}{{ tr.t("project-delete-confirm") }}{% endif %}" title="{{ tr.t_var("button-delete-named", "name", project.name.as_str()) }}" aria-label="{{ tr.t_var("button-delete-named", "name", project.name.as_str()) }}"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-trash"/></svg></button>
     </form>
     {% endif %}
   </td>

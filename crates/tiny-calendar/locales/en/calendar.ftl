@@ -99,6 +99,7 @@ event-edit = Change event
 event-untitled = Without a title
 event-changed-meanwhile = The event has been changed by someone else in the meantime. Please open it again and repeat your change, so that theirs isn't lost.
 event-time-required = The event needs a start and an end, each with a date and, unless it lasts all day, a time.
+event-repeat-end-before-start = The series would end before its first event. Choose a later last day.
 event-repeat-end-required = Say on which day or after how many times the event stops repeating.
 event-move-needs-all = A single occurrence can't go to another calendar. Choose to change the whole series, or leave the calendar as it is.
 event-move-exists = This event is in the other calendar already.
@@ -156,7 +157,10 @@ repeats-yearly-every = Every { $n } years
 repeats-custom = By a rule from another program
 repeats-on = { $repeat } on { $days }
 repeats-until = { $repeat }, until { $date }
-repeats-times = { $repeat }, { $n } times
+repeats-times = { $n ->
+    [one] { $repeat }, once
+   *[other] { $repeat }, { $n } times
+}
 nth-1 = the first { $day }
 nth-2 = the second { $day }
 nth-3 = the third { $day }
@@ -495,6 +499,8 @@ public-declined = You declined. You can change your answer here until the event 
 public-date-accepted = You accepted for { $when }.
 public-date-maybe = You may come on { $when }.
 public-date-declined = You declined for { $when }.
+public-closed = Invitation
+public-not-there = There is no invitation at this address any more. Perhaps the event was cancelled, or a character is missing in the address.
 public-thanks = Thank you, we have received your answer.
 public-file = Download the event for your own calendar
 

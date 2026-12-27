@@ -34,6 +34,7 @@ pub async fn list_companies_tagged(pool: &SqlitePool, tag: Option<&str>) -> Resu
             .await?
         }
     };
+    companies.sort_by_cached_key(|c| name_sort_key(&c.name));
     let ids: Vec<i64> = companies.iter().map(|c| c.id).collect();
     let mut tags = tags_for(pool, TagScope::Company, &ids).await?;
     for c in &mut companies {
@@ -110,6 +111,7 @@ pub async fn list_contacts_filtered(
 }
 
 async fn with_contact_tags(pool: &SqlitePool, mut contacts: Vec<ContactWithCompany>) -> Result<Vec<ContactWithCompany>, sqlx::Error> {
+    contacts.sort_by_cached_key(|c| name_sort_key(&c.name));
     let ids: Vec<i64> = contacts.iter().map(|c| c.id).collect();
     let mut tags = tags_for(pool, TagScope::Contact, &ids).await?;
     for c in &mut contacts {
@@ -868,7 +870,7 @@ fn tag_filter(tag: Option<&str>) -> Option<String> {
 }
 
 /// Sorts German names as a reader expects (ä with a, ß as ss).
-fn tag_sort_key(name: &str) -> String {
+fn name_sort_key(name: &str) -> String {
     name.to_lowercase()
         .chars()
         .flat_map(|c| match c {
@@ -910,7 +912,7 @@ pub async fn tags_for(pool: &SqlitePool, scope: TagScope, ids: &[i64]) -> Result
         out.entry(id).or_default().push(name);
     }
     for names in out.values_mut() {
-        names.sort_by_cached_key(|n| tag_sort_key(n));
+        names.sort_by_cached_key(|n| name_sort_key(n));
     }
     Ok(out)
 }
@@ -982,7 +984,7 @@ pub async fn list_tags(pool: &SqlitePool, viewer: &Viewer, scope: TagScope) -> R
             .bind(scope.as_str())
             .fetch_all(pool)
             .await?;
-    tags.sort_by_cached_key(|t| tag_sort_key(&t.name));
+    tags.sort_by_cached_key(|t| name_sort_key(&t.name));
     Ok(tags)
 }
 

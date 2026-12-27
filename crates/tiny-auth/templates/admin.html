@@ -37,24 +37,24 @@
       <a class="button is-small is-link" href="#invite"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-plus"/></svg>{{ tr.t("admin-invite-teammate") }}</a>
     </div>
   </header>
-  <div id="invite" class="suite-reveal suite-panel-foot" role="region" aria-labelledby="invite-title">
+  <div id="invite" class="suite-reveal suite-panel-foot{% if invite_open %} is-open{% endif %}" role="region" aria-labelledby="invite-title">
     <h3 class="suite-panel-title" id="invite-title">{{ tr.t("admin-invite-heading") }}</h3>
     <p class="is-size-7 has-text-grey mb-3">{{ tr.t("admin-invite-hint") }}</p>
     <form method="post" action="/admin/invite">
       <div class="field is-grouped is-grouped-multiline">
         <div class="control">
           <label class="label" for="invite-email">{{ tr.t("field-email") }}</label>
-          <input class="input" id="invite-email" type="email" name="email" required placeholder="teammate@example.com">
+          <input class="input" id="invite-email" type="email" name="email" value="{{ invite_email }}" required placeholder="teammate@example.com">
         </div>
         <div class="control">
           <label class="label" for="invite-name">{{ tr.t("field-name") }} <span class="has-text-grey has-text-weight-normal">{{ tr.t("admin-optional") }}</span></label>
-          <input class="input" id="invite-name" type="text" name="name">
+          <input class="input" id="invite-name" type="text" name="name" value="{{ invite_name }}">
         </div>
         <div class="control">
           <label class="label" for="invite-role">{{ tr.t("admin-invite-role") }}</label>
           <div class="select">
             <select id="invite-role" name="role" aria-describedby="invite-role-hint">
-              {% for r in invite_roles %}<option value="{{ r }}"{% if r.as_str() == "member" %} selected{% endif %}>{{ tr.t_enum("role", r) }}</option>{% endfor %}
+              {% for r in invite_roles %}<option value="{{ r }}"{% if r.as_str() == invite_role.as_str() %} selected{% endif %}>{{ tr.t_enum("role", r) }}</option>{% endfor %}
             </select>
           </div>
         </div>
@@ -70,7 +70,7 @@
       <p class="is-size-7 has-text-grey mb-3" id="invite-role-hint">{{ tr.t("admin-invite-role-hint") }}</p>
       <div class="field is-grouped">
         <div class="control"><button class="button is-link" type="submit">{{ tr.t("admin-invite-submit") }}</button></div>
-        <div class="control"><a class="button is-light" href="#">{{ tr.t("button-cancel") }}</a></div>
+        <div class="control"><a class="button is-light" href="{% if invite_open %}/admin{% else %}#{% endif %}">{{ tr.t("button-cancel") }}</a></div>
       </div>
     </form>
   </div>
@@ -98,7 +98,7 @@
           <td class="is-size-7 has-text-grey is-hidden-mobile">{{ user.created_at }}</td>
           <td>
             <div class="buttons are-small is-right">
-              <form method="post" action="/admin/users/{{ user.id }}/revoke">
+              <form method="post" action="/admin/users/{{ user.id }}/revoke" data-confirm="{{ tr.t_var("admin-sign-out-everywhere-confirm", "email", user.email.clone()) }}">
                 <button class="button is-light" type="submit" title="{{ tr.t("admin-sign-out-everywhere-title") }}">{{ tr.t("admin-sign-out-everywhere") }}</button>
               </form>
               {% if !user.is_self %}

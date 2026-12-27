@@ -214,9 +214,11 @@ mailbox-reconnect = Neu verbinden
 
 manage-heading = Verwalten
 give-heading = Jemand anderem geben
+give-confirm = Adresse übergeben? Das bisherige Passwort gilt sofort nicht mehr.
 give-text = Die Adresse behält ihre Mails, sodass die neue Person auch lesen kann, was schon da ist. Das bisherige Passwort gilt sofort nicht mehr.
 give-button = Übergeben
 reset-heading = Passwort zurücksetzen
+reset-confirm = Passwort zurücksetzen? Das bisherige gilt auf allen Geräten der Person sofort nicht mehr.
 reset-text = Das bisherige Passwort gilt sofort nicht mehr. Die Person bekommt eine Mail und legt ein neues fest, das du nicht erfährst.
 reset-button = Passwort zurücksetzen
 delete-heading = Löschen

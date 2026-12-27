@@ -1100,7 +1100,9 @@ async fn an_invitation_grants_the_role_it_was_sent_with() {
         .send()
         .await
         .unwrap();
-    assert_eq!(resp.headers()["location"], "/admin?error=role-invalid");
+    // Refused: the page again, with what was typed.
+    assert_eq!(resp.status(), 422);
+    assert!(resp.text().await.unwrap().contains(r#"value="bad@example.com""#));
 }
 
 async fn request_link_as(app: &TestApp, client: &str, email: &str) -> reqwest::Response {

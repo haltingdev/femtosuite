@@ -74,7 +74,7 @@ async fn wiki_end_to_end() {
 
     // Old slugs and bare ids redirect to the canonical URL.
     let r = http.get(format!("{base}/p/{}", page.id)).send().await.unwrap();
-    assert_eq!(r.status(), 308);
+    assert_eq!(r.status(), 307);
     assert_eq!(r.headers()["location"], format!("/p/{}-customer-onboarding", page.id));
 
     // Backlinks for the CRM record.
@@ -228,4 +228,19 @@ async fn share_tokens_are_shown_once_and_stored_hashed() {
     let plain: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM share_links WHERE token = ?").bind(&old).fetch_one(&pool).await.unwrap();
     assert_eq!(plain, 0);
     assert_eq!(status(old).await, 200);
+}
+
+#[tokio::test]
+async fn links_find_titles_with_umlauts() {
+    let pool = tiny_core::db::init_pool(&temp_db("umlaut"), tiny_wiki::migrator()).await.unwrap();
+    let (addr, _wiki) = tiny_wiki::spawn_ephemeral(pool, SuiteLinks::from_registry(vec![])).await.unwrap();
+    let base = format!("http://{addr}");
+    let wiki = TinyWikiClient::new(&base);
+    let page = |title: &str, body: &str| CreatePage { title: title.into(), body: body.into(), ..Default::default() };
+    let to = wiki.create_page(&page("Übergabe", "")).await.unwrap();
+    let from = wiki.create_page(&page("Start", "See [[Übergabe]] and [[übergabe]].")).await.unwrap();
+    let http = reqwest::Client::new();
+    let html = http.get(format!("{base}/p/{}-{}", from.id, from.slug)).send().await.unwrap().text().await.unwrap();
+    assert!(!html.contains("/new?title="), "{html}");
+    assert!(html.contains(&format!("href=\"/p/{}-{}\"", to.id, to.slug)), "{html}");
 }

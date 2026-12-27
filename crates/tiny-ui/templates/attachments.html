@@ -30,7 +30,7 @@
       <span class="suite-attachments-meta">{{ r.meta }}</span>
       <span class="suite-attachments-actions">
         <a class="button is-small is-white" href="{{ r.details_url }}" title="{{ tr.t_var("attachments-details", "name", r.name.clone()) }}" aria-label="{{ tr.t_var("attachments-details", "name", r.name.clone()) }}"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-more"/></svg></a>
-        <form method="post" action="{{ detach_base }}{{ r.id }}/detach" class="inline-form">
+        <form method="post" action="{{ detach_base }}{{ r.id }}/detach" class="inline-form" data-confirm="{{ tr.t_var("attachments-remove-confirm", "name", r.name.clone()) }}">
           <input type="hidden" name="target" value="{{ target }}">
           <input type="hidden" name="return_to" value="{{ return_to }}">
           <button type="submit" class="button is-small is-white" title="{{ tr.t_var("attachments-remove", "name", r.name.clone()) }}" aria-label="{{ tr.t_var("attachments-remove", "name", r.name.clone()) }}"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-x"/></svg></button>

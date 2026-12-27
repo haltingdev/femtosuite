@@ -19,6 +19,7 @@
 
 {% if editing %}
 <form method="post" action="/invoices/{{ id }}" class="invoice-editor">
+<button type="submit" name="intent" value="save" hidden></button>
 {% if is_credit %}
 <section class="suite-panel" aria-labelledby="sec-recipient">
 <header class="suite-panel-head"><h2 class="suite-panel-title" id="sec-recipient">{{ tr.t("credit-draft-heading") }}</h2></header>
@@ -174,7 +175,7 @@
     <div class="field"><label class="label" for="pay-amount">{{ tr.t("table-amount") }}</label>
       <input class="input invoice-num" id="pay-amount" name="amount" value="{{ pay_amount }}" inputmode="decimal" required></div>
     <div class="field invoice-pay-note"><label class="label" for="pay-note">{{ tr.t("field-note") }}</label>
-      <input class="input" id="pay-note" name="note" maxlength="2000"></div>
+      <input class="input" id="pay-note" name="note" value="{{ pay_note }}" maxlength="2000"></div>
     <div class="field"><button class="button is-success" type="submit">{% if b.owed_back %}{{ tr.t("payments-record-refund") }}{% else %}{{ tr.t("payments-record") }}{% endif %}</button></div>
   </form>
   <p class="help">{% if b.owed_back %}{{ tr.t("payments-refund-help") }}{% else %}{{ tr.t("payments-help") }}{% endif %}</p>
@@ -206,7 +207,7 @@
     <form method="post" action="/web/invoices/{{ id }}/credit-notes" class="inline-form">
       <input type="hidden" name="full" value="1">
       <button class="button is-danger is-light" type="submit"
-              hx-post="/web/invoices/{{ id }}/credit-notes" hx-vals='{"full": "1"}' hx-confirm="{{ tr.t("credit-full-confirm") }}">{{ tr.t("credit-full") }}</button>
+              hx-post="/web/invoices/{{ id }}/credit-notes" hx-vals='{"full": "1"}' hx-target="body" hx-confirm="{{ tr.t("credit-full-confirm") }}">{{ tr.t("credit-full") }}</button>
     </form>
     {% endif %}
     {% if can_credit_partial %}

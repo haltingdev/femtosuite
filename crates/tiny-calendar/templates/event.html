@@ -82,7 +82,7 @@
         </ul>
         {% endif %}
         {% if may_invite %}
-        <details class="cal-invite"{% if guests.is_empty() && !error.is_empty() %} open{% endif %}>
+        <details class="cal-invite"{% if invite_open %} open{% endif %}>
           <summary class="button is-small is-light">{{ tr.t("guest-add") }}</summary>
           <form method="post" action="/events/{{ id }}/guests">
             <input type="hidden" name="view" value="{{ view }}">
@@ -90,7 +90,7 @@
             {% call people_parts::choose(people) %}
             <div class="field">
               <label class="label" for="e-guests">{{ tr.t("guest-emails") }}</label>
-              <input class="input" id="e-guests" name="guests" autocomplete="off" spellcheck="false" aria-describedby="e-guests-help">
+              <input class="input" id="e-guests" name="guests" value="{{ invite_emails }}" autocomplete="off" spellcheck="false" aria-describedby="e-guests-help">
               <p class="help" id="e-guests-help">{{ tr.t("guest-emails-help") }}</p>
             </div>
             <button type="submit" class="button is-small is-link">{{ tr.t("guest-invite") }}</button>

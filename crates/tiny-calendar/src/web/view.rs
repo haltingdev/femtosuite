@@ -239,7 +239,7 @@ impl Page {
                 let at = e.occurrence.as_ref().map(|o| format!("&occurrence={}", urlencode(o))).unwrap_or_default();
                 Chip {
                     href: format!("/events/{}?view={}{at}", e.event_id, self.view),
-                    title: e.title.clone(),
+                    title: if e.title.is_empty() { self.tr.t("event-untitled") } else { e.title.clone() },
                     time,
                     until,
                     place: e.location.clone(),
@@ -611,7 +611,12 @@ pub async fn free(
     }
     let (r, page) = open(&state, &c, &headers, WEEK).await?;
     let given = |key: &str| q.get(key).map(String::as_str).unwrap_or_default();
-    let date = day_of(given("date"), &page.zone);
+    let mut date = day_of(given("date"), &page.zone);
+    let weekday = i64::from(date.weekday().to_monday_zero_offset());
+    if given("date").is_empty() && weekday > 4 {
+        // At the weekend the working days to look at are the next ones.
+        date = plus(date, 7 - weekday);
+    }
     let length = given("length").parse().ok().filter(|l| LENGTHS.contains(l)).unwrap_or(60);
     let mut all: Vec<&Calendar> = page.calendars.values().filter(|c| c.kind == KIND_PERSONAL).collect();
     all.sort_by_key(|c| (!c.own, calendar_label(&page.tr, c).to_lowercase(), c.id));

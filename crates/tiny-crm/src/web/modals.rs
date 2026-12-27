@@ -98,9 +98,9 @@ pub(super) async fn save_ticket_edit(
         Ok(tags) => tags,
         Err(e) => {
             let trl = tr(&headers);
+            let draft = TicketWithContact { contact_id: update.contact_id, category_id, ..ticket };
             let mut form =
-                build_ticket_edit_form(&state, &crate::viewer(&caller), &ticket, &next, in_modal, trl.t_code(e.code, &e.args), &trl)
-                    .await?;
+                build_ticket_edit_form(&state, &crate::viewer(&caller), &draft, &next, in_modal, trl.t_code(e.code, &e.args), &trl).await?;
             form.subject = update.subject.clone();
             form.priority_options = opts_prefixed("priority", &TICKET_PRIORITIES, &priority, &trl);
             form.tags = input.tags;
@@ -201,8 +201,9 @@ pub(super) async fn save_contact_edit(
         Err(e) => Err((e, billing_form)),
     };
     if let Err((e, billing_form)) = billing {
+        let draft = ContactWithCompany { company_id: update.company_id, ..contact };
         let mut form =
-            build_contact_edit_form(&state, &contact, &next, in_modal, tr(&headers).t_code(e.code, &e.args), &tr(&headers)).await?;
+            build_contact_edit_form(&state, &draft, &next, in_modal, tr(&headers).t_code(e.code, &e.args), &tr(&headers)).await?;
         form.billing = billing_form;
         form.name = update.name.clone();
         form.email = update.email.clone();
@@ -314,7 +315,8 @@ pub(super) async fn save_deal_edit(
     let tags = match checked {
         Ok(tags) => tags,
         Err(e) => {
-            let mut form = build_deal_edit_form(&state, &deal, &next, in_modal, e, &tr(&headers)).await?;
+            let draft = Deal { contact_id: update.contact_id, ..deal };
+            let mut form = build_deal_edit_form(&state, &draft, &next, in_modal, e, &tr(&headers)).await?;
             form.title = update.title.clone();
             form.value = input.value.clone();
             form.currency_options = currency_options(&update.currency);

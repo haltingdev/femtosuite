@@ -220,7 +220,8 @@ pub(super) async fn save_company_edit(
     let (tags, billing) = match checked {
         Ok(v) => v,
         Err(e) => {
-            let mut form = company_edit_form(&state, &company, &BillingDetails::default(), &next, in_modal, &tr(&headers)).await?;
+            let draft = Company { primary_contact_id: update.primary_contact_id, ..company };
+            let mut form = company_edit_form(&state, &draft, &BillingDetails::default(), &next, in_modal, &tr(&headers)).await?;
             form.name = update.name;
             form.tags = input.tags.clone();
             form.billing = billing_form;

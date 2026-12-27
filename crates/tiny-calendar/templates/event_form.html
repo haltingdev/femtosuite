@@ -102,7 +102,7 @@
         <input class="input" id="e-guests" name="guests" value="{{ form.guests }}" autocomplete="off" spellcheck="false" aria-describedby="e-guests-help">
         <p class="help" id="e-guests-help">{{ tr.t("guest-emails-help") }}</p>
       </div>
-      <p class="help"><a href="/free?date={{ form.start_date }}">{{ tr.t("guest-find-time") }}</a></p>
+      <p class="help"><a href="/free?date={{ form.start_date }}" target="_blank" rel="noopener">{{ tr.t("guest-find-time") }}</a></p>
     </fieldset>
     {% endif %}
     {% if let Some(found) = link_search %}

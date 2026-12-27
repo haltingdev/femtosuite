@@ -246,7 +246,8 @@ async fn booking_needs_sight_of_the_project() {
     let (s, timer) = w.post(OLE, "/api/v1/timer/start", json!({"project_id": 7})).await;
     assert_eq!((s, timer["code"].as_str()), (400, Some("entry-project-unknown")));
     assert_eq!(w.json(OLE, "/api/v1/timer").await, Value::Null);
-    assert_eq!(w.form(OLE, "/timer/start", &[("work", "p7t-"), ("week", "2026-W51")], false).await.0, 400);
+    let (s, page) = w.form(OLE, "/timer/start", &[("work", "p7t-"), ("week", "2026-W51")], false).await;
+    assert!(s == 422 && page.contains("/timer/start"), "the week again, with the reason: {s}");
     assert_eq!(w.form(OLE, "/timer/start", &[("work", "p8t-"), ("week", "2026-W51")], false).await.0, 303);
     assert_eq!(w.send(OLE, Method::POST, "/api/v1/timer/stop", json!({})).await.1["project_id"], 8);
     assert_eq!(w.count(OLE).await, 3);

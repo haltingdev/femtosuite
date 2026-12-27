@@ -426,14 +426,17 @@ pub async fn set_sha1(pool: &SqlitePool, sha256: &str, sha1: &str) -> Result<(),
 /// Live documents (not attachment-only) whose name contains `q` (all
 /// when empty), newest first.
 pub async fn find_files(pool: &SqlitePool, q: &str, limit: i64) -> Result<Vec<FileMeta>, sqlx::Error> {
-    let pattern = format!("%{}%", q.trim().replace('\\', "\\\\").replace('%', "\\%").replace('_', "\\_"));
-    sqlx::query_as(sqlx::AssertSqlSafe(format!(
-        "SELECT {FILE_COLS} FROM files WHERE deleted_at IS NULL AND attachment_only = 0 AND name LIKE ? ESCAPE '\\' ORDER BY created_at DESC, id DESC LIMIT ?"
+    // Compared in Rust: SQLite's LIKE takes "Ü" and "ü" for two letters.
+    let q = crate::names::key(q.trim());
+    let mut files: Vec<FileMeta> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
+        "SELECT {FILE_COLS} FROM files WHERE deleted_at IS NULL AND attachment_only = 0 ORDER BY created_at DESC, id DESC LIMIT ?"
     )))
-    .bind(pattern)
-    .bind(limit)
+    .bind(if q.is_empty() { limit } else { -1 })
     .fetch_all(pool)
-    .await
+    .await?;
+    files.retain(|f| crate::names::key(&f.name).contains(&q));
+    files.truncate(usize::try_from(limit).unwrap_or(0));
+    Ok(files)
 }
 
 /// A file's versions, newest first.
