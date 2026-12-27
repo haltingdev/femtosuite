@@ -1,0 +1,40 @@
+[package]
+name = "tiny-books"
+description = "Tiny suite: bookkeeping — receipts and suppliers' invoices"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+askama.workspace = true
+axum = { workspace = true, features = ["multipart"] } # receipt upload
+lopdf = "0.48" # the e-invoice inside a ZUGFeRD PDF (ADR 87)
+reqwest = { version = "0.13.5", features = ["json", "rustls"] } # tiny-files with a timeout
+rmcp.workspace = true
+roxmltree = "0.21" # e-invoices (ADR 87)
+schemars.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sqlx.workspace = true
+tokio.workspace = true
+tokio-util = { version = "0.7", features = ["io"] } # sending the ZIP from its file
+tower-http.workspace = true
+tracing.workspace = true
+zip = { version = "9.10", default-features = false } # the monthly handover (ADR 88)
+
+# Suite libraries
+tiny-core.workspace = true
+tiny-ui.workspace = true
+tiny-auth-client.workspace = true # stack auth middleware (ADR 17)
+tiny-books-api.workspace = true
+tiny-files-client.workspace = true # the originals (ADR 85, 86)
+tiny-projects-client.workspace = true # the project a receipt belongs to
+
+[dev-dependencies]
+reqwest = { version = "0.13.5", features = ["json", "rustls", "form", "multipart"] }
+tiny-books-client.workspace = true
+tiny-files = { path = "../tiny-files" } # a real files app: the two ask each other
+
+[lints]
+workspace = true

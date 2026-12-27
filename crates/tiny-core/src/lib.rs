@@ -6,6 +6,7 @@
 
 pub mod access;
 pub mod availability;
+pub mod client_addr;
 pub mod commands;
 pub mod config;
 pub mod csv;

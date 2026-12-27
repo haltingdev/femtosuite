@@ -2,6 +2,7 @@
 //! time-tracking.md step 2). German files use `;` and decimal commas,
 //! the way spreadsheets there open them.
 
+use tiny_core::csv::{defuse, quote};
 use tiny_core::i18n::Tr;
 use tiny_time_api::{format_amount, format_balance, format_minutes, Statement};
 
@@ -35,25 +36,6 @@ impl From<String> for Cell {
 
 fn num(value: String) -> Cell {
     Cell::Number(value)
-}
-
-/// Text that a spreadsheet would take for a formula, defused with a
-/// leading `'` (the OWASP advice on CSV injection; tab and carriage
-/// return count because some spreadsheets skip them).
-fn defuse(value: &str) -> std::borrow::Cow<'_, str> {
-    if value.starts_with(['=', '+', '-', '@', '\t', '\r']) {
-        format!("'{value}").into()
-    } else {
-        value.into()
-    }
-}
-
-fn quote(value: &str, sep: char) -> String {
-    if value.contains([sep, '"', '\n', '\r']) {
-        format!("\"{}\"", value.replace('"', "\"\""))
-    } else {
-        value.to_string()
-    }
 }
 
 fn field(cell: &Cell, sep: char) -> String {

@@ -22,8 +22,10 @@ use axum::http::{header, HeaderMap, HeaderName, HeaderValue, StatusCode};
 use axum::response::{IntoResponse, Response};
 use base64::Engine;
 use percent_encoding::percent_decode_str;
-use tiny_auth_client::api::SCOPE_CALENDAR;
+use tiny_auth_client::api::DEVICE_PURPOSE_CALENDAR;
+use tiny_auth_client::DeviceRefusal;
 use tiny_calendar_api::{Calendar, Target};
+use tiny_core::client_addr::ClientAddr;
 use tiny_core::error::AppError;
 use tiny_core::web::urlencode;
 use tiny_ical::MAX_SERIES_BYTES;
@@ -35,7 +37,7 @@ use crate::service::{self, Expected, Put};
 use crate::AppState;
 use xml::{element, escape, href, Filter, Multistatus, Name, Problem, Props, Report, APPLE, CALDAV, DAV, SERVER};
 
-/// Below this path only app passwords count.
+/// Below this path only device passwords count.
 pub const PREFIX: &str = "/dav/";
 /// Only [`discover`] is there.
 pub const WELL_KNOWN: &str = "/.well-known/";
@@ -151,27 +153,32 @@ fn credentials(headers: &HeaderMap) -> Option<(String, String)> {
 
 /// Who asks. If tiny-auth can't say, that is a 503: after a 401 a phone
 /// asks its owner for the password.
-async fn sign_in(state: &AppState, headers: &HeaderMap) -> Result<Person, Stop> {
+async fn sign_in(state: &AppState, headers: &HeaderMap, client: &str) -> Result<Person, Stop> {
     if !state.auth.is_enabled() {
         return Person::ask(state, 0).await?.ok_or(Stop::Plain(StatusCode::UNAUTHORIZED));
     }
     if let Some((email, password)) = credentials(headers) {
-        let asked = state.auth.check_app_password(&email, &password, SCOPE_CALENDAR).await;
-        match asked.map_err(|e| AppError::Unavailable(format!("asking tiny-auth about an app password failed: {e}")))? {
-            Some(user) => return Ok(Person::of(state, user).await?),
-            None => tracing::info!("a calendar program was refused: wrong email or app password"),
+        match state.auth.check_device(DEVICE_PURPOSE_CALENDAR, &password, client).await {
+            Ok(device) if device.user.email.eq_ignore_ascii_case(email.trim()) => return Ok(Person::of(state, device.user).await?),
+            Ok(_) | Err(DeviceRefusal::Unknown) => tracing::info!("a calendar program was refused: wrong email or password"),
+            Err(DeviceRefusal::Throttled) => return Err(Stop::Plain(StatusCode::TOO_MANY_REQUESTS)),
+            Err(DeviceRefusal::Unavailable) => return Err(AppError::Unavailable("asking tiny-auth about a device failed".into()).into()),
         }
     }
     Err(Stop::Plain(StatusCode::UNAUTHORIZED))
 }
 
-pub async fn handle(State(state): State<AppState>, req: Request) -> Response {
-    let mut res = match answer(&state, req).await {
+pub async fn handle(State(state): State<AppState>, ClientAddr(client): ClientAddr, req: Request) -> Response {
+    let mut res = match answer(&state, req, &client).await {
         Ok(res) => res,
         Err(stop) => stop.into_response(),
     };
     let unauthorized = res.status() == StatusCode::UNAUTHORIZED;
+    let throttled = res.status() == StatusCode::TOO_MANY_REQUESTS;
     let headers = res.headers_mut();
+    if throttled {
+        headers.insert(header::RETRY_AFTER, HeaderValue::from_static("300"));
+    }
     if unauthorized {
         headers.insert(header::WWW_AUTHENTICATE, HeaderValue::from_static("Basic realm=\"Calendar\", charset=\"UTF-8\""));
     }
@@ -180,13 +187,13 @@ pub async fn handle(State(state): State<AppState>, req: Request) -> Response {
     res
 }
 
-async fn answer(state: &AppState, req: Request) -> Answer {
+async fn answer(state: &AppState, req: Request, client: &str) -> Answer {
     let (head, body) = req.into_parts();
     let method = head.method.as_str().to_string();
     if method == "OPTIONS" {
         return Ok(([(header::ALLOW, "OPTIONS, GET, HEAD, PUT, DELETE, PROPFIND, PROPPATCH, REPORT")], ()).into_response());
     }
-    let person = sign_in(state, &head.headers).await?;
+    let person = sign_in(state, &head.headers, client).await?;
     // iPhones ask for a list of tasks right away, at an address of their
     // own making.
     if matches!(method.as_str(), "MKCALENDAR" | "MKCOL") {

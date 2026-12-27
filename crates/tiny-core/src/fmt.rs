@@ -147,6 +147,12 @@ impl Fmt {
         }
     }
 
+    /// The current day in the display timezone as `YYYY-MM-DD`, for date
+    /// fields.
+    pub fn today(&self) -> String {
+        self.tz.to_datetime(Timestamp::now()).date().to_string()
+    }
+
     /// Format a date-only value (`2026-02-14`) per locale **without** a
     /// timezone shift (a plain date has no time to shift):
     /// en `2026-02-14`, de `14.02.2026`.
@@ -162,6 +168,15 @@ impl Fmt {
             };
         }
         self.datetime(ts)
+    }
+
+    /// The day of a timestamp in the display timezone, without the time:
+    /// en `2026-12-19`, de `19.12.2026`.
+    pub fn day(&self, ts: &str) -> String {
+        match ts.parse::<Timestamp>() {
+            Ok(t) => self.date(&self.tz.to_datetime(t).date().to_string()),
+            Err(_) => self.date(ts),
+        }
     }
 }
 

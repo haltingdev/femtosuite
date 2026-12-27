@@ -5,7 +5,7 @@ mod common;
 
 use common::*;
 use reqwest::Method;
-use tiny_auth_client::api::{NewAppPassword, SCOPE_CALENDAR};
+use tiny_auth_client::api::{NewDevice, DEVICE_PURPOSE_CALENDAR};
 use tiny_calendar_client::api::*;
 
 const ALL: &str = "";
@@ -102,12 +102,8 @@ const ALARM: &str = "BEGIN:VALARM\r\nACTION:DISPLAY\r\nDESCRIPTION:Ring\r\nTRIGG
 
 impl World {
     async fn phone(&self, token: &str) -> Phone<'_> {
-        let made = self
-            .state
-            .auth
-            .create_app_password(token, &NewAppPassword { name: "Phone".into(), scope: SCOPE_CALENDAR.into() })
-            .await
-            .unwrap();
+        let made =
+            self.state.auth.add_device(token, &NewDevice { name: "Phone".into(), purpose: DEVICE_PURPOSE_CALENDAR.into() }).await.unwrap();
         let who = [ADMIN, MARA, OLE, GUEST].iter().position(|t| *t == token).unwrap() + 1;
         Phone { w: self, user: format!("u{who}@example.com"), password: made.password }
     }
@@ -198,7 +194,7 @@ async fn a_program_finds_the_calendars_from_the_host_alone() {
 }
 
 #[tokio::test]
-async fn only_an_app_password_opens_it() {
+async fn only_a_device_password_opens_it() {
     let w = World::start("dav-door").await;
     let mara = w.phone(MARA).await;
     let ask = |req: reqwest::RequestBuilder| async { req.send().await.unwrap() };
@@ -219,7 +215,7 @@ async fn only_an_app_password_opens_it() {
         assert!(r.headers()["www-authenticate"].to_str().unwrap().starts_with("Basic "));
     }
     assert_eq!(ask(propfind().basic_auth("U2@Example.com", Some(&mara.password))).await.status(), 207);
-    // Nor does the app password open anything else.
+    // Nor does the device password open anything else.
     for path in ["/week", "/api/v1/calendars"] {
         let r = ask(http().get(format!("{}{path}", w.base)).basic_auth("u2@example.com", Some(&mara.password))).await;
         assert_ne!(r.status(), 200, "{path}");

@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}{{ tr.t("device-title") }} · tiny auth{% endblock %}
+{% block content %}
+<div class="columns is-centered">
+  <div class="column is-half-desktop is-two-thirds-tablet">
+    {% if approved %}
+    <h1 class="title is-4">{{ tr.t("device-approved-title") }}</h1>
+    <div class="box">
+      <p class="mb-4">{{ tr.t("device-approved") }}</p>
+      <a class="button" href="/settings#devices">{{ tr.t("device-to-list") }}</a>
+    </div>
+    {% else if gone %}
+    <h1 class="title is-4">{{ tr.t("device-title") }}</h1>
+    <div class="box">
+      <p class="mb-4">{{ tr.t("device-request-gone") }}</p>
+      <a class="button" href="/settings#devices">{{ tr.t("device-to-list") }}</a>
+    </div>
+    {% else if guest %}
+    <h1 class="title is-4">{{ tr.t("device-title") }}</h1>
+    <div class="box"><p>{{ tr.t("device-not-for-guests") }}</p></div>
+    {% else %}
+    <h1 class="title is-4">{{ tr.t_var("device-heading", "name", program) }}</h1>
+    <div class="box">
+      {% if let Some(e) = error %}<p class="notification is-danger is-light py-2" role="alert">{{ e }}</p>{% endif %}
+      <p class="mb-3">{{ purpose }}</p>
+      <p class="mb-4">{{ tr.t_var("device-account", "email", email) }}</p>
+      <div class="notification is-warning is-light">{{ tr.t("device-warning") }}</div>
+      <form method="post" action="/devices/approve">
+        <input type="hidden" name="request" value="{{ request }}">
+        <div class="field">
+          <label class="label" for="device-name">{{ tr.t("device-name") }}</label>
+          <div class="control"><input class="input" id="device-name" name="name" value="{{ name }}" maxlength="{{ tiny_auth_api::MAX_DEVICE_NAME }}" required aria-describedby="device-name-help"></div>
+          <p class="help" id="device-name-help">{{ tr.t("device-name-hint") }}</p>
+        </div>
+        <div class="buttons mt-4">
+          <button class="button is-link" type="submit" name="answer" value="allow">{{ tr.t("device-allow") }}</button>
+          <button class="button is-light" type="submit" name="answer" value="deny" formnovalidate>{{ tr.t("device-deny") }}</button>
+        </div>
+      </form>
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

@@ -3,9 +3,9 @@
 - Status: accepted
 - Date: 2026-12-27
 - Plan: [calendar.md](../plans/calendar.md), step 4
-- Amends: [ADR 17](0017-stack-auth.md) (a second way to sign in, for the
-  calendar only)
-- Extends: [ADR 68](0068-secrets-tokens-and-who-may-use-them.md),
+- Extends: [ADR 83](0083-device-passwords.md) (a second purpose, and a
+  password to type),
+  [ADR 68](0068-secrets-tokens-and-who-may-use-them.md),
   [ADR 79](0079-tiny-calendar-access-and-storage.md),
   [ADR 91](0091-calendar-feeds.md)
 
@@ -17,18 +17,22 @@ name and a password. The suite has no passwords (ADR 17).
 
 ## Decision
 
-### App passwords, in tiny-auth
+### Signing in: a device password one types (ADR 83)
 
-- **One per device, named by the person, good for the calendar only.**
-  tiny-auth makes it: 20 letters and digits, 100 random bits. It is shown
-  once and kept as a hash. At most 50 per person.
+- **The devices of ADR 83 get a second purpose, `calendar`**, in the same
+  table, list and check as folder sync. A calendar program can't open a
+  page to be allowed on, so here the person makes the password first, in
+  the calendar, and types it on the device.
+- **Made to be typed:** 20 letters and digits that can't be mistaken for
+  each other, 100 random bits, compared without dashes and capitals. It is
+  shown once. At most 50 devices per person.
 - **It opens CalDAV and nothing else**: not the pages, not the REST API,
-  not MCP. Each password carries its scope, and an app asks tiny-auth with
-  the stack secret whether name, password and scope belong together.
-- **No lockout after wrong attempts.** 100 bits can't be guessed, and a
-  lockout would let a stranger who knows an address cut a phone off.
-- **It ends** when the person removes the device (in the calendar or in
-  the settings of tiny-auth), signs out everywhere, or leaves.
+  not MCP, not the files. The name typed next to it has to be the person's
+  email address.
+- **Guests can have one.** It shows what is shared with them, as the pages
+  do. Folder sync stays with members.
+- **It ends** as in ADR 83: when the person removes the device (in the
+  calendar or in the settings), signs out everywhere, or leaves.
 
 ### CalDAV, in tiny-calendar
 

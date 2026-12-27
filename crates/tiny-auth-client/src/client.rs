@@ -7,13 +7,13 @@ use tiny_auth_api::{SessionInfo, User};
 use tiny_core::http::ApiError;
 
 /// How long a successful validation is cached.
-const POSITIVE_TTL: Duration = Duration::from_secs(60);
+pub(crate) const POSITIVE_TTL: Duration = Duration::from_secs(60);
 /// How long a failed validation (bad token *or* unreachable auth app)
 /// is cached — short, so recovery is quick but storms are avoided.
 const NEGATIVE_TTL: Duration = Duration::from_secs(5);
 /// Upper bound on cached sessions; when reached, expired entries are
 /// dropped first, then the whole cache is cleared (it only saves calls).
-const MAX_CACHE_ENTRIES: usize = 10_000;
+pub(crate) const MAX_CACHE_ENTRIES: usize = 10_000;
 
 /// How long to wait for a notice to be mailed; longer than the mail
 /// server gets.
@@ -34,17 +34,17 @@ type CachedGroups = (Instant, Vec<tiny_auth_api::GroupSummary>);
 /// Cheap to clone; shares one connection pool and one cache.
 #[derive(Clone)]
 pub struct AuthClient {
-    http: reqwest::Client,
+    pub(crate) http: reqwest::Client,
     /// Internal (service-to-service) base URL of tiny-auth.
-    base_url: String,
+    pub(crate) base_url: String,
     /// Browser-facing base URL, for login redirects.
     pub public_url: String,
     /// The stack secret for machine-to-machine calls, if configured.
-    stack_secret: Option<String>,
+    pub(crate) stack_secret: Option<String>,
     /// The secret before the last change, still accepted (ADR 68).
     stack_secret_previous: Option<String>,
     /// Whether auth is enabled for this process.
-    enabled: bool,
+    pub(crate) enabled: bool,
     /// Path prefixes an app serves without sign-in (tiny-wiki's public
     /// share links, `/s/`), besides health and static assets.
     pub(crate) open_prefixes: Vec<&'static str>,
@@ -59,6 +59,7 @@ pub struct AuthClient {
     /// minute (pickers ask for it on every form).
     groups: Arc<Mutex<Option<CachedGroups>>>,
     cache: Arc<Mutex<HashMap<String, CacheEntry>>>,
+    pub(crate) devices: crate::device::DeviceCache,
 }
 
 impl AuthClient {
@@ -76,6 +77,7 @@ impl AuthClient {
             allow_guests: false,
             groups: Arc::new(Mutex::new(None)),
             cache: Arc::new(Mutex::new(HashMap::new())),
+            devices: Default::default(),
         }
     }
 
@@ -139,6 +141,7 @@ impl AuthClient {
             allow_guests: false,
             groups: Arc::new(Mutex::new(None)),
             cache: Arc::new(Mutex::new(HashMap::new())),
+            devices: Default::default(),
         }
     }
 
@@ -306,59 +309,6 @@ impl AuthClient {
         Self::answer(req).await?.json().await.map(Some).map_err(|e| ApiError::Decode(e.to_string()))
     }
 
-    /// Who signs in to a program with an app password (ADR 92), asked with
-    /// the stack secret and kept like a session. `Ok(None)`: wrong. An error
-    /// means that nobody knows, which a program must not take for a wrong
-    /// password.
-    pub async fn check_app_password(&self, email: &str, password: &str, scope: &str) -> Result<Option<User>, ApiError> {
-        let Some(secret) = self.stack_secret.as_deref().filter(|s| !s.is_empty() && self.enabled) else {
-            return Err(ApiError::Transport("there is no tiny-auth to ask".into()));
-        };
-        // What can't be one of ours isn't worth a call, nor a cache entry.
-        let Some(key) = tiny_auth_api::app_password_key(password) else { return Ok(None) };
-        let email = email.trim().to_ascii_lowercase();
-        // Not the shape of a session token, so the two can't meet.
-        let entry = format!("app-password {scope} {key} {email}");
-        if let Ok(cache) = self.cache.lock() {
-            if let Some(e) = cache.get(&entry).filter(|e| e.at.elapsed() < if e.user.is_some() { POSITIVE_TTL } else { NEGATIVE_TTL }) {
-                return Ok(e.user.clone());
-            }
-        }
-        let check = tiny_auth_api::AppPasswordCheck { email, password: key, scope: scope.into() };
-        let req = self.http.post(format!("{}/api/v1/app-passwords/check", self.base_url)).bearer_auth(secret).json(&check);
-        let user: Option<User> = match Self::answer(req).await {
-            Ok(resp) => Some(resp.json().await.map_err(|e| ApiError::Decode(e.to_string()))?),
-            // The same status without these words is about the stack secret.
-            Err(ApiError::Status { status: 401, body }) if body.contains("wrong email or app password") => None,
-            Err(e) => return Err(e),
-        };
-        self.remember(entry, user.clone());
-        Ok(user)
-    }
-
-    /// The person's app passwords, asked with their own session `token`.
-    pub async fn app_passwords(&self, token: &str) -> Result<Vec<tiny_auth_api::AppPassword>, ApiError> {
-        let req = self.http.get(format!("{}/api/v1/me/app-passwords", self.base_url)).bearer_auth(token);
-        Self::answer(req).await?.json().await.map_err(|e| ApiError::Decode(e.to_string()))
-    }
-
-    pub async fn create_app_password(
-        &self,
-        token: &str,
-        new: &tiny_auth_api::NewAppPassword,
-    ) -> Result<tiny_auth_api::AppPasswordCreated, ApiError> {
-        let req = self.http.post(format!("{}/api/v1/me/app-passwords", self.base_url)).bearer_auth(token).json(new);
-        Self::answer(req).await?.json().await.map_err(|e| ApiError::Decode(e.to_string()))
-    }
-
-    /// It stops working here at once, in other processes within a minute.
-    pub async fn remove_app_password(&self, token: &str, id: i64) -> Result<(), ApiError> {
-        let req = self.http.delete(format!("{}/api/v1/me/app-passwords/{id}", self.base_url)).bearer_auth(token);
-        Self::answer(req).await?;
-        self.forget_sessions();
-        Ok(())
-    }
-
     fn remember(&self, key: String, user: Option<User>) {
         if let Ok(mut cache) = self.cache.lock() {
             if cache.len() >= MAX_CACHE_ENTRIES {
@@ -384,7 +334,7 @@ impl AuthClient {
         Self::answer(req.timeout(NOTICE_TIMEOUT)).await.map(|_| true)
     }
 
-    async fn answer(req: reqwest::RequestBuilder) -> Result<reqwest::Response, ApiError> {
+    pub(crate) async fn answer(req: reqwest::RequestBuilder) -> Result<reqwest::Response, ApiError> {
         let resp = req.send().await.map_err(|e| ApiError::Transport(e.to_string()))?;
         let status = resp.status();
         if !status.is_success() {

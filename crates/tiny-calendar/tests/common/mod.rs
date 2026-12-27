@@ -5,7 +5,7 @@ use axum::extract::{Path, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use serde_json::{json, Value};
-use tiny_auth_client::api::{app_password_key, AppPassword, AppPasswordCheck, AppPasswordCreated, NewAppPassword};
+use tiny_auth_client::api::{typed_password_key, Device, DeviceAdded, DeviceCheckInput, NewDevice};
 use tiny_calendar::AppState;
 use tiny_calendar_client::api::*;
 use tiny_calendar_client::TinyCalendarClient;
@@ -35,9 +35,9 @@ pub struct Post {
     pub hang_up: bool,
     /// Answer to `GET /users/{id}` instead of the person.
     pub no_person: Option<(u16, &'static str)>,
-    /// App passwords: whose, and the entry with the password.
-    pub passwords: Vec<(i64, AppPasswordCreated)>,
-    /// Answer to any question about app passwords instead.
+    /// Devices: whose, and each with its password.
+    pub passwords: Vec<(i64, DeviceAdded)>,
+    /// Answer to any question about devices instead.
     pub no_passwords: Option<u16>,
 }
 
@@ -51,36 +51,36 @@ fn no_passwords(post: &Arc<Mutex<Post>>) -> Result<(), StatusCode> {
     post.lock().unwrap().no_passwords.map_or(Ok(()), |s| Err(StatusCode::from_u16(s).unwrap()))
 }
 
-async fn passwords(State(post): Shared, headers: HeaderMap) -> Result<axum::Json<Vec<AppPassword>>, StatusCode> {
+async fn passwords(State(post): Shared, headers: HeaderMap) -> Result<axum::Json<Vec<Device>>, StatusCode> {
     no_passwords(&post)?;
     let who = who(bearer(&headers)).ok_or(StatusCode::UNAUTHORIZED)?;
     let post = post.lock().unwrap();
-    Ok(axum::Json(post.passwords.iter().filter(|(p, _)| *p == who).map(|(_, a)| a.entry.clone()).collect()))
+    Ok(axum::Json(post.passwords.iter().filter(|(p, _)| *p == who).map(|(_, a)| a.device.clone()).collect()))
 }
 
 async fn new_password(
     State(post): Shared,
     headers: HeaderMap,
-    axum::Json(new): axum::Json<NewAppPassword>,
-) -> Result<axum::Json<AppPasswordCreated>, StatusCode> {
+    axum::Json(new): axum::Json<NewDevice>,
+) -> Result<axum::Json<DeviceAdded>, StatusCode> {
     no_passwords(&post)?;
     let who = who(bearer(&headers)).ok_or(StatusCode::UNAUTHORIZED)?;
     let mut post = post.lock().unwrap();
     let id = post.passwords.len() as i64 + 1;
-    let entry = AppPassword { id, name: new.name, scope: new.scope, created_at: "2026-06-01T08:00:00Z".into(), used_at: None };
-    let made = AppPasswordCreated { entry, password: format!("test-test-test-test-22{who}{}", id + 1) };
-    let made = AppPasswordCreated { password: made.password.replace('1', "z"), ..made };
+    let device = Device { id, name: new.name, purpose: new.purpose, created_at: "2026-06-01T08:00:00Z".into(), last_used_at: None };
+    let made = DeviceAdded { device, password: format!("test-test-test-test-22{who}{}", id + 1) };
+    let made = DeviceAdded { password: made.password.replace('1', "z"), ..made };
     post.passwords.push((who, made.clone()));
     Ok(axum::Json(made))
 }
 
 async fn no_password(State(post): Shared, headers: HeaderMap, Path(id): Path<i64>) -> Result<(), StatusCode> {
     let who = who(bearer(&headers)).ok_or(StatusCode::UNAUTHORIZED)?;
-    post.lock().unwrap().passwords.retain(|(p, a)| *p != who || a.entry.id != id);
+    post.lock().unwrap().passwords.retain(|(p, a)| *p != who || a.device.id != id);
     Ok(())
 }
 
-async fn check_password(state: Shared, headers: HeaderMap, axum::Json(asked): axum::Json<AppPasswordCheck>) -> Response {
+async fn check_password(state: Shared, headers: HeaderMap, axum::Json(asked): axum::Json<DeviceCheckInput>) -> Response {
     if bearer(&headers) != STACK {
         return StatusCode::UNAUTHORIZED.into_response();
     }
@@ -88,12 +88,15 @@ async fn check_password(state: Shared, headers: HeaderMap, axum::Json(asked): ax
         return status.into_response();
     }
     let found = state.0.lock().unwrap().passwords.iter().find_map(|(who, a)| {
-        let same = app_password_key(&a.password) == app_password_key(&asked.password) && a.entry.scope == asked.scope;
-        (same && asked.email == format!("u{who}@example.com")).then_some(*who)
+        let same = typed_password_key(&a.password) == typed_password_key(&asked.password) && a.device.purpose == asked.purpose;
+        same.then_some((*who, a.device.clone()))
     });
     match found {
-        Some(who) => user(state, headers, Path(who)).await.into_response(),
-        None => (StatusCode::UNAUTHORIZED, "wrong email or app password").into_response(),
+        Some((who, device)) => match user(state, headers, Path(who)).await {
+            Ok(axum::Json(user)) => axum::Json(json!({"device_id": device.id, "device_name": device.name, "user": user})).into_response(),
+            Err(refused) => refused,
+        },
+        None => (StatusCode::UNAUTHORIZED, "unknown device password").into_response(),
     }
 }
 
@@ -153,9 +156,9 @@ async fn fake_auth(post: Arc<Mutex<Post>>) -> String {
         .route("/api/v1/users/{id}", get(user))
         .route("/api/v1/user-notice", axum::routing::post(mail))
         .route("/api/v1/groups", get(groups))
-        .route("/api/v1/me/app-passwords", get(passwords).post(new_password))
-        .route("/api/v1/me/app-passwords/{id}", axum::routing::delete(no_password))
-        .route("/api/v1/app-passwords/check", axum::routing::post(check_password))
+        .route("/api/v1/me/devices", get(passwords).post(new_password))
+        .route("/api/v1/me/devices/{id}", axum::routing::delete(no_password))
+        .route("/api/v1/device-check", axum::routing::post(check_password))
         .with_state(post);
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();

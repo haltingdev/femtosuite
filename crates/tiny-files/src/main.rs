@@ -48,7 +48,9 @@ async fn main() -> anyhow::Result<()> {
         tracing::warn!("{warning}");
     }
     let state = tiny_files::AppState::new(pool, store, limits);
-    tiny_files::service::spawn_purger(state.clone());
+    // Before the first request: names are unique in a folder (ADR 80).
+    tiny_files::service::number_duplicates(&state).await?;
+    tiny_files::service::spawn_housekeeping(state.clone());
     let app = tiny_files::app(state);
 
     let listener = tokio::net::TcpListener::bind(&addr).await?;

@@ -79,6 +79,7 @@ cap-time-entries-approve = Alle Zeiten sehen und Wochen freigeben
 cap-time-pay-read = Bezahlung, Abwesenheiten und Monatsabrechnungen aller sehen
 cap-time-settings-manage = Wochenfreigabe und Rundung ändern
 cap-mail-domains-manage = Mail-Domains einrichten und ihre DNS-Einträge prüfen
+cap-books-receipts-manage = Alle Belege sehen und prüfen und die Kategorien ändern
 
 # Validierungs-Fehlercodes (i18n Schritt 5) — der Schlüssel IST der
 # stabile Code, den die API zurückgibt; { } markiert Argumente.
@@ -138,6 +139,7 @@ linked-events-heading = Termine
 linked-events-add = Neuer Termin
 linked-events-empty = In deinen Kalendern gibt es dazu noch keinen Termin.
 linked-events-repeats = Wiederholt sich
+search-kind-receipt = Beleg
 wiki-mentions-heading = Im Wiki
 
 # Panel „Stunden“ aus Tiny Time (Projekte, CRM)
@@ -173,6 +175,7 @@ attachments-error-upload-broken = Der Upload ist abgebrochen. Bitte versuche es 
 attachments-error-target-invalid = An diesen Datensatz lassen sich keine Dateien anhängen.
 attachments-error-record-not-found = Diesen Datensatz gibt es nicht (mehr).
 attachments-error-record-unavailable = Die App, zu der dieser Datensatz gehört, antwortet gerade nicht. Bitte versuche es gleich noch einmal.
+attachments-error-file-locked = Diese Datei ist gesperrt, weil ein geprüfter Eintrag auf ihr beruht. Sie bleibt deshalb angehängt.
 attachments-error-upload-failed = Die Datei konnte nicht gespeichert werden. Bitte versuche es gleich noch einmal.
 attachments-pick = Aus Dokumenten
 

@@ -1,9 +1,10 @@
 //! REST API for tiny-auth (mounted at `/api/v1`).
 //!
 //! Public: request-link, redeem. Session-bearing: session, logout,
-//! me/locale, me/app-passwords.
+//! me/locale, me/devices.
 //! Directory (`users`): an admin session or the stack secret, so other
 //! apps can name people and pick mailbox members (id, email, name).
+//! Devices (`device-requests`, `device-check`): the stack secret only.
 //! Admin (an admin user's session — the stack secret is NOT accepted
 //! here, ADR 24): users, roles, sessions, invites, org settings.
 //! Public: the org settings and logo (`GET /org`, `GET /org/logo`).
@@ -22,8 +23,8 @@ use tiny_core::error::AppError;
 use tiny_core::health::HealthResponse;
 use tiny_core::i18n::{resolve_locale, Locale};
 
-use crate::app_passwords;
 use crate::db;
+use crate::devices;
 use crate::service;
 use crate::AppState;
 
@@ -35,14 +36,16 @@ pub fn router() -> Router<AppState> {
         .route("/session", get(session))
         .route("/logout", post(logout))
         .route("/me/locale", put(set_my_locale))
-        .route("/me/app-passwords", get(my_app_passwords).post(create_app_password))
-        .route("/me/app-passwords/{id}", axum::routing::delete(remove_app_password))
-        .route("/app-passwords/check", post(check_app_password))
+        .route("/me/devices", get(my_devices).post(add_device))
+        .route("/me/devices/{id}", axum::routing::delete(remove_device))
         .route("/commands", get(commands))
         .route("/users", get(list_users))
         .route("/users/{id}", get(user_for_apps))
         .route("/admin-notice", post(admin_notice))
         .route("/user-notice", post(user_notice))
+        .route("/device-requests", post(device_request))
+        .route("/device-requests/poll", post(device_poll))
+        .route("/device-check", post(device_check))
         .route("/admin/users", get(admin_users))
         .route("/admin/users/{id}", put(admin_update_user).delete(admin_remove_user))
         .route("/admin/users/{id}/revoke-sessions", post(admin_revoke_sessions))
@@ -207,6 +210,66 @@ async fn admin_notice(
     Ok(Json(tiny_auth_api::NoticeSent { sent: service::notify_admins(&state, &notice).await? }))
 }
 
+fn only_apps(state: &AppState, headers: &HeaderMap) -> Result<(), AppError> {
+    if state.config.stack_caller(headers) {
+        Ok(())
+    } else {
+        Err(AppError::Unauthorized("only for the stack's apps".to_string()))
+    }
+}
+
+/// A refusal because of a limit per client: the shape of every coded
+/// error, with the status that tells a client to wait.
+fn throttled(e: &AppError, code: &'static str) -> axum::response::Response {
+    use axum::response::IntoResponse;
+    #[derive(serde::Serialize)]
+    struct Throttled {
+        error: String,
+        code: &'static str,
+    }
+    (StatusCode::TOO_MANY_REQUESTS, Json(Throttled { error: e.to_string(), code })).into_response()
+}
+
+/// An app asks for a program on a person's device (ADR 83).
+async fn device_request(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(input): Json<tiny_auth_api::DeviceRequestInput>,
+) -> Result<axum::response::Response, AppError> {
+    use axum::response::IntoResponse;
+    only_apps(&state, &headers)?;
+    match devices::start(&state, &input).await {
+        Ok(request) => Ok(Json(request).into_response()),
+        Err(e) if e.code() == Some(devices::THROTTLED) => Ok(throttled(&e, devices::THROTTLED)),
+        Err(e) => Err(e),
+    }
+}
+
+async fn device_poll(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(input): Json<tiny_auth_api::DevicePollInput>,
+) -> Result<Json<tiny_auth_api::DeviceGrant>, AppError> {
+    only_apps(&state, &headers)?;
+    let grant = devices::redeem(&state, &input.poll_token).await?;
+    grant.map(Json).ok_or_else(|| AppError::NotFound("not approved".to_string()))
+}
+
+async fn device_check(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(input): Json<tiny_auth_api::DeviceCheckInput>,
+) -> Result<axum::response::Response, AppError> {
+    use axum::response::IntoResponse;
+    only_apps(&state, &headers)?;
+    match devices::check(&state, &input.purpose, &input.password, &input.client).await {
+        Ok(Some(device)) => Ok(Json(device).into_response()),
+        Ok(None) => Err(AppError::Unauthorized("unknown device password".to_string())),
+        Err(e) if e.code() == Some(devices::THROTTLED) => Ok(throttled(&e, devices::THROTTLED)),
+        Err(e) => Err(e),
+    }
+}
+
 /// One person as their own session has them, with role and groups, so
 /// that a job without a session can decide what they may see (ADR 90).
 /// Only with the stack secret; the meeting link stays theirs.
@@ -248,15 +311,7 @@ async fn request_link(
     // refusal is the same for an address with an account and without.
     if let Err(e) = service::allow_link_request(&state, &client).await {
         if e.code() == Some(service::LINK_REQUESTS_THROTTLED) {
-            // The shape of every coded error, with the status that
-            // tells a client to wait.
-            #[derive(serde::Serialize)]
-            struct Throttled {
-                error: String,
-                code: &'static str,
-            }
-            let body = Throttled { error: e.to_string(), code: service::LINK_REQUESTS_THROTTLED };
-            return Ok((StatusCode::TOO_MANY_REQUESTS, Json(body)).into_response());
+            return Ok(throttled(&e, service::LINK_REQUESTS_THROTTLED));
         }
         return Err(e);
     }
@@ -311,38 +366,26 @@ async fn me(state: &AppState, headers: &HeaderMap) -> Result<User, AppError> {
     Ok(info.ok_or_else(|| AppError::Unauthorized("invalid or expired session".to_string()))?.user)
 }
 
-/// The person's passwords for programs (ADR 92), without the passwords.
-async fn my_app_passwords(State(state): State<AppState>, headers: HeaderMap) -> Result<Json<Vec<tiny_auth_api::AppPassword>>, AppError> {
+/// The person's devices, without the passwords.
+async fn my_devices(State(state): State<AppState>, headers: HeaderMap) -> Result<Json<Vec<tiny_auth_api::Device>>, AppError> {
     let user = me(&state, &headers).await?;
-    Ok(Json(app_passwords::list(&state.pool, user.id).await?))
+    Ok(Json(devices::list(&state.pool, user.id).await?))
 }
 
-async fn create_app_password(
+/// Add a device whose password the person types themselves (ADR 92).
+async fn add_device(
     State(state): State<AppState>,
     headers: HeaderMap,
-    Json(input): Json<tiny_auth_api::NewAppPassword>,
-) -> Result<(StatusCode, Json<tiny_auth_api::AppPasswordCreated>), AppError> {
+    Json(input): Json<tiny_auth_api::NewDevice>,
+) -> Result<(StatusCode, Json<tiny_auth_api::DeviceAdded>), AppError> {
     let user = me(&state, &headers).await?;
-    Ok((StatusCode::CREATED, Json(app_passwords::create(&state, &user, &input).await?)))
+    Ok((StatusCode::CREATED, Json(devices::add(&state, &user, &input).await?)))
 }
 
-async fn remove_app_password(State(state): State<AppState>, headers: HeaderMap, Path(id): Path<i64>) -> Result<StatusCode, AppError> {
+async fn remove_device(State(state): State<AppState>, headers: HeaderMap, Path(id): Path<i64>) -> Result<StatusCode, AppError> {
     let user = me(&state, &headers).await?;
-    app_passwords::remove(&state, &user, id).await?;
+    devices::remove(&state, &user, id).await?;
     Ok(StatusCode::NO_CONTENT)
-}
-
-/// An app asks who signs in to it with such a password. Only with the
-/// stack secret, so that nobody else can try passwords here.
-async fn check_app_password(
-    State(state): State<AppState>,
-    headers: HeaderMap,
-    Json(input): Json<tiny_auth_api::AppPasswordCheck>,
-) -> Result<Json<User>, AppError> {
-    if !state.config.stack_caller(&headers) {
-        return Err(AppError::Unauthorized("only for the stack's apps".to_string()));
-    }
-    Ok(Json(app_passwords::check(&state, &input).await?))
 }
 
 async fn logout(State(state): State<AppState>, headers: HeaderMap) -> Result<Json<OkResponse>, AppError> {

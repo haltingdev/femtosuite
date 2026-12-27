@@ -24,11 +24,13 @@
 
 mod caller;
 mod client;
+mod device;
 mod middleware;
 
 pub use caller::{require_admin, require_capability, Caller};
 pub use client::{startup_auth_guard, AuthClient};
-pub use middleware::auth_mw;
+pub use device::DeviceRefusal;
+pub use middleware::{auth_mw, refuse_guest};
 
 /// The API contract types, re-exported for convenience.
 pub use tiny_auth_api as api;

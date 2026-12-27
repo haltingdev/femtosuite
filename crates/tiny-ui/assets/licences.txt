@@ -194,6 +194,7 @@ commander 15.1.0 (MIT) https://github.com/tj/commander.js.git
 commander 8.3.0 (MIT) https://github.com/tj/commander.js.git
 concurrent-queue 2.5.0 (Apache-2.0 OR MIT) https://github.com/smol-rs/concurrent-queue
 const-oid 0.10.3 (Apache-2.0 OR MIT) https://github.com/RustCrypto/formats
+constant_time_eq 0.6.2 (CC0-1.0 OR MIT-0 OR Apache-2.0) https://codeberg.org/cesarb/constant_time_eq
 core_detect 1.0.0 (MIT/Apache-2.0) https://github.com/thomcc/core_detect
 core_maths 0.1.1 (MIT) https://github.com/robertbastian/core_maths
 cpubits 0.1.1 (MIT OR Apache-2.0) https://github.com/RustCrypto/utils
@@ -703,6 +704,7 @@ ttf-parser 0.25.1 (MIT OR Apache-2.0) https://github.com/harfbuzz/ttf-parser
 two-face 0.4.5 (MIT OR Apache-2.0) https://github.com/CosmicHorrorDev/two-face
 type-map 0.5.1 (MIT/Apache-2.0) https://github.com/kardeiz/type-map
 typed-arena 2.0.2 (MIT) https://github.com/SimonSapin/rust-typed-arena
+typed-path 0.13.0 (MIT OR Apache-2.0) https://github.com/chipsenkbeil/typed-path
 typenum 1.20.1 (MIT OR Apache-2.0) https://github.com/paholg/typenum
 typst 0.15.1 (Apache-2.0) https://github.com/typst/typst
 typst-assets 0.15.1 (Apache-2.0) https://github.com/typst/typst-assets
@@ -781,9 +783,11 @@ zerocopy-derive 0.8.66 (BSD-2-Clause OR Apache-2.0 OR MIT) https://github.com/go
 zerofrom 0.1.8 (Unicode-3.0) https://github.com/unicode-org/icu4x
 zerofrom-derive 0.1.8 (Unicode-3.0) https://github.com/unicode-org/icu4x
 zeroize 1.9.2 (Apache-2.0 OR MIT) https://github.com/RustCrypto/utils
+zeroize_derive 1.5.0 (Apache-2.0 OR MIT) https://github.com/RustCrypto/utils
 zerotrie 0.2.5 (Unicode-3.0) https://github.com/unicode-org/icu4x
 zerovec 0.11.9 (Unicode-3.0) https://github.com/unicode-org/icu4x
 zerovec-derive 0.11.7 (Unicode-3.0) https://github.com/unicode-org/icu4x
+zip 9.10.0 (MIT) https://github.com/zip-rs/zip2
 zlib-rs 0.6.10 (Zlib) https://github.com/trifectatechfoundation/zlib-rs
 zmij 1.0.23 (MIT) https://github.com/dtolnay/zmij
 zune-core 0.5.5 (MIT OR Apache-2.0 OR Zlib) https://github.com/etemesi254/zune-image
@@ -1502,7 +1506,7 @@ See the License for the specific language governing permissions and
 limitations under the License.
 
 ================================================================================
-adler2 2.0.1, allocator-api2 0.2.22, anyhow 1.0.105, async-channel 1.9.0, async-channel 2.5.0, async-trait 0.1.92, atomic-waker 1.1.2, basic-toml 0.1.10, biblatex 0.12.0, citationberg 0.7.0, concurrent-queue 2.5.0, displaydoc 0.2.7, dtoa 1.0.11, dyn-clone 1.0.20, event-listener 2.5.3, event-listener 5.4.2, event-listener-strategy 0.5.4, fastrand 2.5.0, flume 0.12.0, hayagriva 0.10.1, itoa 1.0.19, lazy_static 1.5.1, minimal-lexical 0.2.1, once_cell 1.21.4, parking 2.2.1, paste 1.0.15, pastey 0.2.3, pin-project 1.2.0, pin-project-internal 1.2.0, pin-project-lite 0.2.19, portable-atomic 1.15.0, proc-macro2 1.0.107, quote 1.0.47, ref-cast 1.0.27, ref-cast-impl 1.0.27, rustc-hash 2.1.5, semver 1.0.28, serde 1.0.230, serde_core 1.0.230, serde_derive 1.0.230, serde_derive_internals 0.30.0, serde_json 1.0.157, serde_path_to_error 0.1.20, serde_yaml 0.9.34+deprecated, syn 2.0.119, syn 3.0.10, thin-vec 0.2.21, thiserror 1.0.69, thiserror 2.0.21, thiserror-impl 1.0.69, thiserror-impl 2.0.21, unic-langid 0.9.6, unic-langid-impl 0.9.6, unic-langid-macros 0.9.6, unic-langid-macros-impl 0.9.6, unicode-ident 1.0.27, unsafe-libyaml 0.2.11, zmij 1.0.23
+adler2 2.0.1, allocator-api2 0.2.22, anyhow 1.0.105, async-channel 1.9.0, async-channel 2.5.0, async-trait 0.1.92, atomic-waker 1.1.2, basic-toml 0.1.10, biblatex 0.12.0, citationberg 0.7.0, concurrent-queue 2.5.0, displaydoc 0.2.7, dtoa 1.0.11, dyn-clone 1.0.20, event-listener 2.5.3, event-listener 5.4.2, event-listener-strategy 0.5.4, fastrand 2.5.0, flume 0.12.0, hayagriva 0.10.1, itoa 1.0.19, lazy_static 1.5.1, minimal-lexical 0.2.1, once_cell 1.21.4, parking 2.2.1, paste 1.0.15, pastey 0.2.3, pin-project 1.2.0, pin-project-internal 1.2.0, pin-project-lite 0.2.19, portable-atomic 1.15.0, proc-macro2 1.0.107, quote 1.0.47, ref-cast 1.0.27, ref-cast-impl 1.0.27, rustc-hash 2.1.5, semver 1.0.28, serde 1.0.230, serde_core 1.0.230, serde_derive 1.0.230, serde_derive_internals 0.30.0, serde_json 1.0.157, serde_path_to_error 0.1.20, serde_yaml 0.9.34+deprecated, syn 2.0.119, syn 3.0.10, thin-vec 0.2.21, thiserror 1.0.69, thiserror 2.0.21, thiserror-impl 1.0.69, thiserror-impl 2.0.21, typed-path 0.13.0, unic-langid 0.9.6, unic-langid-impl 0.9.6, unic-langid-macros 0.9.6, unic-langid-macros-impl 0.9.6, unicode-ident 1.0.27, unsafe-libyaml 0.2.11, zmij 1.0.23
 ================================================================================
 
 Permission is hereby granted, free of charge, to any
@@ -2174,7 +2178,7 @@ Redistribution and use in source and binary forms, with or without modification,
 THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ================================================================================
-allocator-api2 0.2.22, anyhow 1.0.105, async-trait 0.1.92, basic-toml 0.1.10, codex 0.3.0, comemo 0.5.1, comemo-macros 0.5.1, dtoa 1.0.11, dyn-clone 1.0.20, ecow 0.2.6, fundament-auth 0.7.0, fundament-core 0.7.0, fundament-db 0.7.0, fundament-files 0.7.0, hypher 0.1.8, itoa 1.0.19, libc 0.2.191, paste 1.0.15, pastey 0.2.3, pdf-writer 0.15.0, proc-macro2 1.0.107, quote 1.0.47, ref-cast 1.0.27, ref-cast-impl 1.0.27, rustc-hash 2.1.5, ryu 1.0.23, semver 1.0.28, serde 1.0.230, serde_core 1.0.230, serde_derive 1.0.230, serde_derive_internals 0.30.0, serde_json 1.0.157, serde_path_to_error 0.1.20, serde_urlencoded 0.7.1, serde_yaml 0.9.34+deprecated, subsetter 0.2.6, syn 2.0.119, syn 3.0.10, thin-vec 0.2.21, thiserror 1.0.69, thiserror 2.0.21, thiserror-impl 1.0.69, thiserror-impl 2.0.21, typst 0.15.1, typst-assets 0.15.1, typst-eval 0.15.1, typst-html 0.15.1, typst-layout 0.15.1, typst-library 0.15.1, typst-macros 0.15.1, typst-pdf 0.15.1, typst-realize 0.15.1, typst-svg 0.15.1, typst-syntax 0.15.1, typst-timing 0.15.1, typst-utils 0.15.1, unicode-ident 1.0.27, unicode-math-class 0.1.0, unscanny 0.1.0, xmp-writer 0.3.4
+allocator-api2 0.2.22, anyhow 1.0.105, async-trait 0.1.92, basic-toml 0.1.10, codex 0.3.0, comemo 0.5.1, comemo-macros 0.5.1, constant_time_eq 0.6.2, dtoa 1.0.11, dyn-clone 1.0.20, ecow 0.2.6, fundament-auth 0.7.0, fundament-core 0.7.0, fundament-db 0.7.0, fundament-files 0.7.0, hypher 0.1.8, itoa 1.0.19, libc 0.2.191, paste 1.0.15, pastey 0.2.3, pdf-writer 0.15.0, proc-macro2 1.0.107, quote 1.0.47, ref-cast 1.0.27, ref-cast-impl 1.0.27, rustc-hash 2.1.5, ryu 1.0.23, semver 1.0.28, serde 1.0.230, serde_core 1.0.230, serde_derive 1.0.230, serde_derive_internals 0.30.0, serde_json 1.0.157, serde_path_to_error 0.1.20, serde_urlencoded 0.7.1, serde_yaml 0.9.34+deprecated, subsetter 0.2.6, syn 2.0.119, syn 3.0.10, thin-vec 0.2.21, thiserror 1.0.69, thiserror 2.0.21, thiserror-impl 1.0.69, thiserror-impl 2.0.21, typed-path 0.13.0, typst 0.15.1, typst-assets 0.15.1, typst-eval 0.15.1, typst-html 0.15.1, typst-layout 0.15.1, typst-library 0.15.1, typst-macros 0.15.1, typst-pdf 0.15.1, typst-realize 0.15.1, typst-svg 0.15.1, typst-syntax 0.15.1, typst-timing 0.15.1, typst-utils 0.15.1, unicode-ident 1.0.27, unicode-math-class 0.1.0, unscanny 0.1.0, xmp-writer 0.3.4
 ================================================================================
 
 Apache License
@@ -2585,7 +2589,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ================================================================================
-approx 0.5.1, ciborium 0.2.2, ciborium-io 0.2.2, ciborium-ll 0.2.2, crc-fast 1.10.0, dompurify 3.5.1, email-encoding 0.4.4, email_address 0.2.10, encoding_rs 0.8.44, flume 0.12.0, kurbo 0.13.2, multiversion_no_op 1.0.0, object_store 0.14.3, peniko 0.6.1, polycool 0.4.0, rustls-platform-verifier 0.7.1, self_cell 1.3.0, siphasher 1.0.5, sse-stream 0.2.6, tinyvec 1.13.3, utf16_iter 1.1.0, utf8_iter 1.1.0, utf_types 1.0.0, write16 1.0.0, zeroize 1.9.2, zune-core 0.5.5, zune-jpeg 0.5.17
+approx 0.5.1, ciborium 0.2.2, ciborium-io 0.2.2, ciborium-ll 0.2.2, crc-fast 1.10.0, dompurify 3.5.1, email-encoding 0.4.4, email_address 0.2.10, encoding_rs 0.8.44, flume 0.12.0, kurbo 0.13.2, multiversion_no_op 1.0.0, object_store 0.14.3, peniko 0.6.1, polycool 0.4.0, rustls-platform-verifier 0.7.1, self_cell 1.3.0, siphasher 1.0.5, sse-stream 0.2.6, tinyvec 1.13.3, utf16_iter 1.1.0, utf8_iter 1.1.0, utf_types 1.0.0, write16 1.0.0, zeroize 1.9.2, zeroize_derive 1.5.0, zune-core 0.5.5, zune-jpeg 0.5.17
 ================================================================================
 
 Apache License
@@ -4996,7 +5000,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ================================================================================
-chacha20 0.10.2
+chacha20 0.10.2, zeroize_derive 1.5.0
 ================================================================================
 
 Copyright (c) 2019-2026 The RustCrypto Project Developers
@@ -6163,6 +6167,151 @@ CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
 OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
 IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
+
+================================================================================
+constant_time_eq 0.6.2
+================================================================================
+
+Creative Commons Legal Code
+
+CC0 1.0 Universal
+
+    CREATIVE COMMONS CORPORATION IS NOT A LAW FIRM AND DOES NOT PROVIDE
+    LEGAL SERVICES. DISTRIBUTION OF THIS DOCUMENT DOES NOT CREATE AN
+    ATTORNEY-CLIENT RELATIONSHIP. CREATIVE COMMONS PROVIDES THIS
+    INFORMATION ON AN "AS-IS" BASIS. CREATIVE COMMONS MAKES NO WARRANTIES
+    REGARDING THE USE OF THIS DOCUMENT OR THE INFORMATION OR WORKS
+    PROVIDED HEREUNDER, AND DISCLAIMS LIABILITY FOR DAMAGES RESULTING FROM
+    THE USE OF THIS DOCUMENT OR THE INFORMATION OR WORKS PROVIDED
+    HEREUNDER.
+
+Statement of Purpose
+
+The laws of most jurisdictions throughout the world automatically confer
+exclusive Copyright and Related Rights (defined below) upon the creator
+and subsequent owner(s) (each and all, an "owner") of an original work of
+authorship and/or a database (each, a "Work").
+
+Certain owners wish to permanently relinquish those rights to a Work for
+the purpose of contributing to a commons of creative, cultural and
+scientific works ("Commons") that the public can reliably and without fear
+of later claims of infringement build upon, modify, incorporate in other
+works, reuse and redistribute as freely as possible in any form whatsoever
+and for any purposes, including without limitation commercial purposes.
+These owners may contribute to the Commons to promote the ideal of a free
+culture and the further production of creative, cultural and scientific
+works, or to gain reputation or greater distribution for their Work in
+part through the use and efforts of others.
+
+For these and/or other purposes and motivations, and without any
+expectation of additional consideration or compensation, the person
+associating CC0 with a Work (the "Affirmer"), to the extent that he or she
+is an owner of Copyright and Related Rights in the Work, voluntarily
+elects to apply CC0 to the Work and publicly distribute the Work under its
+terms, with knowledge of his or her Copyright and Related Rights in the
+Work and the meaning and intended legal effect of CC0 on those rights.
+
+1. Copyright and Related Rights. A Work made available under CC0 may be
+protected by copyright and related or neighboring rights ("Copyright and
+Related Rights"). Copyright and Related Rights include, but are not
+limited to, the following:
+
+  i. the right to reproduce, adapt, distribute, perform, display,
+     communicate, and translate a Work;
+ ii. moral rights retained by the original author(s) and/or performer(s);
+iii. publicity and privacy rights pertaining to a person's image or
+     likeness depicted in a Work;
+ iv. rights protecting against unfair competition in regards to a Work,
+     subject to the limitations in paragraph 4(a), below;
+  v. rights protecting the extraction, dissemination, use and reuse of data
+     in a Work;
+ vi. database rights (such as those arising under Directive 96/9/EC of the
+     European Parliament and of the Council of 11 March 1996 on the legal
+     protection of databases, and under any national implementation
+     thereof, including any amended or successor version of such
+     directive); and
+vii. other similar, equivalent or corresponding rights throughout the
+     world based on applicable law or treaty, and any national
+     implementations thereof.
+
+2. Waiver. To the greatest extent permitted by, but not in contravention
+of, applicable law, Affirmer hereby overtly, fully, permanently,
+irrevocably and unconditionally waives, abandons, and surrenders all of
+Affirmer's Copyright and Related Rights and associated claims and causes
+of action, whether now known or unknown (including existing as well as
+future claims and causes of action), in the Work (i) in all territories
+worldwide, (ii) for the maximum duration provided by applicable law or
+treaty (including future time extensions), (iii) in any current or future
+medium and for any number of copies, and (iv) for any purpose whatsoever,
+including without limitation commercial, advertising or promotional
+purposes (the "Waiver"). Affirmer makes the Waiver for the benefit of each
+member of the public at large and to the detriment of Affirmer's heirs and
+successors, fully intending that such Waiver shall not be subject to
+revocation, rescission, cancellation, termination, or any other legal or
+equitable action to disrupt the quiet enjoyment of the Work by the public
+as contemplated by Affirmer's express Statement of Purpose.
+
+3. Public License Fallback. Should any part of the Waiver for any reason
+be judged legally invalid or ineffective under applicable law, then the
+Waiver shall be preserved to the maximum extent permitted taking into
+account Affirmer's express Statement of Purpose. In addition, to the
+extent the Waiver is so judged Affirmer hereby grants to each affected
+person a royalty-free, non transferable, non sublicensable, non exclusive,
+irrevocable and unconditional license to exercise Affirmer's Copyright and
+Related Rights in the Work (i) in all territories worldwide, (ii) for the
+maximum duration provided by applicable law or treaty (including future
+time extensions), (iii) in any current or future medium and for any number
+of copies, and (iv) for any purpose whatsoever, including without
+limitation commercial, advertising or promotional purposes (the
+"License"). The License shall be deemed effective as of the date CC0 was
+applied by Affirmer to the Work. Should any part of the License for any
+reason be judged legally invalid or ineffective under applicable law, such
+partial invalidity or ineffectiveness shall not invalidate the remainder
+of the License, and in such case Affirmer hereby affirms that he or she
+will not (i) exercise any of his or her remaining Copyright and Related
+Rights in the Work or (ii) assert any associated claims and causes of
+action with respect to the Work, in either case contrary to Affirmer's
+express Statement of Purpose.
+
+4. Limitations and Disclaimers.
+
+ a. No trademark or patent rights held by Affirmer are waived, abandoned,
+    surrendered, licensed or otherwise affected by this document.
+ b. Affirmer offers the Work as-is and makes no representations or
+    warranties of any kind concerning the Work, express, implied,
+    statutory or otherwise, including without limitation warranties of
+    title, merchantability, fitness for a particular purpose, non
+    infringement, or the absence of latent or other defects, accuracy, or
+    the present or absence of errors, whether or not discoverable, all to
+    the greatest extent permissible under applicable law.
+ c. Affirmer disclaims responsibility for clearing rights of other persons
+    that may apply to the Work or any use thereof, including without
+    limitation any person's Copyright and Related Rights in the Work.
+    Further, Affirmer disclaims responsibility for obtaining any necessary
+    consents, permissions or other rights required for any use of the
+    Work.
+ d. Affirmer understands and acknowledges that Creative Commons is not a
+    party to this document and has no duty or obligation with respect to
+    this CC0 or use of the Work.
+
+================================================================================
+constant_time_eq 0.6.2
+================================================================================
+
+Permission is hereby granted, free of charge, to any person obtaining a
+copy of this software and associated documentation files (the
+"Software"), to deal in the Software without restriction, including
+without limitation the rights to use, copy, modify, merge, publish,
+distribute, sublicense, and/or sell copies of the Software, and to
+permit persons to whom the Software is furnished to do so.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS
+OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
+IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,
+TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
+SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ================================================================================
 core_detect 1.0.0
@@ -18607,7 +18756,7 @@ OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ================================================================================
-spin 0.10.1, spin 0.9.9
+spin 0.10.1, spin 0.9.9, zip 9.10.0
 ================================================================================
 
 The MIT License (MIT)

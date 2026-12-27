@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block title %}{{ tr.t("nav-handovers") }} · Tiny Books{% endblock %}
+{% block content %}
+<h1 class="title is-4">{{ tr.t("handovers-heading") }}</h1>
+{% if !error.is_empty() %}<div class="notification is-danger is-light py-3 px-4" role="alert">{{ error }}</div>{% endif %}
+{% if let Some(id) = made %}
+<div class="notification is-success is-light py-3 px-4 books-made" role="status">
+  <p>{{ tr.t("handover-made") }}</p>
+  <a class="button is-link" href="/handovers/{{ id }}/zip"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-download"/></svg>{{ tr.t("zip-download") }}</a>
+</div>
+{% endif %}
+{% if manages %}
+<section class="suite-panel" aria-labelledby="months-heading">
+  <header class="suite-panel-head"><h2 class="suite-panel-title" id="months-heading">{{ tr.t("months-heading") }}</h2></header>
+  <p class="suite-panel-body books-prose">{{ tr.t("months-help") }}{% if undated > 0 %} {{ tr.t_var("months-undated", "count", undated) }}{% endif %}</p>
+  {% if months.is_empty() %}<p class="suite-empty">{{ tr.t("months-empty") }}</p>{% else %}
+  <div class="table-container">
+    <table class="table is-fullwidth suite-cards">
+      <thead><tr><th scope="col">{{ tr.t("filter-month") }}</th><th scope="col" class="books-num">{{ tr.t("state-checked") }}</th><th scope="col" class="books-num">{{ tr.t("month-open") }}</th><th scope="col">{{ tr.t("month-handed-over") }}</th><th scope="col"><span class="is-sr-only">{{ tr.t("zip-make") }}</span></th></tr></thead>
+      <tbody>
+        {% for m in months %}
+        <tr>
+          <td><a class="books-title" href="/?state=checked&month={{ m.month }}">{{ m.label }}</a></td>
+          <td class="books-num">{{ m.checked }}</td>
+          <td class="books-num">{% if m.open > 0 %}<a href="/?state=inbox&month={{ m.month }}">{{ m.open }}</a>{% else %}{{ m.open }}{% endif %}</td>
+          <td>{% if m.handed_over.is_empty() %}{{ tr.t("month-not-yet") }}{% else %}{{ m.handed_over }}{% endif %}{% if !m.news.is_empty() %} <span class="tag is-info">{{ m.news }}</span>{% endif %}</td>
+          <td class="books-num" data-label="">{% if m.checked > 0 %}<form method="post" action="/handovers"><input type="hidden" name="month" value="{{ m.month }}"><button type="submit" class="button is-small{% if m.due %} is-link{% endif %}" aria-label="{{ tr.t_var("zip-make-for", "month", m.label.clone()) }}">{{ tr.t("zip-make") }}</button></form>{% endif %}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+</section>
+{% endif %}
+<section class="suite-panel" aria-labelledby="done-heading">
+  <header class="suite-panel-head"><h2 class="suite-panel-title" id="done-heading">{{ tr.t("handovers-done") }}</h2></header>
+  {% if handovers.is_empty() %}<p class="suite-empty">{% if adviser %}{{ tr.t("handovers-empty-adviser") }}{% else %}{{ tr.t("handovers-empty") }}{% endif %}</p>{% else %}
+  <div class="table-container">
+    <table class="table is-fullwidth suite-cards">
+      <thead><tr><th scope="col">{{ tr.t("filter-month") }}</th><th scope="col">{{ tr.t("handover-created") }}</th><th scope="col" class="books-num">{{ tr.t("nav-receipts") }}</th><th scope="col" class="books-num">{{ tr.t("handover-supplements") }}</th><th scope="col"><span class="is-sr-only">{{ tr.t("zip-download") }}</span></th></tr></thead>
+      <tbody>
+        {% for h in handovers %}
+        <tr>
+          <td class="books-title">{{ h.label }}</td>
+          <td>{{ h.at }} <span class="suite-record-meta">{{ h.by }}</span></td>
+          <td class="books-num">{{ h.receipts }}</td>
+          <td class="books-num">{{ h.supplements }}</td>
+          <td class="books-num" data-label=""><a class="button is-small" href="/handovers/{{ h.id }}/zip" aria-label="{{ tr.t_var("zip-download-of", "month", h.label.clone()) }}"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-download"/></svg>{{ tr.t("zip-download") }}</a></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+</section>
+{% endblock %}

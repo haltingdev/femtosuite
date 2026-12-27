@@ -90,17 +90,11 @@ async fn files_end_to_end() {
     assert_eq!(blob_count(&blobs), 2);
     assert_eq!(files.list(None).await.unwrap().files.len(), 2);
 
-    // A folder with something in it is not deleted.
-    let r = http.delete(format!("{url}/api/v1/folders/{}", contracts.id)).send().await.unwrap();
-    assert_eq!(r.status(), 409);
-
     // Delete: to the trash first; the blob stays while anything uses it.
     let r = http.delete(format!("{url}/api/v1/files/{}", pdf.id)).send().await.unwrap();
     assert_eq!(r.status(), 204);
     assert!(files.get(pdf.id).await.is_err());
     assert_eq!(files.trash().await.unwrap().len(), 1);
-    // A folder holding a file in the trash is not empty yet.
-    assert_eq!(http.delete(format!("{url}/api/v1/folders/{}", y2027.id)).send().await.unwrap().status(), 409);
     files.purge(pdf.id).await.unwrap();
     assert_eq!(blob_count(&blobs), 2);
     files.delete(copy.id).await.unwrap();
@@ -109,9 +103,9 @@ async fn files_end_to_end() {
     assert_eq!(blob_count(&blobs), 1);
     assert!(files.get(copy.id).await.is_err());
     assert!(files.trash().await.unwrap().is_empty());
-    // Now empty: the folders can go, child first.
-    assert_eq!(http.delete(format!("{url}/api/v1/folders/{}", y2027.id)).send().await.unwrap().status(), 204);
+    // Folders go to the trash too (tests/trash.rs).
     assert_eq!(http.delete(format!("{url}/api/v1/folders/{}", contracts.id)).send().await.unwrap().status(), 204);
+    assert!(files.list(Some(y2027.id)).await.is_err());
 
     // Search by name: files and folders.
     let invoices = files.create_folder(&CreateFolder { name: "Rechnungen".into(), parent_id: None }).await.unwrap();

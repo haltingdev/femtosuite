@@ -14,7 +14,7 @@ use std::time::{Duration, Instant};
 
 use axum::http::{HeaderMap, StatusCode};
 use futures::StreamExt;
-use sqlx::SqlitePool;
+use sqlx::{SqliteConnection, SqlitePool};
 use tiny_auth_client::Caller;
 pub use tiny_core::access::Tree;
 use tiny_core::access::Viewer;
@@ -22,8 +22,13 @@ use tiny_files_api::Target;
 
 /// The folder tree and its grants.
 pub async fn load(pool: &SqlitePool) -> Result<Tree, sqlx::Error> {
-    let rows: Vec<(i64, Option<i64>)> = sqlx::query_as("SELECT id, parent_id FROM folders").fetch_all(pool).await?;
-    let grants: Vec<(i64, i64)> = sqlx::query_as("SELECT folder_id, group_id FROM folder_groups").fetch_all(pool).await?;
+    load_on(&mut *pool.acquire().await?).await
+}
+
+/// [`load`] inside a transaction.
+pub async fn load_on(conn: &mut SqliteConnection) -> Result<Tree, sqlx::Error> {
+    let rows: Vec<(i64, Option<i64>)> = sqlx::query_as("SELECT id, parent_id FROM folders").fetch_all(&mut *conn).await?;
+    let grants: Vec<(i64, i64)> = sqlx::query_as("SELECT folder_id, group_id FROM folder_groups").fetch_all(conn).await?;
     Ok(Tree::new(rows, grants))
 }
 
@@ -186,6 +191,7 @@ fn record_api_path(t: &Target) -> Option<String> {
         ("orders", "invoice") => "invoices",
         ("orders", "quote") => "quotes",
         ("wiki", "page") => "pages",
+        ("books", "receipt") => "receipts",
         _ => return None,
     };
     Some(format!("/api/v1/{list}/{}", t.id))

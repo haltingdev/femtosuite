@@ -31,6 +31,7 @@ x-app-peer-urls: &app-peer-urls
   TINY_TIME_URL: http://time:3004
   TINY_MAIL_URL: http://mail:3007
   TINY_CALENDAR_URL: http://calendar:3008
+  TINY_BOOKS_URL: http://books:3009
 
 # Browser-facing URLs for the app picker links. Inside the compose
 # network the apps reach each other by service name (TINY_*_URL), but
@@ -46,6 +47,7 @@ x-app-public-urls: &app-public-urls
   TINY_TIME_PUBLIC_URL: http://localhost:3004
   TINY_MAIL_PUBLIC_URL: http://localhost:3007
   TINY_CALENDAR_PUBLIC_URL: http://localhost:3008
+  TINY_BOOKS_PUBLIC_URL: http://localhost:3009
 
 # Dev mode (ADR 21): the ONLY dev-mode indicator. Off by default.
 # Pass it one of three ways:
@@ -260,6 +262,28 @@ services:
       timeout: 3s
       retries: 12
 
+  # Bookkeeping: receipts (ADR 85). Their originals are in files.
+  books:
+    <<: *app-hardening
+    build:
+      context: .
+      args:
+        APP: tiny-books
+        GIT_SHA: ${GIT_SHA:-unknown}
+    environment:
+      <<: [*app-peer-urls, *app-public-urls, *stack-auth, *dev-mode]
+      TINY_ADDR: 0.0.0.0:3009
+      TINY_DB: sqlite:/data/tiny-books.db
+    ports:
+      - "127.0.0.1:3009:3009"
+    volumes:
+      - books-data:/data
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:3009/api/v1/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
   # S3-compatible storage for tiny-files in development (MinIO stopped
   # publishing images in 2025). Console on http://localhost:9001.
   rustfs:
@@ -384,4 +408,5 @@ volumes:
   time-data:
   mail-data:
   calendar-data:
+  books-data:
   rustfs-data:

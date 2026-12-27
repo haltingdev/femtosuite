@@ -27,6 +27,7 @@ Larger changes start as a plan in [docs/plans/](docs/plans/README.md)
 | **tiny-time** | clock | 3004 | Time tracking: a week grid per person, a timer, entries on tiny-projects projects and tasks, weekly submission with optional approval, reports (ADR 38) |
 | **tiny-mail** | mail | 3007 | Mail domains: which DNS records a domain needs for its mail provider, what is missing, and a daily check that tells the admins when one disappears (ADR 77). The mail program follows |
 | **tiny-calendar** | calendar | 3008 | Appointments of people and teams: week and month, repeating events, sharing by calendar and group, import of `.ics` files, due dates and absences from the other apps, addresses to subscribe to, phones in sync (ADR 79, 82, 89 to 92) |
+| **tiny-books** | archive | 3009 | Bookkeeping, so far receipts and suppliers' invoices: handed in as a photo, PDF or e-invoice, read or typed in beside the original, checked by a person, handed over to the tax adviser by the month; members see their own (ADR 85) |
 | **tiny-auth** | lock | 3003 | Stack auth (ADR 17): magic links + 6-digit codes, sessions, invite-only accounts; every other app validates against it |
 
 ## Workspace layout
@@ -55,6 +56,9 @@ crates/
 ├── tiny-calendar-api    # tiny-calendar's REST contract types
 ├── tiny-calendar-client # Typed HTTP client for tiny-calendar
 ├── tiny-calendar        # Calendar: appointments of people and teams
+├── tiny-books-api       # tiny-books' REST contract types and the arithmetic of a receipt
+├── tiny-books-client    # Typed HTTP client for tiny-books
+├── tiny-books           # Bookkeeping: receipts (web UI, REST API, MCP)
 ├── tiny-auth-api        # tiny-auth's REST contract types
 ├── tiny-auth-client     # Session validation client + axum auth middleware
 └── tiny-auth            # App 4: stack auth (web UI, REST API)
@@ -202,6 +206,7 @@ cargo test --workspace
   `cargo fmt` before committing);
 - `cargo clippy`, where any warning fails the run;
 - build and `cargo test`;
+- `sync`: rclone keeps two folders in sync with tiny-files (ADR 84);
 - `deny`, `unused`: advisories, licences and sources of dependencies
   (`deny.toml`), and dependencies no code uses;
 - `licences`: the licence texts every app serves at
@@ -222,7 +227,7 @@ release can't fail CI by itself; moving to one is a deliberate change.
 
 ```bash
 scripts/ci.sh            # everything
-scripts/ci.sh compose    # one step: fmt | clippy | build | test | compose | editor
+scripts/ci.sh compose    # one step: fmt | clippy | build | test | sync | compose | editor
                          # | deny | unused | secrets | workflows | shell
 ```
 
@@ -325,7 +330,7 @@ All apps at once, in one terminal (builds once, output prefixed by
 app, Ctrl+C stops all):
 
 ```bash
-scripts/dev.sh                # crm, projects, orders, time, wiki, files, mail, calendar; auth off
+scripts/dev.sh                # crm, projects, orders, time, wiki, files, mail, calendar, books; auth off
 scripts/dev.sh --with-auth    # plus tiny-auth (admin@example.com), auth enforced
 scripts/dev.sh crm wiki       # only some apps
 ```
@@ -586,13 +591,20 @@ upload only with `TINY_FILES_GUEST_UPLOADS=1` (ADR 76).
 
 **Versions, trash, thumbnails** (ADR 45): uploading on a file's page
 adds a version; the name stays and older versions stay downloadable
-(or are made current again, as a new version). A file's page also
-moves it to another folder; it then follows that folder's access.
-Deleting moves a file to the **trash** (`/trash`) for
+(or are made current again, as a new version).
+Deleting moves a file, or a folder with everything in it (ADR 81), to
+the **trash** (`/trash`) for
 `TINY_FILES_TRASH_DAYS` (default 30), where members restore it; after
 that, or on "delete for good" (`files.delete`), its blobs go once no
 version uses them. Images get a 256 px JPEG thumbnail, made on first
 view and kept next to the blob.
+
+**Names and places** (ADR 80): a name is there once per folder, for
+files and folders together and whatever the case. An upload or a file
+from the trash whose name is in use gets a number (`offer (2).pdf`);
+creating, renaming or moving something onto it is refused. Members
+rename and move a file on its page and a folder under "Rename or move",
+with everything in it; both then follow the access of the new place.
 
 **Attachments** (ADR 45): any record (`crm:contact:12`, `crm:deal:4`,
 `crm:ticket:7`, `projects:task:3`, `orders:invoice:2`, `orders:quote:3`,
@@ -618,25 +630,43 @@ Web UI
 at `/`, REST API at `/api/v1`, MCP at `/mcp` (5 tools: `list_files`,
 `search_files`, `get_file_text`, `list_attachments`, `attach_file`).
 
+**Folder sync** (ADR 84): desktop apps that can sync with a Nextcloud
+server keep a folder on a computer in sync with tiny-files; we test with
+[DriveCraft](https://github.com/fballiano/drivecraft). The app asks for
+the address of tiny-files, the person allows the device on a page of
+tiny-auth, and finds it in their settings from then on (ADR 83).
+Overwriting adds a version, deleting goes to the trash, and a file or
+folder renamed on the computer stays the same one here, with its
+versions, attachments and access. Members only; the page `/sync`
+explains the setup to them. Tried on macOS so far, not on Windows or
+Linux. The app must be reached
+over https at `TINY_FILES_PUBLIC_URL`.
+
 ### REST API
 
 | Method | Path | Description |
 |--------|------|-------------|
-| GET/POST | `/api/v1/files?folder_id=` | A folder's listing / upload (multipart: `folder_id` and/or `target`, then one or more `file` parts) |
+| GET/POST | `/api/v1/files?folder_id=` | A folder's listing / upload (multipart: `folder_id` and/or `target`, then one or more `file` parts, each optionally after a `modified` time in RFC 3339) |
 | GET/DELETE | `/api/v1/files/{id}` | One file's metadata / move to the trash (members) |
 | GET    | `/api/v1/files/{id}/content` | The content, always as a download |
 | GET    | `/api/v1/files/{id}/thumbnail` | JPEG thumbnail of an image (404 otherwise) |
 | GET/POST | `/api/v1/files/{id}/versions` | Versions, newest first / upload a new one (multipart `file`; 409 if unchanged) |
 | GET    | `/api/v1/files/{id}/versions/{n}/content` | One version's content |
 | POST   | `/api/v1/files/{id}/versions/{n}/restore` | Make version n current again (as a new version) |
-| POST   | `/api/v1/files/{id}/move` | `{"folder_id": n}` (or `null` for the top level): move into a folder you see |
+| POST   | `/api/v1/files/{id}/move` | `{"folder_id": n}` (or `null` for the top level): move into a folder you see (409 `name-taken`) |
+| POST   | `/api/v1/files/{id}/rename` | `{"name": ".."}` (409 `name-taken`; members) |
 | GET    | `/api/v1/files/{id}/attachments` | The records a file is attached to |
 | GET/POST/DELETE | `/api/v1/attachments?target=crm:deal:4` | A record's files / attach `{"file_id", "target"}` / detach (`&file_id=`) |
-| GET    | `/api/v1/trash` | The trash, with the day each file is removed |
-| POST   | `/api/v1/trash/{id}/restore` | Restore from the trash |
+| GET    | `/api/v1/trash` | The files in the trash, with the day each is removed |
+| POST   | `/api/v1/trash/{id}/restore` | Restore from the trash (409 `restore-folder-first`) |
 | DELETE | `/api/v1/trash/{id}` | Remove for good (`files.delete`) |
+| GET    | `/api/v1/trash/folders` | The folders in the trash |
+| POST   | `/api/v1/trash/folders/{id}/restore` | Restore with everything deleted with it (409 `restore-folder-first`; members) |
+| DELETE | `/api/v1/trash/folders/{id}` | Remove for good with everything in it (`files.delete`) |
 | GET/POST | `/api/v1/folders` | All folders / create one |
-| DELETE | `/api/v1/folders/{id}` | Delete an empty folder (409 otherwise) |
+| DELETE | `/api/v1/folders/{id}` | Move to the trash with everything in it (409 `folder-holds-hidden`; members) |
+| POST   | `/api/v1/folders/{id}/rename` | `{"name": ".."}` (409 `name-taken`; members) |
+| POST   | `/api/v1/folders/{id}/move` | `{"parent_id": n}` (or `null`): move with everything in it (409 `name-taken`, `folder-into-itself`; members) |
 | PUT    | `/api/v1/folders/{id}/access` | `{"group_ids": [..]}`: restrict to these groups (`[]` lifts it) |
 | GET    | `/api/v1/usage` | Bytes used, quota and size limit |
 | GET    | `/api/v1/search?q=` | Suite search endpoint (below) |
@@ -824,6 +854,60 @@ the methods `PROPFIND` and `REPORT` through; this needs
 
 MCP tools at `/mcp`: `list_calendars`, `list_entries`, `read_event`,
 `search_events`, `create_event`.
+
+## tiny-books
+
+The bookkeeping app (ADR 85, [plan](docs/plans/receipts.md)). So far it
+holds **receipts** and suppliers' invoices. Every member hands in photos
+(JPEG, PNG), PDFs or e-invoice XML and sees what they handed in; people
+holding `books.receipts.manage` (admins have it) see and check all of
+them. Other apps can't read receipts with the stack secret. Guests get
+nothing, except for the tax adviser below.
+
+- **States:** `inbox`, `checked`, `set_aside`. Only a person checks a
+  receipt, next to its original, and only when supplier, date and total
+  are there and the amounts per tax rate add up. A tax one or two cents
+  from ours is taken as printed.
+- **Originals** are kept in tiny-files, which has to run for handing in
+  and checking. Checking locks the original for good, also after the
+  receipt is reopened (ADR 86). A receipt that was never checked can be
+  deleted, and its file goes to the trash.
+- **Duplicates** (the same file, or the same supplier, number and total)
+  are pointed out, not refused.
+- **E-invoices** (ADR 87): XRechnung as CII or UBL, and ZUGFeRD and
+  Factur-X PDFs, fill in the details when they are handed in. A person
+  still checks them.
+- **Handover** (ADR 88): a ZIP per month with the originals and CSV
+  lists, for people who manage receipts. Receipts that came late,
+  changed or were withdrawn after a handover are in the next one.
+- **Tax adviser** (ADR 88): guests in the group chosen under Settings
+  read checked receipts, their originals and the handovers.
+- Payments, a category, a tiny-projects project, and for a foreign
+  currency the amount that left the account can be added. The history
+  only grows.
+
+### REST API
+
+Everything but `health` needs a signed-in member; the tax adviser can
+read, except for the history. A receipt they may not
+see is a 404.
+
+| Method | Path | Description |
+|--------|------|-------------|
+| GET    | `/api/v1/health` | Health check |
+| GET/POST | `/api/v1/receipts` | List (`?state=&q=&month=2027-03&category_id=&project_id=&limit=&offset=`) / hand in files as multipart `file` parts; each becomes a receipt, and refused ones are named |
+| GET/PUT/DELETE | `/api/v1/receipts/{id}` | One receipt / change its details (send the `revision` you saw; 409 when it changed) / delete one that was never checked |
+| GET    | `/api/v1/receipts/{id}/file` | The original |
+| POST   | `/api/v1/receipts/{id}/check`, `/set-aside`, `/reopen` | Change the state: `{"revision"}`; needs `books.receipts.manage` |
+| POST   | `/api/v1/receipts/{id}/payments` | Add a payment: `{"paid_on", "amount_cents"}`; `DELETE …/payments/{payment}` removes it |
+| GET    | `/api/v1/receipts/{id}/einvoice` | What the e-invoice says; 404 without one |
+| GET    | `/api/v1/receipts/{id}/events` | The history |
+| GET/POST | `/api/v1/categories` | Categories / add one; `PUT /api/v1/categories/{id}` renames or retires it |
+| GET/POST | `/api/v1/handovers` | Months handed over / hand one over: `{"month": "2027-03"}`; needs `books.receipts.manage` |
+| GET    | `/api/v1/handovers/{id}/zip` | Its ZIP, in the language of `Accept-Language` |
+
+MCP tools at `/mcp`, reading only: `list_receipts`, `get_receipt`,
+`list_receipt_categories`. Text from receipts is marked as foreign.
 
 ## Suite-wide search
 
@@ -1033,6 +1117,12 @@ stacks.
   everyone else is invited from the admin page (`/admin` on tiny-auth)
   or `POST /api/v1/admin/invites`, with the role the account gets
   (`member` unless said otherwise, ADR 59).
+- **Device passwords** (ADR 83): a program that works on its own, such as
+  folder sync, gets a password of its own for one purpose, once the
+  person allows it on a page of tiny-auth. Calendar programs can't open
+  one, so the person makes a password for them and types it (ADR 92):
+  `GET`/`POST /api/v1/me/devices`, `DELETE …/{id}`. Their settings list
+  the devices, each with a button to remove it.
 - **Writes come from the app's own pages** (ADR 59): a
   state-changing request that rides on the session cookie is refused
   with 403 unless the browser says it is same-origin
@@ -1055,12 +1145,6 @@ stacks.
   `GET /api/v1/users/{id}` returns their role, groups, language and time
   zone. Both only with the stack secret. tiny-calendar uses them for
   reminders.
-- **App passwords** (ADR 92): for programs that can't use a sign-in link,
-  one per device and good for one purpose, so far the calendar. People
-  make them in tiny-calendar and end them there or in the settings
-  (`GET`/`POST /api/v1/me/app-passwords`, `DELETE …/{id}`).
-  Apps check one with `POST /api/v1/app-passwords/check` and the stack
-  secret.
 - **Fail closed**: if tiny-auth is unreachable, apps reject requests
   (401 API / redirect to login) — unlike data interop, which degrades
   gracefully. Health endpoints stay open for the app picker.

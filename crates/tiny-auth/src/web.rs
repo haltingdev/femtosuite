@@ -16,6 +16,7 @@ use tiny_core::i18n::{resolve_locale, Locale, Tr};
 use tiny_core::web::urlencode;
 
 use crate::db;
+use crate::devices;
 use crate::i18n::tr;
 use crate::service;
 use crate::AppState;
@@ -29,7 +30,8 @@ pub fn router() -> Router<AppState> {
         .route("/redeem-code", post(redeem_code))
         .route("/logout", post(logout))
         .route("/settings", get(settings_page).post(settings_save))
-        .route("/settings/app-passwords/{id}/delete", post(app_password_remove))
+        .route("/devices/approve", get(device_page).post(device_answer))
+        .route("/devices/{id}/remove", post(device_remove))
         .route("/admin", get(admin_page))
         .route("/admin/invite", post(admin_invite))
         .route("/admin/users/{id}/role", post(admin_set_role))
@@ -797,18 +799,12 @@ struct SettingsTemplate {
     head: String,
     /// The org settings, for admins.
     org: Option<OrgSummary>,
+    /// The programs on the person's own devices (ADR 83).
+    devices: Vec<DeviceView>,
+    /// A device was just removed.
+    device_removed: bool,
     /// The app settings pages this person may open.
     apps: Vec<AppSettingsLink>,
-    /// The person's programs that sign in with a password (ADR 92).
-    devices: Vec<DeviceView>,
-}
-
-struct DeviceView {
-    id: i64,
-    name: String,
-    created: String,
-    /// Empty when no program has used it.
-    used: String,
 }
 
 /// The org settings at a glance (overview, admins).
@@ -855,8 +851,9 @@ impl SettingsTemplate {
             error: String::new(),
             head: String::new(),
             org: None,
-            apps: Vec::new(),
             devices: Vec::new(),
+            device_removed: false,
+            apps: Vec::new(),
         }
     }
 
@@ -865,7 +862,23 @@ impl SettingsTemplate {
     /// page this person may open, from the registry
     /// (`tiny_core::config::SETTINGS_PAGES`); apps that are down are
     /// left out.
-    async fn with_overview(mut self, state: &AppState, user: &tiny_auth_api::User) -> Self {
+    async fn with_overview(mut self, state: &AppState, user: &tiny_auth_api::User, fmt: &Fmt) -> Self {
+        self.devices = devices::list(&state.pool, user.id)
+            .await
+            .unwrap_or_else(|e| {
+                tracing::error!("reading the devices failed: {e}");
+                Vec::new()
+            })
+            .into_iter()
+            .map(|d| DeviceView {
+                id: d.id,
+                purpose: self.tr.t_enum("device-purpose", &d.purpose),
+                confirm: self.tr.t_var(&format!("device-remove-confirm-{}", d.purpose), "name", d.name.as_str()),
+                created_at: fmt.datetime(&d.created_at),
+                last_used_at: d.last_used_at.map_or_else(|| self.tr.t("device-never-used"), |at| fmt.datetime(&at)),
+                name: d.name,
+            })
+            .collect();
         if user.is_admin() {
             if let Ok(s) = crate::org::settings(&state.pool).await {
                 self.org = Some(OrgSummary {
@@ -896,25 +909,11 @@ impl SettingsTemplate {
             }
         }
         let mut sections = vec![tiny_ui::SettingsSection::new(self.tr.t("settings-section-personal"), "#preferences")];
+        if !user.is_guest() || !self.devices.is_empty() {
+            sections.push(tiny_ui::SettingsSection::new(self.tr.t("settings-section-devices"), "#devices"));
+        }
         if self.org.is_some() {
             sections.push(tiny_ui::SettingsSection::new(self.tr.t("settings-section-organisation"), "#organisation"));
-        }
-        let fmt = Fmt::with_tz(
-            self.tr.locale(),
-            user.time_zone.as_deref().and_then(tiny_core::fmt::parse_time_zone).unwrap_or_else(tiny_core::fmt::tz),
-        );
-        let devices = crate::app_passwords::list(&state.pool, user.id).await.unwrap_or_default();
-        self.devices = devices
-            .into_iter()
-            .map(|d| DeviceView {
-                id: d.id,
-                name: d.name,
-                created: fmt.datetime(&d.created_at),
-                used: d.used_at.map(|at| fmt.datetime(&at)).unwrap_or_default(),
-            })
-            .collect();
-        if !self.devices.is_empty() {
-            sections.push(tiny_ui::SettingsSection::new(self.tr.t("settings-section-devices"), "#devices"));
         }
         if !self.apps.is_empty() {
             sections.push(tiny_ui::SettingsSection::new(self.tr.t("settings-section-apps"), "#apps"));
@@ -929,6 +928,8 @@ impl SettingsTemplate {
 pub struct SettingsQuery {
     saved: Option<String>,
     no_access: Option<String>,
+    device_removed: Option<String>,
+    error: Option<String>,
 }
 
 /// The settings page: language and time-zone preference, stored on the
@@ -939,21 +940,15 @@ async fn settings_page(State(state): State<AppState>, headers: HeaderMap, Query(
         return Redirect::to("/login?next=%2Fsettings").into_response();
     };
     let tr = tr(&headers);
-    let mut t = SettingsTemplate::new(tr, &user, q.saved.is_some()).with_overview(&state, &user).await;
+    let mut t = SettingsTemplate::new(tr, &user, q.saved.is_some()).with_overview(&state, &user, &Fmt::from_headers(&headers)).await;
+    t.device_removed = q.device_removed.is_some();
+    if let Some(code) = &q.error {
+        t.has_error = true;
+        t.error = error_text(&t.tr, code);
+    }
     t.no_access = q.no_access.is_some() && user.is_guest();
     t.groups = db::groups_of_user(&state.pool, user.id).await.unwrap_or_default().into_iter().map(|g| g.name).collect();
     HtmlTemplate(t).into_response()
-}
-
-/// Takes a program's password away. One that is gone already is fine.
-async fn app_password_remove(State(state): State<AppState>, headers: HeaderMap, Path(id): Path<i64>) -> Response {
-    let Some(user) = current_user(&state, &headers).await else {
-        return Redirect::to("/login?next=%2Fsettings").into_response();
-    };
-    match crate::app_passwords::remove(&state, &user, id).await {
-        Ok(()) | Err(crate::AppError::NotFound(_)) => Redirect::to("/settings#devices").into_response(),
-        Err(e) => e.into_response(),
-    }
 }
 
 #[derive(Deserialize)]
@@ -988,7 +983,7 @@ async fn settings_save(State(state): State<AppState>, headers: HeaderMap, Form(f
         }
         Err(e) => {
             let msg = e.localized(&tr);
-            let mut t = SettingsTemplate::new(tr, &user, false).with_overview(&state, &user).await;
+            let mut t = SettingsTemplate::new(tr, &user, false).with_overview(&state, &user, &Fmt::from_headers(&headers)).await;
             t.has_error = true;
             t.error = msg;
             // Keep the entered values so the user can fix them.
@@ -1001,6 +996,119 @@ async fn settings_save(State(state): State<AppState>, headers: HeaderMap, Form(f
             }
             HtmlTemplate(t).into_response()
         }
+    }
+}
+
+// ---- Devices (ADR 83) ----
+
+/// One of the person's devices in the settings.
+struct DeviceView {
+    id: i64,
+    name: String,
+    purpose: String,
+    /// What removing it means, asked before.
+    confirm: String,
+    created_at: String,
+    last_used_at: String,
+}
+
+#[derive(Template)]
+#[template(path = "device.html")]
+struct DeviceTemplate {
+    tr: Tr,
+    /// The program was let in; the page only says so.
+    approved: bool,
+    /// The request is unknown, expired or answered.
+    gone: bool,
+    guest: bool,
+    error: Option<String>,
+    request: String,
+    /// What the program calls itself.
+    program: String,
+    /// The name in the field, which the person can change.
+    name: String,
+    purpose: String,
+    email: String,
+}
+
+impl DeviceTemplate {
+    async fn new(state: &AppState, headers: &HeaderMap, user: &tiny_auth_api::User, request: String) -> Result<Self, crate::AppError> {
+        let tr = tr(headers);
+        let waiting = devices::waiting(&state.pool, &request).await?;
+        let (program, purpose) = waiting.as_ref().map(|w| (w.name.clone(), w.purpose.clone())).unwrap_or_default();
+        Ok(Self {
+            purpose: if purpose.is_empty() { String::new() } else { tr.t(&format!("device-allows-{purpose}")) },
+            tr,
+            approved: false,
+            gone: waiting.is_none(),
+            guest: user.is_guest(),
+            error: None,
+            request,
+            name: program.clone(),
+            program,
+            email: user.email.clone(),
+        })
+    }
+}
+
+#[derive(Deserialize)]
+pub struct DeviceQuery {
+    #[serde(default)]
+    request: String,
+    done: Option<String>,
+}
+
+/// The page a program on a person's device sends them to. Opening it
+/// changes nothing; only the button on it does.
+async fn device_page(State(state): State<AppState>, headers: HeaderMap, Query(q): Query<DeviceQuery>) -> Result<Response, crate::AppError> {
+    let Some(user) = current_user(&state, &headers).await else {
+        let next = format!("/devices/approve?request={}", urlencode(&q.request));
+        return Ok(Redirect::to(&format!("/login?next={}", urlencode(&next))).into_response());
+    };
+    let mut t = DeviceTemplate::new(&state, &headers, &user, q.request).await?;
+    t.approved = q.done.is_some();
+    Ok(HtmlTemplate(t).into_response())
+}
+
+#[derive(Deserialize)]
+pub struct DeviceForm {
+    request: String,
+    #[serde(default)]
+    name: String,
+    answer: String,
+}
+
+async fn device_answer(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Form(form): Form<DeviceForm>,
+) -> Result<Response, crate::AppError> {
+    let Some(user) = current_user(&state, &headers).await else {
+        return Ok(Redirect::to("/login").into_response());
+    };
+    if form.answer != "allow" {
+        devices::deny(&state, &user, &form.request).await?;
+        return Ok(Redirect::to("/settings").into_response());
+    }
+    match devices::approve(&state, &user, &form.request, &form.name).await {
+        Ok(()) => Ok(Redirect::to("/devices/approve?done=1").into_response()),
+        Err(e) if e.code().is_some() => {
+            let mut t = DeviceTemplate::new(&state, &headers, &user, form.request).await?;
+            t.error = Some(e.localized(&t.tr));
+            t.name = form.name;
+            Ok(HtmlTemplate(t).into_response())
+        }
+        Err(e) => Err(e),
+    }
+}
+
+async fn device_remove(State(state): State<AppState>, headers: HeaderMap, Path(id): Path<i64>) -> Response {
+    let Some(user) = current_user(&state, &headers).await else {
+        return Redirect::to("/login?next=%2Fsettings").into_response();
+    };
+    match devices::remove(&state, &user, id).await {
+        Ok(()) => redirect_response(&headers, "/settings?device_removed=1#devices"),
+        Err(e) => redirect_response(&headers, &format!("/settings?error={}", error_param(&e))),
     }
 }
 

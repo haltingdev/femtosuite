@@ -1,6 +1,6 @@
 # Deploying the Tiny suite on a VPS
 
-The suite runs as ten containers on one machine: the nine apps plus
+The suite runs as eleven containers on one machine: the ten apps plus
 Caddy for TLS. All data lives in SQLite files on named Docker volumes,
 so the target is a VPS with a persistent disk (ADR 27). Any Linux
 VPS with Docker works.
@@ -16,11 +16,11 @@ VPS with Docker works.
 
 ## 2. DNS
 
-Point nine records at the VPS (A, and AAAA if it has IPv6):
+Point ten records at the VPS (A, and AAAA if it has IPv6):
 
 ```
 crm.<domain>  projects.<domain>  orders.<domain>  time.<domain>
-wiki.<domain>  files.<domain>  mail.<domain>  calendar.<domain>
+wiki.<domain>  files.<domain>  mail.<domain>  calendar.<domain>  books.<domain>
 auth.<domain>
 ```
 
@@ -221,7 +221,8 @@ done
 
 `docker compose logs -f auth` and so on. Writes are logged with the
 caller as audit events (`request.write`, `user.role_changed`,
-`user.removed`, `user.sessions_revoked`; ADR 24). An audit line carries
+`user.removed`, `user.sessions_revoked`; ADR 24;
+`device.added`, `device.removed`; ADR 83). An audit line carries
 the field `log="audit"`, so `docker compose logs auth | grep
 'log="audit"'` shows them; lines don't name the module they come from
 (ADR 73). `TINY_LOG_FORMAT=json` in `deploy/.env` writes one JSON object

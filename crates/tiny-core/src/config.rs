@@ -105,6 +105,7 @@ pub const SUITE_APPS: &[(&str, &str, &str, &str)] = &[
     ("time", "Time", "http://127.0.0.1:3004", "i-clock"),
     ("mail", "Mail", "http://127.0.0.1:3007", "i-mail"),
     ("calendar", "Calendar", "http://127.0.0.1:3008", "i-calendar"),
+    ("books", "Books", "http://127.0.0.1:3009", "i-archive"),
 ];
 
 /// Each app's settings page (plan settings.md): `(app id, path, who may
@@ -119,6 +120,7 @@ pub const SETTINGS_PAGES: &[(&str, &str, Option<&str>, bool)] = &[
     ("orders", "/settings", Some("orders.settings.manage"), true),
     ("time", "/settings", Some("time.settings.manage"), false),
     ("mail", "/domains", Some("mail.domains.manage"), false),
+    ("books", "/settings", Some("books.receipts.manage"), false),
 ];
 
 /// Where an app's settings are and who may change them.

@@ -70,6 +70,7 @@ Keep this table in step with the frontmatter.
 | [One suite process per org](instance-readiness.md) | proposed | — |
 | [tiny-files: documents and files, attachable to any record](files.md) | in-progress | 36, 45, 62 |
 | [Document viewer in tiny-files (preview in the browser instead of downloading)](document-viewer.md) | proposed | — |
+| [Folder sync for tiny-files (DriveCraft as the client)](files-sync.md) | done | 80, 81, 83, 84 |
 | [Permissions and roles across the suite (groups, capabilities, guests)](permissions.md) | in-progress | 37 (amends 24, 32) |
 | [tiny-wiki: team wiki with links into the suite](wiki.md) | done | 34, 35 |
 | [Suite-wide search (one search bar across all apps)](search.md) | done | 35 |
@@ -85,4 +86,5 @@ Keep this table in step with the frontmatter.
 | [Bank matching in tiny-orders (import a statement, match payments to invoices)](bank-matching.md) | in-progress | 63 |
 | [Quotes in tiny-orders (write, send, accept, turn into an invoice)](quotes.md) | done | [64](../adr/0064-quotes.md) |
 | [tiny-mail: email for each person, with any provider behind it](mail.md) | in-progress | 77 |
-| [tiny-calendar: appointments, the team's dates, and phones in sync](calendar.md) | in-progress | 78, 79, 80, 81, 82, 83, 84 |
+| [tiny-calendar: appointments, the team's dates, and phones in sync](calendar.md) | in-progress | 78, 79, 82, 89, 90, 91, 92 |
+| [Receipts, in a bookkeeping app of their own (tiny-books)](receipts.md) | in-progress | 85, 86, 87, 88 |

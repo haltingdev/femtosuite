@@ -1,0 +1,15 @@
+[package]
+name = "tiny-books-client"
+description = "Typed HTTP client for tiny-books's REST API"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+reqwest = { version = "0.13.5", features = ["json", "rustls", "query", "multipart"] }
+serde.workspace = true
+tiny-core.workspace = true
+tiny-books-api.workspace = true
+
+[lints]
+workspace = true

@@ -39,6 +39,7 @@ jobs:
       - run: scripts/ci.sh clippy
       - run: scripts/ci.sh build
       - run: scripts/ci.sh test
+      - run: scripts/ci.sh sync
 
   compose:
     name: Compose config (base + production overlay)
