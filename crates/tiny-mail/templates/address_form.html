@@ -5,7 +5,7 @@
 <section class="suite-panel" aria-label="{{ tr.t("address-add") }}">
   {% if domains.is_empty() %}
   <div class="suite-panel-body">
-    <p class="mail-prose mb-3">{{ tr.t("address-no-domain") }}</p>
+    <p class="mb-3">{{ tr.t("address-no-domain") }}</p>
     {% if nav.domains %}<a class="button is-link" href="/domains">{{ tr.t("address-no-domain-link") }}</a>{% endif %}
   </div>
   {% else %}

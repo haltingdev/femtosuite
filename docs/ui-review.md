@@ -512,3 +512,5 @@ What changed for the plan [installable-apps.md](plans/installable-apps.md), in G
 | A sentence that ran out of view with the table | empty week on a phone | hand | it stays in view |
 
 Kept: *hard-offset-shadow* (ADR 31); *nested-cards* on a ticket, where each message is a box in the conversation; *pulsing-dot* beside the running timer, which shows that time is being counted and stands still for people who prefer less motion. Not checked: a real phone, so neither the notch nor the share sheet.
+
+**Added on 2026-12-28 (ADR 100):** two findings of the people who use it. Help text bunched up on the left half of the page, so the limits of 58 to 70 characters that earlier reviews had set are gone and the text is as wide as its panel. The sections at the top of a settings page didn't look like links, so they are underlined and in the link colour. Looked at by hand in German at desktop size, two pages at phone size too.

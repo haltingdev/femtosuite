@@ -26,7 +26,7 @@
 {% if !sure.is_empty() %}
 <section class="suite-panel" aria-labelledby="sure-heading">
   <header class="suite-panel-head"><h2 class="suite-panel-title" id="sure-heading">{{ tr.t("bank-sure") }} ({{ sure.len() }})</h2></header>
-  <p class="suite-panel-body books-prose">{{ tr.t("bank-sure-help") }}</p>
+  <p class="suite-panel-body">{{ tr.t("bank-sure-help") }}</p>
   <ul class="bank-list">
     {% for r in sure %}
     <li class="bank-row">
@@ -43,7 +43,7 @@
 {% if !likely.is_empty() %}
 <section class="suite-panel" aria-labelledby="likely-heading">
   <header class="suite-panel-head"><h2 class="suite-panel-title" id="likely-heading">{{ tr.t("bank-likely") }} ({{ likely.len() }})</h2></header>
-  <p class="suite-panel-body books-prose">{{ tr.t("bank-likely-help") }}</p>
+  <p class="suite-panel-body">{{ tr.t("bank-likely-help") }}</p>
   <ul class="bank-list">
     {% for r in likely %}
     <li class="bank-row">
@@ -61,7 +61,7 @@
 {% if !rows.is_empty() %}
 <section class="suite-panel" aria-labelledby="missing-heading">
   <header class="suite-panel-head"><h2 class="suite-panel-title" id="missing-heading">{{ tr.t("bank-missing") }}{% if more.is_empty() %} ({{ rows.len() }}){% endif %}</h2></header>
-  <p class="suite-panel-body books-prose">{{ tr.t("bank-missing-help") }}{% if !more.is_empty() %} {{ more }}{% endif %}</p>
+  <p class="suite-panel-body">{{ tr.t("bank-missing-help") }}{% if !more.is_empty() %} {{ more }}{% endif %}</p>
   <ul class="bank-list">
     {% for r in rows %}
     <li class="bank-row">
@@ -78,7 +78,7 @@
 {% else %}
 <section class="suite-panel" aria-label="{{ tr.t("bank-heading") }}">
   {% if rows.is_empty() %}<p class="suite-empty">{{ tr.t_enum("bank-empty", view) }}</p>{% else %}
-  <p class="suite-panel-body books-prose">{{ tr.t_enum("bank-help", view) }}{% if !more.is_empty() %} {{ more }}{% endif %}</p>
+  <p class="suite-panel-body">{{ tr.t_enum("bank-help", view) }}{% if !more.is_empty() %} {{ more }}{% endif %}</p>
   <ul class="bank-list">
     {% for r in rows %}
     <li class="bank-row">

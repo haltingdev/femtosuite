@@ -70,14 +70,14 @@
   <section class="suite-panel" aria-labelledby="details-heading">
     <header class="suite-panel-head"><h2 class="suite-panel-title" id="details-heading">{{ tr.t("details-heading") }}</h2></header>
     {% if can_edit %}
-    {% if !einvoice_note.is_empty() %}<p class="suite-panel-body books-prose">{{ einvoice_note }}</p>{% endif %}
+    {% if !einvoice_note.is_empty() %}<p class="suite-panel-body">{{ einvoice_note }}</p>{% endif %}
     {% if !differences.is_empty() %}
-    <div class="suite-panel-body books-prose">
+    <div class="suite-panel-body">
       <p>{{ tr.t("einvoice-differs") }}</p>
       <ul class="books-reasons">{% for d in differences %}<li>{{ d }}</li>{% endfor %}</ul>
     </div>
     {% endif %}
-    {% if !read_note.is_empty() %}<p class="suite-panel-body books-prose" id="r-read-note">{{ read_note }}</p>{% endif %}
+    {% if !read_note.is_empty() %}<p class="suite-panel-body" id="r-read-note">{{ read_note }}</p>{% endif %}
     {% if let Some(p) = read_panel %}
     <div class="suite-panel-body books-reading">
       {% for t in p.texts %}<p>{{ t }}</p>{% endfor %}

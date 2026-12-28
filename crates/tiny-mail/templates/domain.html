@@ -9,7 +9,7 @@
       <span class="tag {{ status_class }}">{{ status_label }}</span>
     </div>
     <p class="suite-record-meta">{{ provider }}{% if !checked.is_empty() %} · {{ tr.t_var("checked-at", "time", checked.as_str()) }}{% endif %}</p>
-    <p class="mail-prose">{{ summary }}</p>
+    <p>{{ summary }}</p>
     <div class="buttons are-small">
       <form method="post" action="/domains/{{ id }}/check"><button type="submit" class="button is-small is-link">{{ tr.t("check-now") }}</button></form>
       <a class="button is-small" href="/domains/{{ id }}/edit">{{ tr.t("change-provider") }}</a>
@@ -19,33 +19,33 @@
 </section>
 
 {% if !service_note.is_empty() %}
-<div class="notification is-info is-light py-3 px-4" role="note"><p class="mail-prose">{{ service_note }}</p></div>
+<div class="notification is-info is-light py-3 px-4" role="note"><p>{{ service_note }}</p></div>
 {% endif %}
 {% if addresses_open %}
 <div class="notification is-info is-light py-3 px-4" role="note">
-  <p class="mail-prose">{{ tr.t("domain-addresses-first") }} <a href="/addresses">{{ tr.t("domain-addresses-link") }}</a></p>
+  <p>{{ tr.t("domain-addresses-first") }} <a href="/addresses">{{ tr.t("domain-addresses-link") }}</a></p>
 </div>
 {% endif %}
 {% if elsewhere %}
 <div class="notification is-warning is-light py-3 px-4" role="note">
   <p class="has-text-weight-semibold">{{ tr.t("elsewhere-heading") }}</p>
-  <p class="mail-prose">{{ tr.t("elsewhere-text") }}</p>
+  <p>{{ tr.t("elsewhere-text") }}</p>
 </div>
 {% endif %}
 {% if dkim_open %}
 <div class="notification is-info is-light py-3 px-4" role="note">
-  <p class="mail-prose">{{ tr.t("dkim-open") }} <a href="/domains/{{ id }}/edit">{{ tr.t("dkim-open-link") }}</a></p>
+  <p>{{ tr.t("dkim-open") }} <a href="/domains/{{ id }}/edit">{{ tr.t("dkim-open-link") }}</a></p>
 </div>
 {% endif %}
 
 <section class="suite-panel" aria-labelledby="records-title">
   <header class="suite-panel-head"><h2 class="suite-panel-title" id="records-title">{{ tr.t("records-heading") }}</h2></header>
-  {% if to_do %}<div class="suite-panel-body"><p class="mail-prose">{{ tr.t("records-how") }}</p></div>{% endif %}
+  {% if to_do %}<div class="suite-panel-body"><p>{{ tr.t("records-how") }}</p></div>{% endif %}
   <div class="{% if to_do %}suite-panel-split{% endif %}">
   {% for c in checks %}
   <div class="mail-check">
     <div class="mail-check-head"><h3>{{ c.title }}</h3><span class="tag {{ c.state_class }}">{{ c.state_label }}</span></div>
-    <p class="mail-prose">{{ c.text }}</p>
+    <p>{{ c.text }}</p>
     {% if !c.remove.is_empty() %}
     <div class="mail-records"><h4>{{ tr.t("records-remove") }}</h4>
       {% let old = true %}{% for r in c.remove %}{% include "_record.html" %}{% endfor %}
@@ -64,7 +64,7 @@
 {% if !servers.is_empty() %}
 <section class="suite-panel" aria-labelledby="servers-title">
   <header class="suite-panel-head"><h2 class="suite-panel-title" id="servers-title">{{ tr.t("servers-heading") }}</h2></header>
-  <div class="suite-panel-body"><p class="mail-prose">{{ tr.t("servers-text") }}{% if !webmail_url.is_empty() %} <a href="{{ webmail_url }}" rel="noopener noreferrer">{{ tr.t("webmail-link") }}</a>{% endif %}</p></div>
+  <div class="suite-panel-body"><p>{{ tr.t("servers-text") }}{% if !webmail_url.is_empty() %} <a href="{{ webmail_url }}" rel="noopener noreferrer">{{ tr.t("webmail-link") }}</a>{% endif %}</p></div>
   <div class="table-container suite-panel-split">
     {% include "_servers.html" %}
   </div>

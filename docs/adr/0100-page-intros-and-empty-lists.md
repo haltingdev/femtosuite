@@ -26,6 +26,15 @@ Layout:
   same muted colour (`.time-empty`).
 - **A hint inside a panel keeps its distance from the panel head**, and
   an empty text below it adds no second gap.
+- **Help text runs as wide as the panel or form around it**
+  (2026-12-28). It used to stop after about 60 characters, for a short
+  line length. On a desktop that left the text bunched up on the left
+  half, above panels and lists that use the whole width. A form that is
+  narrow itself still limits the text in it, and long documents such as
+  wiki pages keep their narrower column.
+- **The sections named at the top of a settings page are links and look
+  like links**, underlined and in the link colour (2026-12-28). They are
+  not tabs: all sections stand on the page, and nothing is switched.
 - **Links to further settings are a list in a panel** (`.suite-links`),
   each with one sentence below it.
 

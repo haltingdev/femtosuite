@@ -12,7 +12,7 @@
 {% if manages %}
 <section class="suite-panel" aria-labelledby="months-heading">
   <header class="suite-panel-head"><h2 class="suite-panel-title" id="months-heading">{{ tr.t("months-heading") }}</h2></header>
-  <p class="suite-panel-body books-prose">{{ tr.t("months-help") }}{% if undated > 0 %} {{ tr.t_var("months-undated", "count", undated) }}{% endif %}</p>
+  <p class="suite-panel-body">{{ tr.t("months-help") }}{% if undated > 0 %} {{ tr.t_var("months-undated", "count", undated) }}{% endif %}</p>
   {% if months.is_empty() %}<p class="suite-empty">{{ tr.t("months-empty") }}</p>{% else %}
   <div class="table-container">
     <table class="table is-fullwidth suite-cards">

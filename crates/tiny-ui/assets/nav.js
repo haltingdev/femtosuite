@@ -22,8 +22,23 @@ document.addEventListener('DOMContentLoaded', () => {
   const placeDrawer = () => {
     root.style.setProperty('--suite-drawer-top', Math.max(0, nav.getBoundingClientRect().bottom) + 'px');
   };
+  // In the drawer the app and language pickers are plain sections, not
+  // menus behind a button: opening the drawer fills them, and suite.css
+  // hides a picker's button once its entries are there (ADR 12).
+  const pickers = ['app-picker-menu', 'lang-picker-menu'].map((id) => document.getElementById(id)).filter(Boolean);
+  const fillPickers = () => pickers.forEach((box) => {
+    if (!box.firstElementChild) box.parentElement.querySelector('button')?.click();
+  });
+  // The bar has the apps in its right corner, the drawer has them above
+  // the language. Moved in the page, so Tab follows what is seen.
+  const orderPickers = (phone) => {
+    const [apps, lang] = pickers.map((box) => box.parentElement);
+    if (!apps || !lang) return;
+    if (phone) lang.before(apps);
+    else lang.after(apps);
+  };
   const setDrawer = (open) => {
-    if (open) placeDrawer();
+    if (open) { placeDrawer(); fillPickers(); }
     menu.classList.toggle('is-active', open);
     burger.classList.toggle('is-active', open);
     burger.setAttribute('aria-expanded', String(open));
@@ -40,8 +55,16 @@ document.addEventListener('DOMContentLoaded', () => {
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && menu.classList.contains('is-active')) { setDrawer(false); burger.focus(); }
   });
-  // Rotating to a desktop width leaves no drawer behind.
-  window.matchMedia('(min-width: 1024px)').addEventListener('change', (m) => { if (m.matches) setDrawer(false); });
+  // Rotating to a desktop width leaves no drawer behind, and no picker
+  // that would open as a menu by itself.
+  const wide = window.matchMedia('(min-width: 1024px)');
+  orderPickers(!wide.matches);
+  wide.addEventListener('change', (m) => {
+    orderPickers(!m.matches);
+    if (!m.matches) return;
+    setDrawer(false);
+    pickers.forEach((box) => box.replaceChildren());
+  });
 
   // -- Nav groups (`details.suite-nav-group`, ADR 44): one open at a
   //    time; a click elsewhere or Escape closes it. Without JS the
@@ -63,12 +86,12 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // -- App and language pickers: HTMX fills `#app-picker-menu` /
   //    `#lang-picker-menu`, and a click on the backdrop empties them.
-  //    Escape does the same and gives focus back to the button.
+  //    Escape does the same and gives focus back to the button. In the
+  //    drawer they stay filled, and Escape closes the drawer.
   document.addEventListener('keydown', (e) => {
-    if (e.key !== 'Escape') return;
-    ['app-picker-menu', 'lang-picker-menu'].forEach((id) => {
-      const box = document.getElementById(id);
-      if (!box || !box.firstElementChild) return;
+    if (e.key !== 'Escape' || !onDesktop()) return;
+    pickers.forEach((box) => {
+      if (!box.firstElementChild) return;
       box.replaceChildren();
       box.parentElement.querySelector('button')?.focus();
     });
