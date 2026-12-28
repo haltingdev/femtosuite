@@ -145,9 +145,9 @@
       </div>
       {% else %}<input type="hidden" name="project_id" value="{{ fields.project_id }}">{% endif %}
 
-      <details class="is-wide books-more"{% if !fields.service_from.is_empty() || !fields.service_to.is_empty() || !fields.supplier_vat_id.is_empty() || !fields.note.is_empty() %} open{% endif %}>
-        <summary>{{ tr.t("more-fields") }}</summary>
-        <div class="books-form-inner">
+      <details class="is-wide suite-fold"{% if !fields.service_from.is_empty() || !fields.service_to.is_empty() || !fields.supplier_vat_id.is_empty() || !fields.note.is_empty() %} open{% endif %}>
+        <summary>{{ tr.t("more-fields") }} <span class="suite-fold-note" data-fold-note></span></summary>
+        <div class="suite-fold-body books-form-inner">
           <div class="field">
             <label class="label" for="r-from">{{ tr.t("change-service-from") }}</label>
             <input class="input" type="date" id="r-from" name="service_from" value="{{ fields.service_from }}">

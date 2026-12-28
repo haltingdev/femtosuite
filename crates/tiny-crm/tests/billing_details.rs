@@ -58,6 +58,18 @@ async fn billing_details_round_trip_over_api_and_forms() {
     // The edit form shows the section and saves it with the name.
     let page = http.get(format!("{base}/companies/{}/edit", company.id)).send().await.unwrap().text().await.unwrap();
     assert!(page.contains("name=\"billing_street\"") && page.contains("value=\"Industriestr. 7\""));
+    // Folded, as it is optional (ADR 97); open again when saving failed.
+    assert!(page.contains("<details class=\"suite-fold\">"), "{page}");
+    let failed = http
+        .post(format!("{base}/companies/{}/edit", company.id))
+        .form(&[("name", "Acme GmbH"), ("billing_email", "nope"), ("next", "/companies")])
+        .send()
+        .await
+        .unwrap()
+        .text()
+        .await
+        .unwrap();
+    assert!(failed.contains("<details class=\"suite-fold\" open>"), "{failed}");
     let new_page = http.get(format!("{base}/companies/new")).send().await.unwrap().text().await.unwrap();
     assert!(!new_page.contains("billing_street"), "not on the 'new' form");
     let form =

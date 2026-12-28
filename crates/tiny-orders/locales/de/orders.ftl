@@ -879,6 +879,7 @@ quote-changed = Der Empfänger wurde gerade von jemand anderem geändert. Sieh d
 quote-replaces-accepted = Die Version, die dieser Entwurf ersetzen soll, ist inzwischen angenommen oder ersetzt.
 seller-quote-days = Gültig für (Tage)
 seller-quote-days-help = Ab dem Tag, an dem du das Angebot fertigstellst. Leer heißt 30.
+seller-quote-texts = Texte vor und nach den Positionen
 seller-quote-texts-help = Damit beginnt jedes neue Angebot; im Entwurf kannst du die Texte ändern.
 
 # Angebote: senden, Antwort, Rechnung

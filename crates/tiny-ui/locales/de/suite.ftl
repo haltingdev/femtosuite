@@ -37,6 +37,9 @@ wizard-next = Weiter
 wizard-back = Zurück
 wizard-steps-label = Schritte
 
+# Eingeklappter Teil eines Formulars (ADR 97)
+form-more = Weitere Optionen
+
 # Enum-Labels — Rohwerte bleiben Englisch (CSS-Klassen, Formularwerte,
 # API, Datenbank); nur das angezeigte Label wird übersetzt.
 status-open = Offen

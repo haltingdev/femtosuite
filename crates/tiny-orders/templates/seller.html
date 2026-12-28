@@ -59,8 +59,13 @@
 <header class="suite-panel-head"><h2 class="suite-panel-title" id="sec-quotes">{{ tr.t("nav-quotes") }}</h2></header>
 <div class="suite-panel-body">
   <div class="field"><label class="label" for="s-quote-days">{{ tr.t("seller-quote-days") }}</label><input class="input invoice-num" id="s-quote-days" name="quote_valid_days" value="{{ quote_days }}" inputmode="numeric" aria-describedby="s-quote-days-help"><p class="help" id="s-quote-days-help">{{ tr.t("seller-quote-days-help") }}</p></div>
+  <details class="suite-fold"{% if has_error %} open{% endif %}>
+    <summary>{{ tr.t("seller-quote-texts") }} <span class="suite-fold-note" data-fold-note></span></summary>
+    <div class="suite-fold-body">
   <div class="field"><label class="label" for="s-quote-before">{{ tr.t("quote-text-before") }}</label><textarea class="textarea" id="s-quote-before" name="quote_text_before" rows="3" maxlength="4000">{{ quote.quote_text_before }}</textarea></div>
   <div class="field"><label class="label" for="s-quote-after">{{ tr.t("quote-text-after") }}</label><textarea class="textarea" id="s-quote-after" name="quote_text_after" rows="3" maxlength="4000">{{ quote.quote_text_after }}</textarea><p class="help">{{ tr.t("seller-quote-texts-help") }}</p></div>
+    </div>
+  </details>
 </div>
 </section>
 <div class="buttons"><button class="button is-link" type="submit">{{ tr.t("button-save") }}</button></div>

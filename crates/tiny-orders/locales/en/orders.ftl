@@ -879,6 +879,7 @@ quote-changed = someone else just changed the recipient; check the draft, then f
 quote-replaces-accepted = the version this draft would replace has been accepted or replaced in the meantime
 seller-quote-days = Valid for (days)
 seller-quote-days-help = From the day you finalise the quote. Empty means 30.
+seller-quote-texts = Texts before and after the lines
 seller-quote-texts-help = Every new quote starts with these; you can change them in the draft.
 
 # Quotes: sending, answer, invoice

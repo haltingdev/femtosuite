@@ -371,7 +371,42 @@ document.addEventListener('DOMContentLoaded', () => {
     all.indeterminate = ticked > 0 && ticked < boxes.length;
   });
 
+  // -- Folds (`details.suite-fold`, ADR 97): the optional part of a
+  //    form. While closed, `[data-fold-note]` in its summary names what
+  //    is set inside. Without JS the fold works, with an empty note.
+  function setValues(fold) {
+    return [...fold.querySelectorAll('input, select, textarea')].map((el) => {
+      if (el.disabled || el.closest('[hidden]') || ['hidden', 'search', 'password', 'file'].includes(el.type)) return '';
+      if (el.type === 'checkbox' || el.type === 'radio') return el.checked && el.labels[0] ? el.labels[0].textContent : '';
+      if (!el.value) return '';
+      // A choice or a bare number says little without its label.
+      const label = el.labels[0] ? `${el.labels[0].textContent.trim()}: ` : '';
+      if (el.tagName === 'SELECT') return el.value === '0' ? '' : label + el.selectedOptions[0].textContent;
+      if (/^\d+$/.test(el.value)) return label + el.value;
+      if (el.type === 'date') return new Date(`${el.value}T00:00`).toLocaleDateString(document.documentElement.lang || undefined);
+      return el.value;
+    }).map((text) => text.replace(/\s+/g, ' ').trim()).filter(Boolean);
+  }
+  function setUpFold(fold) {
+    const note = fold.querySelector('[data-fold-note]');
+    if (!note) return;
+    const render = () => { note.textContent = setValues(fold).join(' · '); };
+    fold.addEventListener('toggle', render);
+    fold.addEventListener('change', render);
+    render();
+  }
+  // A field the browser rejects can't be shown in a closed fold.
+  document.addEventListener('invalid', (e) => {
+    const fold = e.target.closest('details.suite-fold');
+    if (fold) fold.open = true;
+  }, true);
+
   function enhance(root) {
+    root.querySelectorAll('details.suite-fold').forEach((fold) => {
+      if (fold.dataset.foldReady) return;
+      fold.dataset.foldReady = '1';
+      setUpFold(fold);
+    });
     root.querySelectorAll('[data-check-all]').forEach((all) => { all.closest('label').hidden = false; });
     root.querySelectorAll('form[data-wizard]').forEach(setUpWizard);
     // A swapped-in row lands inside its table; a whole page or panel

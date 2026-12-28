@@ -18,6 +18,7 @@
 
 <section class="suite-panel time-panel" aria-labelledby="models-heading">
   <header class="suite-panel-head"><h2 class="suite-panel-title" id="models-heading">{{ tr.t("person-models") }}</h2></header>
+  <div class="table-container mb-0">
   <table class="table is-fullwidth time-table">
     <thead><tr>
       <th scope="col">{{ tr.t("pay-valid-from") }}</th>
@@ -37,9 +38,10 @@
       {% if models.is_empty() %}<tr><td colspan="6" class="time-empty">{{ tr.t("pay-none-yet") }}</td></tr>{% endif %}
     </tbody>
   </table>
+  </div>
   {% if can_edit %}
+  <details class="suite-fold is-add"><summary>{{ tr.t("pay-new") }}</summary>
   <form method="post" action="/team/{{ user_id }}/pay-models" class="time-form time-form-wide">
-    <h3 class="time-subhead">{{ tr.t("pay-new") }}</h3>
     <div class="time-form-row">
       <div class="field"><label class="label is-small" for="m-from">{{ tr.t("pay-valid-from") }}</label><input class="input is-small" type="date" id="m-from" name="valid_from" value="{{ today }}" required></div>
       <div class="field"><label class="label is-small" for="m-kind">{{ tr.t("pay-kind") }}</label><div class="select is-small is-fullwidth"><select id="m-kind" name="kind">
@@ -62,6 +64,7 @@
     </fieldset>
     <button type="submit" class="button is-small is-link">{{ tr.t("pay-save") }}</button>
   </form>
+  </details>
   {% endif %}
 </section>
 
@@ -81,8 +84,8 @@
     </tbody>
   </table>
   {% if can_edit %}
+  <details class="suite-fold is-add"><summary>{{ tr.t("absence-new") }}</summary>
   <form method="post" action="/team/{{ user_id }}/absences" class="time-form time-form-wide">
-    <h3 class="time-subhead">{{ tr.t("absence-new") }}</h3>
     <div class="time-form-row">
       <div class="field"><label class="label is-small" for="a-from">{{ tr.t("filter-from") }}</label><input class="input is-small" type="date" id="a-from" name="from" value="{{ today }}" required></div>
       <div class="field"><label class="label is-small" for="a-to">{{ tr.t("filter-to") }}</label><input class="input is-small" type="date" id="a-to" name="to"></div>
@@ -95,6 +98,7 @@
     <p class="help">{{ tr.t("absence-help") }}</p>
     <button type="submit" class="button is-small is-link">{{ tr.t("absence-save") }}</button>
   </form>
+  </details>
   {% endif %}
 </section>
 
@@ -110,6 +114,7 @@
     </tbody>
   </table>
   {% if can_edit %}
+  <details class="suite-fold is-add"><summary>{{ tr.t("overtime-save") }}</summary>
   <form method="post" action="/team/{{ user_id }}/overtime" class="time-form time-form-wide">
     <div class="time-form-row">
       <div class="field"><label class="label is-small" for="o-month">{{ tr.t("overtime-month") }}</label><input class="input is-small" type="month" id="o-month" name="month" value="{{ this_month }}" required></div>
@@ -118,6 +123,7 @@
     </div>
     <button type="submit" class="button is-small is-link">{{ tr.t("overtime-save") }}</button>
   </form>
+  </details>
   {% endif %}
 </section>
 {% endblock %}
