@@ -78,6 +78,7 @@
 </div>
 {% endif %}
 {% if editable %}
+{% if !rates.is_empty() %}<details class="suite-fold is-add"{% if has_error %} open{% endif %}><summary>{{ tr.t("rates-add") }}</summary>{% endif %}
 <form method="post" action="/settings/rates/new" class="rates-add rates-add-grid{% if !rates.is_empty() %} rates-add-flush{% endif %}">
   <div class="field"><label class="label" for="r-company">{{ tr.t("rates-customer") }}</label><div class="select is-fullwidth"><select id="r-company" name="crm_company_id">
     {% for o in company_options %}<option value="{{ o.value }}"{% if o.selected %} selected{% endif %}>{{ o.label }}</option>{% endfor %}
@@ -94,6 +95,7 @@
   <div class="field rates-add-wide"><label class="label" for="r-note">{{ tr.t("field-note") }}</label><input class="input" id="r-note" name="note" value="{{ note }}" maxlength="500"></div>
   <div class="field"><button class="button is-link" type="submit">{{ tr.t("rates-add") }}</button></div>
 </form>
+{% if !rates.is_empty() %}</details>{% endif %}
 {% endif %}
 <p class="help{% if !rates.is_empty() %} rates-help{% endif %}">{{ tr.t("rates-help") }}</p>
 </div>
@@ -128,7 +130,8 @@
   </table>
   {% endif %}
   {% if editable && !rounding_company_options.is_empty() %}
-  <form method="post" action="/settings/rates/rounding" class="rates-add rates-add-plain mt-3">
+  <details class="suite-fold mt-3"{% if has_error %} open{% endif %}><summary>{{ tr.t("rounding-add") }}</summary>
+  <form method="post" action="/settings/rates/rounding" class="rates-add rates-add-plain">
     <div class="field"><label class="label" for="ro-company">{{ tr.t("rounding-company") }}</label><div class="select"><select id="ro-company" name="crm_company_id">
       {% for o in rounding_company_options %}<option value="{{ o.value }}">{{ o.label }}</option>{% endfor %}
     </select></div></div>
@@ -140,6 +143,7 @@
     </select></div></div>
     <div class="field"><button class="button is-light" type="submit">{{ tr.t("rounding-add") }}</button></div>
   </form>
+  </details>
   {% endif %}
   <p class="help mt-2">{{ tr.t("rounding-help") }}</p>
 </div>

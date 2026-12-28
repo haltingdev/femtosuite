@@ -127,3 +127,4 @@ is then marked done.
 | 104 | [One mailbox brings receipts in, and nothing in a mail is trusted](0104-receipts-by-mail.md) | accepted |
 | 105 | [Every app can be put on the home screen, each by itself](0105-installable-per-app.md) | accepted |
 | 106 | [An installed app brings its own back button and a way out of files](0106-without-the-browsers-buttons.md) | accepted |
+| 107 | [Optional fields of a form are folded](0107-folds-for-optional-fields.md) | accepted |

@@ -38,12 +38,6 @@
       </div>
       <label class="access-check"><input type="checkbox" name="all_day" value="1"{% if !form.all_day.is_empty() %} checked{% endif %}> {{ tr.t("field-all-day") }}</label>
     </div>
-    <div class="field" data-clock>
-      <label class="label" for="e-zone">{{ tr.t("field-zone") }}</label>
-      <input class="input cal-zone" id="e-zone" name="zone" value="{{ form.zone }}" list="zones" autocomplete="off" spellcheck="false" aria-describedby="e-zone-help">
-      <datalist id="zones">{% for z in zones %}<option value="{{ z }}"></option>{% endfor %}</datalist>
-      <p class="help" id="e-zone-help">{{ tr.t("zone-help") }}{% if !form.end_zone.is_empty() %} {{ tr.t_var("zone-end-help", "zone", form.end_zone.as_str()) }}{% endif %}</p>
-    </div>
     <fieldset class="cal-repeat" data-repeat>
       <div class="field">
         <label class="label" for="e-repeat">{{ tr.t("field-repeat") }}</label>
@@ -79,23 +73,18 @@
       <input class="input" id="e-location" name="location" value="{{ form.location }}" maxlength="500">
     </div>
     <div class="field">
-      <label class="label" for="e-notes">{{ tr.t("field-notes") }}</label>
-      <textarea class="textarea" id="e-notes" name="notes" rows="4">{{ form.notes }}</textarea>
-    </div>
-    <div class="field">
       <label class="label" for="e-calendar">{{ tr.t("field-calendar") }}</label>
       <div class="select"><select id="e-calendar" name="calendar">{% for c in calendars %}<option value="{{ c.id }}"{% if c.selected %} selected{% endif %}>{{ c.label }}</option>{% endfor %}</select></div>
     </div>
-    {% if !reminders.is_empty() %}
     <div class="field">
-      <label class="label" for="e-reminder">{{ tr.t("field-reminder") }}</label>
-      <div class="select"><select id="e-reminder" name="reminder" aria-describedby="e-reminder-help">{% for o in reminders %}<option value="{{ o.value }}"{% if o.selected %} selected{% endif %}>{{ o.label }}</option>{% endfor %}</select></div>
-      <p class="help" id="e-reminder-help">{{ tr.t("reminder-help-new") }}</p>
+      <label class="label" for="e-notes">{{ tr.t("field-notes") }}</label>
+      <textarea class="textarea" id="e-notes" name="notes" rows="3">{{ form.notes }}</textarea>
     </div>
-    {% endif %}
+    <div class="cal-folds">
     {% if may_invite %}
-    <fieldset>
-      <legend class="label">{{ tr.t("guest-add") }}</legend>
+    <details class="suite-fold"{% if !error.is_empty() %} open{% endif %}>
+      <summary>{{ tr.t("guest-add") }} <span class="suite-fold-note" data-fold-note></span></summary>
+      <div class="suite-fold-body">
       {% call people_parts::choose(people) %}
       <div class="field">
         <label class="label" for="e-guests">{{ tr.t("guest-emails") }}</label>
@@ -103,7 +92,18 @@
         <p class="help" id="e-guests-help">{{ tr.t("guest-emails-help") }}</p>
       </div>
       <p class="help"><a href="/free?date={{ form.start_date }}" target="_blank" rel="noopener">{{ tr.t("guest-find-time") }}</a></p>
-    </fieldset>
+      </div>
+    </details>
+    {% endif %}
+    <details class="suite-fold"{% if !error.is_empty() %} open{% endif %}>
+      <summary>{{ tr.t("form-more") }} <span class="suite-fold-note" data-fold-note></span></summary>
+      <div class="suite-fold-body">
+    {% if !reminders.is_empty() %}
+    <div class="field">
+      <label class="label" for="e-reminder">{{ tr.t("field-reminder") }}</label>
+      <div class="select"><select id="e-reminder" name="reminder" aria-describedby="e-reminder-help">{% for o in reminders %}<option value="{{ o.value }}"{% if o.selected %} selected{% endif %}>{{ o.label }}</option>{% endfor %}</select></div>
+      <p class="help" id="e-reminder-help">{{ tr.t("reminder-help-new") }}</p>
+    </div>
     {% endif %}
     {% if let Some(found) = link_search %}
     <div class="field" data-record-search{% if found.chosen.is_none() %} hidden{% endif %}>
@@ -119,6 +119,15 @@
       <p class="help" id="e-private-help">{{ tr.t("event-private-help") }}</p>
       <label class="access-check"><input type="checkbox" name="free" value="1"{% if !form.free.is_empty() %} checked{% endif %} aria-describedby="e-free-help"> {{ tr.t("event-free") }}</label>
       <p class="help" id="e-free-help">{{ tr.t("event-free-help") }}</p>
+    </div>
+    <div class="field" data-clock>
+      <label class="label" for="e-zone">{{ tr.t("field-zone") }}</label>
+      <input class="input cal-zone" id="e-zone" name="zone" value="{{ form.zone }}" list="zones" autocomplete="off" spellcheck="false" aria-describedby="e-zone-help">
+      <datalist id="zones">{% for z in zones %}<option value="{{ z }}"></option>{% endfor %}</datalist>
+      <p class="help" id="e-zone-help">{{ tr.t("zone-help") }}{% if !form.end_zone.is_empty() %} {{ tr.t_var("zone-end-help", "zone", form.end_zone.as_str()) }}{% endif %}</p>
+    </div>
+      </div>
+    </details>
     </div>
     {% if has_guests %}<p class="help">{{ tr.t("change-guests-note") }}</p>{% endif %}
     <div class="buttons mb-0">

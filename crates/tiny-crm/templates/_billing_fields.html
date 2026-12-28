@@ -1,6 +1,7 @@
 {% if form.show_billing %}
-<fieldset class="crm-billing">
-  <legend class="label">{{ tr.t("billing-heading") }}</legend>
+<details class="suite-fold"{% if form.has_error %} open{% endif %}>
+  <summary>{{ tr.t("billing-heading") }} <span class="suite-fold-note" data-fold-note></span></summary>
+  <div class="suite-fold-body">
   <p class="help mb-3">{{ tr.t("billing-intro") }}</p>
   <div class="crm-billing-grid">
     <div class="field crm-billing-wide"><label class="label" for="b-name">{{ tr.t("billing-name") }}</label><input class="input" id="b-name" name="billing_name" value="{{ form.billing.name }}" placeholder="{{ form.name }}"></div>
@@ -13,5 +14,6 @@
     <div class="field"><label class="label" for="b-terms">{{ tr.t("billing-terms") }}</label><input class="input" id="b-terms" name="billing_terms" value="{{ form.billing.terms }}" inputmode="numeric"></div>
     <div class="field crm-billing-wide"><label class="label" for="b-ref">{{ tr.t("billing-reference") }}</label><input class="input" id="b-ref" name="billing_reference" value="{{ form.billing.reference }}"><p class="help">{{ tr.t("billing-reference-help") }}</p></div>
   </div>
-</fieldset>
+  </div>
+</details>
 {% endif %}

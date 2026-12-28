@@ -40,6 +40,9 @@ wizard-next = Next
 wizard-back = Back
 wizard-steps-label = Steps
 
+# Folded part of a form (ADR 107)
+form-more = More options
+
 # Enum labels — the raw values stay English in CSS classes, form
 # values, the API and the database; only the displayed label is
 # translated. Prefix by kind: status-*, priority-*, role-*.

@@ -1071,6 +1071,9 @@ Mutations made from a modal or delete button respond with an
 stay consistent. Deletes ask for confirmation via `hx-confirm`.
 Without JavaScript everything still works: edit links are real anchors, forms post and redirect.
 
+Optional fields of a longer form sit in a fold (`.suite-fold`, ADR 107)
+that names what is set inside while it is closed.
+
 MCP servers currently expose read/create tools; update/delete MCP
 tools are a planned follow-up (REST + client crates already have them).
 
