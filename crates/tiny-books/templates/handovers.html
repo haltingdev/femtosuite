@@ -6,7 +6,7 @@
 {% if let Some(id) = made %}
 <div class="notification is-success is-light py-3 px-4 books-made" role="status">
   <p>{{ tr.t("handover-made") }}</p>
-  <a class="button is-link" href="/handovers/{{ id }}/zip"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-download"/></svg>{{ tr.t("zip-download") }}</a>
+  <a class="button is-link" href="/handovers/{{ id }}/zip" data-file><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-download"/></svg>{{ tr.t("zip-download") }}</a>
 </div>
 {% endif %}
 {% if manages %}
@@ -46,7 +46,7 @@
           <td><span>{{ h.at }} <span class="suite-record-meta">{{ h.by }}</span></span></td>
           <td class="books-num">{{ h.receipts }}</td>
           <td class="books-num">{{ h.supplements }}</td>
-          <td class="books-num" data-label=""><a class="button is-small" href="/handovers/{{ h.id }}/zip" aria-label="{{ tr.t_var("zip-download-of", "month", h.label.clone()) }}"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-download"/></svg>{{ tr.t("zip-download") }}</a></td>
+          <td class="books-num" data-label=""><a class="button is-small" href="/handovers/{{ h.id }}/zip" data-file aria-label="{{ tr.t_var("zip-download-of", "month", h.label.clone()) }}"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-download"/></svg>{{ tr.t("zip-download") }}</a></td>
         </tr>
         {% endfor %}
       </tbody>

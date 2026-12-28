@@ -155,6 +155,8 @@ struct HomeTemplate {
     newer: String,
     older: String,
     notice: String,
+    /// The receipt that a photo has just become; 0: none.
+    photo: i64,
     errors: Vec<String>,
     max_mb: String,
     /// That receipts can be sent by mail too; empty: they can't.
@@ -176,6 +178,9 @@ struct HomeQuery {
     /// How many files an upload added.
     #[serde(default)]
     added: Option<i64>,
+    /// The receipt that a photo has just become.
+    #[serde(default)]
+    photo: Option<i64>,
     /// `set-aside` or `deleted`: what just happened to a receipt.
     #[serde(default)]
     done: String,
@@ -265,6 +270,7 @@ async fn render_home(state: &AppState, who: &Person, headers: &HeaderMap, q: Hom
         .map(|c| Choice { value: c.id.to_string(), label: category_label(&tr, c), selected: params.category_id == Some(c.id) })
         .collect();
     let notice = match (q.added, q.done.as_str()) {
+        _ if q.photo.is_some() => tr.t("notice-photo"),
         (Some(n), _) if n > 0 => tr.t_var("notice-added", "count", n),
         (_, "set-aside") => tr.t("notice-set-aside"),
         (_, "deleted") => tr.t("notice-deleted"),
@@ -286,6 +292,7 @@ async fn render_home(state: &AppState, who: &Person, headers: &HeaderMap, q: Hom
         newer,
         older,
         notice,
+        photo: q.photo.unwrap_or_default(),
         errors,
         max_mb: (MAX_FILE_BYTES / 1_000_000).to_string(),
         by_mail: match crate::mailbox::mailbox(&state.pool).await?.filter(|m| m.enabled && who.manages) {
@@ -300,7 +307,21 @@ async fn home(State(state): State<AppState>, Reader(who): Reader, headers: Heade
     Ok(HtmlTemplate(render_home(&state, &who, &headers, q, Vec::new()).await?).into_response())
 }
 
-async fn upload(State(state): State<AppState>, who: Person, headers: HeaderMap, form: Multipart) -> AppResult<Response> {
+#[derive(Debug, Deserialize)]
+struct UploadQuery {
+    /// Taken with the camera button: the next photo is probably about to
+    /// follow, so the list stays open.
+    #[serde(default)]
+    camera: bool,
+}
+
+async fn upload(
+    State(state): State<AppState>,
+    who: Person,
+    headers: HeaderMap,
+    Query(q): Query<UploadQuery>,
+    form: Multipart,
+) -> AppResult<Response> {
     let (receipts, refused) = match api::receive(&state, &who, form).await {
         Ok(done) => done,
         Err(e @ AppError::BadRequestCode { .. }) => (Vec::new(), vec![(String::new(), e)]),
@@ -308,6 +329,7 @@ async fn upload(State(state): State<AppState>, who: Person, headers: HeaderMap, 
     };
     if refused.is_empty() {
         let to = match receipts.as_slice() {
+            [photo] if q.camera => format!("/?photo={}", photo.id),
             // One receipt: straight to typing it in.
             [only] => format!("/receipts/{}", only.id),
             many => format!("/?added={}", many.len()),

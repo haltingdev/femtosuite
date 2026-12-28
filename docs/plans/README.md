@@ -90,3 +90,4 @@ Keep this table in step with the frontmatter.
 | [Receipts, in a bookkeeping app of their own (tiny-books)](receipts.md) | done | 85, 86, 87, 88, 98, 102, 103, 104 |
 | [Switch apps and areas on and off (per org)](switch-apps.md) | in-progress | 97 (amends 11) |
 | [Shift rosters in tiny-time (who works when)](shift-roster.md) | in-progress | 99 |
+| [The suite on the home screen: installable apps](installable-apps.md) | in-progress | 105 (extends 20), 106 |

@@ -169,7 +169,7 @@ logo-svg-unsafe = This SVG contains scripts or links to other files. Export it a
 
 # Settings overview (plan settings.md, step 5)
 settings-section-organisation = Organisation
-settings-section-apps = Apps
+settings-section-apps = Settings of the apps
 settings-org-unnamed = No name yet
 settings-org-change = Change
 settings-app-read-only = view only
@@ -305,3 +305,11 @@ app-loss-books-bank = Outgoing payments are no longer taken over from Tiny Order
 app-loss-books-billing = Receipts can no longer be put on a customer's invoice, and their pages no longer show whether they have been billed on. What is on an invoice or a draft already stays there.
 command-admin-apps = Switch apps on and off
 command-admin-apps-keywords = apps, modules, areas, switch on, switch off, hide
+
+# Apps on the home screen (ADR 105)
+settings-section-phone = On your phone
+phone-intro = Every app can have an icon of its own on your phone’s home screen, and it then opens without the browser’s bars. Open the app you want to have there on your phone first, because the icon always belongs to the page that is open at that moment. The first time you open it through the icon, you may have to sign in once more.
+phone-iphone = iPhone and iPad
+phone-iphone-text = Open the app in Safari, tap “Share” and choose “Add to Home Screen” from the list. In newer versions “Share” is behind the three dots next to the address. If your iPhone asks whether to open the page as a web app, leave that switched on, because otherwise the icon only opens Safari.
+phone-android = Android
+phone-android-text = Open the app in Chrome, tap the three dots at the top right and choose “Add to Home screen” or “Install app”, depending on what your phone offers. Other browsers usually have a similar entry in their menu.

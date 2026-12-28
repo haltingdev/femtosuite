@@ -637,3 +637,103 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
 })();
+
+// ---- Installed on an iPhone or iPad (ADR 106) --------------------------
+// No browser is around the page there: no back button, no reload, and a
+// PDF or download that replaces the page has no way out. The markup is
+// tiny_ui::phone_bar. Android has its own back button and handles files
+// itself, and only Apple's browsers know `navigator.standalone`.
+document.addEventListener('DOMContentLoaded', () => {
+  if (navigator.standalone !== true || !window.matchMedia('(pointer: coarse)').matches) return;
+  const back = document.querySelector('[data-phone-back]');
+  const reload = document.querySelector('[data-phone-reload]');
+  const dialog = document.querySelector('[data-phone-file]');
+  if (!back || !reload || !dialog) return;
+  document.documentElement.classList.add('suite-phone');
+
+  const canGoBack = () => (window.navigation ? window.navigation.canGoBack : window.history.length > 1);
+  const showBack = () => { back.hidden = !canGoBack(); };
+  showBack();
+  window.addEventListener('pageshow', showBack);
+  back.addEventListener('click', () => window.history.back());
+  reload.hidden = false;
+  reload.addEventListener('click', () => window.location.reload());
+
+  // -- Files: shown or handed to the phone from a dialog. Sharing has to
+  //    follow a tap, and loading takes time, hence the second button.
+  const picture = dialog.querySelector('img');
+  const status = dialog.querySelector('[data-status]');
+  const share = dialog.querySelector('[data-share]');
+  let file = null;
+  let loading = null;
+
+  function nameOf(response, url) {
+    const header = response.headers.get('content-disposition') || '';
+    const encoded = header.match(/filename\*=UTF-8''([^;]+)/i);
+    const plain = header.match(/filename="([^"]+)"/i);
+    try {
+      if (encoded) return decodeURIComponent(encoded[1]);
+    } catch (_) { /* not encoded after all */ }
+    return plain ? plain[1] : url.pathname.split('/').pop();
+  }
+
+  async function load(url, isPicture) {
+    const request = new AbortController();
+    loading = request;
+    try {
+      const response = await fetch(url, { signal: request.signal });
+      // A redirect leads to the sign-in page, not to the file.
+      if (!response.ok || response.redirected) throw new Error(String(response.status));
+      const blob = await response.blob();
+      if (loading !== request) return;
+      const name = nameOf(response, url);
+      const found = new File([blob], name, { type: blob.type.split(';')[0] });
+      dialog.querySelector('h2').textContent = name;
+      if (navigator.canShare && navigator.canShare({ files: [found] })) {
+        file = found;
+        share.disabled = false;
+        status.textContent = isPicture ? '' : dialog.dataset.ready;
+      } else {
+        share.hidden = true;
+        status.textContent = isPicture ? '' : dialog.dataset.refused;
+      }
+    } catch (_) {
+      if (loading !== request) return;
+      share.hidden = true;
+      status.textContent = dialog.dataset.failed;
+    }
+  }
+
+  document.addEventListener('click', (e) => {
+    const link = e.target.closest && e.target.closest('a[data-file]');
+    if (!link || e.defaultPrevented) return;
+    const url = new URL(link.href);
+    const isPicture = link.dataset.file === 'image';
+    // Another address opens with a way back of its own. Without HTTPS
+    // there is no sharing, and the link does what it always did.
+    if (url.origin !== window.location.origin || (!isPicture && !navigator.canShare)) return;
+    e.preventDefault();
+    file = null;
+    share.disabled = true;
+    share.hidden = !navigator.canShare;
+    status.textContent = dialog.dataset.loading;
+    dialog.querySelector('h2').textContent = link.textContent.trim();
+    picture.hidden = !isPicture;
+    if (isPicture) picture.src = url.href;
+    dialog.showModal();
+    load(url, isPicture);
+  });
+  share.addEventListener('click', async () => {
+    try {
+      await navigator.share({ files: [file] });
+      dialog.close();
+    } catch (_) { /* the person closed the phone's own dialog */ }
+  });
+  dialog.querySelector('[data-close]').addEventListener('click', () => dialog.close());
+  dialog.addEventListener('close', () => {
+    loading?.abort();
+    loading = null;
+    file = null;
+    picture.removeAttribute('src');
+  });
+});

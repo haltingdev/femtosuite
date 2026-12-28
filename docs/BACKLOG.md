@@ -255,9 +255,9 @@ fixed at once and are in
   ZIP's columns, how well payments find their receipts with a real
   statement, and photos of restaurant and fuel receipts and in foreign
   currency, plain PDF invoices with the real provider, and a real mailbox. Before billing on is advertised,
-  a tax adviser has to say how costs that are passed on are taxed. Still to try on a real iPhone:
-  whether photos arrive as JPEG or HEIC, and how the pages work there,
-  since the UI review only used a browser at phone size. The tax figures and the DATEV
+  a tax adviser has to say how costs that are passed on are taxed. Photos from
+  an iPhone's camera arrive as JPEG (tried 2026-12-28); ones picked from its
+  library are still to try, and Android. The tax figures and the DATEV
   export below go into tiny-books too. First version:
   - get them in: upload, phone photo, or mail to a receipts mailbox;
   - read supplier, date, amounts and tax from XRechnung and ZUGFeRD
@@ -421,7 +421,13 @@ ADR 57, have shipped).
   copy and carry on afterwards. Folder sync with rclone does.
 - [ ] **Phone use**: make the suite installable as a web app (manifest,
   icons), and check the main phone tasks: photograph a receipt, start
-  and stop the timer, answer a ticket. No native apps for now.
+  and stop the timer, answer a ticket. No native apps for now. Planned in
+  [plans/installable-apps.md](plans/installable-apps.md); the button that
+  opens the camera in tiny-books works on an iPhone, and every app has an
+  icon and a manifest (ADR 105), its own back button and a dialog for
+  files (ADR 106); the three tasks have a layout for phones. The
+  personal settings explain how to install. Left: a try of all that on
+  an iPhone (files need HTTPS) and on Android.
 - [ ] **Email notifications**: when a task or ticket is assigned to
   someone, and when their task is due; each person can turn them off.
   Wiki mentions can use the same service later. tiny-auth has the call

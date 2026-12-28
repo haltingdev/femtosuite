@@ -169,7 +169,7 @@ logo-svg-unsafe = Dieses SVG enthält Skripte oder Verweise auf andere Dateien. 
 
 # Einstellungen im Überblick (Plan settings.md, Schritt 5)
 settings-section-organisation = Organisation
-settings-section-apps = Apps
+settings-section-apps = Einstellungen der Apps
 settings-org-unnamed = Noch kein Name
 settings-org-change = Ändern
 settings-app-read-only = nur ansehen
@@ -305,3 +305,11 @@ app-loss-books-bank = Ausgaben aus Kontoauszügen werden nicht mehr aus Tiny Ord
 app-loss-books-billing = Belege lassen sich nicht mehr auf die Rechnung eines Kunden setzen, und an ihnen steht nicht mehr, ob sie schon weiterberechnet sind. Was bereits auf einer Rechnung oder in einem Entwurf steht, bleibt dort.
 command-admin-apps = Apps ein- und ausschalten
 command-admin-apps-keywords = Apps, Module, Bereiche, einschalten, ausschalten, ausblenden
+
+# Apps on the home screen (ADR 105)
+settings-section-phone = Auf dem Handy
+phone-intro = Jede App kann ein eigenes Symbol auf dem Startbildschirm deines Handys bekommen und öffnet sich dann ohne die Leisten des Browsers. Öffne dafür auf dem Handy zuerst die App, die du dort haben möchtest, denn das Symbol gehört immer zu der Seite, die gerade offen ist. Beim ersten Öffnen über das Symbol kann es sein, dass du dich noch einmal anmelden musst.
+phone-iphone = iPhone und iPad
+phone-iphone-text = Öffne die App in Safari, tippe auf „Teilen“ und wähle in der Liste „Zum Home-Bildschirm“. In neueren Versionen findest du „Teilen“ hinter den drei Punkten neben der Adresse. Falls dein iPhone dabei fragt, ob es die Seite als Web-App öffnen soll, lass das eingeschaltet, sonst öffnet das Symbol nur Safari.
+phone-android = Android
+phone-android-text = Öffne die App in Chrome, tippe oben rechts auf die drei Punkte und wähle „Zum Startbildschirm hinzufügen“ oder „App installieren“, je nachdem, was dein Handy anbietet. Andere Browser haben meist einen ähnlichen Eintrag in ihrem Menü.

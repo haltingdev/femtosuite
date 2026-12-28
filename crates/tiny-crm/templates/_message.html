@@ -20,7 +20,7 @@
     {% if !message.attachments_note.is_empty() || message.has_raw %}
     <p class="is-size-7 has-text-grey mt-2">
       {% if !message.attachments_note.is_empty() %}{{ message.attachments_note }}{% endif %}
-      {% if message.has_raw %}<a href="/web/messages/{{ message.id }}/raw">{{ tr.t("message-download-raw") }}</a>{% endif %}
+      {% if message.has_raw %}<a href="/web/messages/{{ message.id }}/raw" data-file>{{ tr.t("message-download-raw") }}</a>{% endif %}
     </p>
     {% endif %}
     {% if !message.retry_note.is_empty() %}

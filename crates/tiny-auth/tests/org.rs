@@ -170,8 +170,20 @@ async fn org_settings_over_rest_and_the_admin_page() {
         html.contains("<dd>Kollektiv</dd>") && html.contains("<dd>Europe/Zurich</dd>") && html.contains("href=\"/admin/organization\""),
         "{html}"
     );
+    // How to put an app on the phone (ADR 105): only apps that answer are
+    // offered. This one stands in for tiny-books, the others are down.
+    std::env::set_var("TINY_BOOKS_URL", &base);
+    std::env::set_var("TINY_BOOKS_PUBLIC_URL", "https://books.example");
     let html = page("/settings", Some(member.clone())).await;
+    std::env::remove_var("TINY_BOOKS_URL");
+    std::env::remove_var("TINY_BOOKS_PUBLIC_URL");
     assert!(html.contains("id=\"preferences\"") && !html.contains("id=\"organisation\""), "{html}");
+    let phone = html.split_once("id=\"phone\"").unwrap().1.split_once("</section>").unwrap().0;
+    assert!(
+        phone.contains("href=\"https://books.example\"") && phone.contains("Add to Home Screen") && phone.contains("Install app"),
+        "{phone}"
+    );
+    assert!(html.contains("<a href=\"#phone\">On your phone</a>") && !phone.contains(">Auth<"), "{html}");
     // A logo set again shows next to the name, with a full URL.
     let s: Value = logo(&admin, PNG).await.unwrap().json().await.unwrap();
     let logo_path = s["logo_path"].as_str().unwrap().replace('&', "&amp;");

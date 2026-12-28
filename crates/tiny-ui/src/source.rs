@@ -32,7 +32,7 @@ fn escape(s: &str) -> String {
 
 fn render(tr: &Tr, url: &str) -> String {
     format!(
-        "<footer class=\"suite-source\"><a href=\"{}\" rel=\"noopener noreferrer\">{}</a> · {} · <a href=\"/static/licences.txt\">{}</a></footer>",
+        "<footer class=\"suite-source\"><a href=\"{}\" rel=\"noopener noreferrer\">{}</a> · {} · <a href=\"/static/licences.txt\" data-file>{}</a></footer>",
         escape(url),
         escape(&tr.t("source-link")),
         escape(&tr.t("source-licence")),
@@ -72,6 +72,6 @@ mod tests {
         let html = render(&crate::suite_tr(Locale::En), "https://git.example/?a=1&b=\"2\"");
         assert!(html.contains("href=\"https://git.example/?a=1&amp;b=&quot;2&quot;\""), "{html}");
         assert!(html.contains(">Source code</a>") && html.contains("AGPL-3.0"), "{html}");
-        assert!(html.contains("<a href=\"/static/licences.txt\">Licences of the libraries used</a>"), "{html}");
+        assert!(html.contains("<a href=\"/static/licences.txt\" data-file>Licences of the libraries used</a>"), "{html}");
     }
 }

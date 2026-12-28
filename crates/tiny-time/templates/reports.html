@@ -6,7 +6,7 @@
     <h1 class="suite-panel-title" id="reports-heading">{{ tr.t("reports-heading") }}</h1>
     <nav class="time-weeknav" aria-label="{{ tr.t("report-presets") }}">
       {% for p in presets %}<a class="button is-small {% if p.current %}is-link is-light{% else %}is-white{% endif %}" href="{{ p.href }}"{% if p.current %} aria-current="true"{% endif %}>{{ p.label }}</a>{% endfor %}
-      <a class="button is-small is-white" href="{{ csv_url }}">{{ tr.t("statement-csv") }}</a>
+      <a class="button is-small is-white" href="{{ csv_url }}" data-file>{{ tr.t("statement-csv") }}</a>
     </nav>
   </header>
   <form method="get" action="/reports" class="time-filters">

@@ -57,7 +57,7 @@
   <div class="table-container">
     <table class="table is-fullwidth is-striped is-hoverable suite-cards">
       <thead>
-        <tr><th>#</th><th>{{ tr.t("field-subject") }}</th><th>{{ tr.t("field-contact") }}</th><th class="is-hidden-mobile">{{ tr.t("field-category") }}</th><th>{{ tr.t("field-status") }}</th><th class="is-hidden-mobile">{{ tr.t("table-created") }}</th><th>{{ tr.t("table-actions") }}</th></tr>
+        <tr><th class="is-hidden-mobile">#</th><th>{{ tr.t("field-subject") }}</th><th>{{ tr.t("field-contact") }}</th><th class="is-hidden-mobile">{{ tr.t("field-category") }}</th><th>{{ tr.t("field-status") }}</th><th class="is-hidden-mobile">{{ tr.t("table-created") }}</th><th>{{ tr.t("table-actions") }}</th></tr>
       </thead>
       <tbody id="ticket-rows">
         {% for ticket in tickets %}{% include "_ticket_row.html" %}{% endfor %}

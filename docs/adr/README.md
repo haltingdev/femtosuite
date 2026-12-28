@@ -124,3 +124,5 @@ is then marked done.
 | 102 | [A receipt is billed on as an invoice line, and only that line says so](0102-receipts-billed-on.md) | accepted |
 | 103 | [A model reads receipts only when a person asks, with the organisation's own key and within limits](0103-reading-receipts-with-a-model.md) | accepted |
 | 104 | [One mailbox brings receipts in, and nothing in a mail is trusted](0104-receipts-by-mail.md) | accepted |
+| 105 | [Every app can be put on the home screen, each by itself](0105-installable-per-app.md) | accepted |
+| 106 | [An installed app brings its own back button and a way out of files](0106-without-the-browsers-buttons.md) | accepted |

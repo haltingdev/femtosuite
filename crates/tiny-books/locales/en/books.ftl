@@ -12,6 +12,7 @@ upload-heading = Hand in receipts
 upload-help = Choose photos or PDFs of receipts and invoices, or the XML files of e-invoices. Every file becomes a receipt of its own, and each may have up to { $max } MB.
 upload-choose = Files
 upload-submit = Upload
+upload-camera = Take a photo
 upload-busy = Uploading …
 upload-some-refused = These files could not be taken:
 upload-no-file = Choose at least one file.
@@ -63,6 +64,8 @@ notice-added = { $count ->
     [one] One receipt has arrived and is waiting in the inbox.
    *[other] { $count } receipts have arrived and are waiting in the inbox.
 }
+notice-photo = The photo is in the inbox, and you can take the next one right away.
+notice-photo-open = Open this receipt
 notice-saved = Saved.
 notice-checked-next = The receipt has been checked, and this is the next one from the inbox.
 notice-checked-last = The receipt has been checked, and nothing else is waiting in the inbox.

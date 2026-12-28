@@ -109,6 +109,8 @@ ticket-mark-status = { $status ->
    *[closed] Mark as closed
 }
 ticket-conversation = Conversation
+ticket-jump-reply = Reply
+ticket-jump-note = Write a note
 ticket-reply-placeholder = Write a reply to the customer
 ticket-note-placeholder = Write an internal note
 ticket-send-reply = Send reply

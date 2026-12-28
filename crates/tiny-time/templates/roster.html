@@ -10,7 +10,7 @@
       {% if week != this_week %}<a class="button is-small is-light" href="/roster?week={{ this_week }}{{ view }}">{{ tr.t("week-this") }}</a>{% endif %}
       <a class="button is-small is-light" href="/roster?week={{ next }}{{ view }}" aria-label="{{ tr.t("week-next") }}" title="{{ tr.t("week-next") }}">›</a>
       {% if !grid.empty %}
-      <a class="button is-small is-white" href="/api/v1/roster/weeks/{{ week }}/csv{% if editing %}?draft=true{% endif %}">{{ tr.t("statement-csv") }}</a>
+      <a class="button is-small is-white" href="/api/v1/roster/weeks/{{ week }}/csv{% if editing %}?draft=true{% endif %}" data-file>{{ tr.t("statement-csv") }}</a>
       <button type="button" class="button is-small is-white" data-print>{{ tr.t("statement-print") }}</button>
       {% endif %}
     </nav>

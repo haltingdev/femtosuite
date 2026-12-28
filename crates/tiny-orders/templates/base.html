@@ -2,9 +2,10 @@
 <html lang="{{ tr.lang() }}" data-theme="light" data-app="orders">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>{% block title %}Tiny Orders{% endblock %}</title>
   <link rel="stylesheet" href="/static/suite.css">
+  {{ tiny_ui::install_head("orders")|safe }}
   <script src="/static/htmx.js" defer></script>
   <script src="/static/nav.js" defer></script>
   <noscript><style>@media screen and (max-width: 1023px) { .navbar-menu { display: block !important; } }</style></noscript>
@@ -15,6 +16,7 @@
     <div class="navbar-brand">
       <a class="navbar-item has-text-weight-bold has-text-link" href="/"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-shopping-cart"/></svg>tiny&nbsp;orders</a>
       {{ tiny_ui::org_mark()|safe }}
+      {{ tiny_ui::phone_bar(tr)|safe }}
       <a role="button" class="navbar-burger" aria-label="{{ tr.t("nav-menu") }}" aria-expanded="false" aria-controls="navbar-menu">
         <span aria-hidden="true"></span>
         <span aria-hidden="true"></span>

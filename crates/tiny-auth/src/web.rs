@@ -842,6 +842,15 @@ struct SettingsTemplate {
     device_removed: bool,
     /// The app settings pages this person may open.
     apps: Vec<AppSettingsLink>,
+    /// The apps to put on a phone (ADR 105); empty for guests.
+    phone_apps: Vec<PhoneApp>,
+}
+
+/// An app to open on the phone, before it goes on the home screen.
+struct PhoneApp {
+    name: String,
+    icon: String,
+    url: String,
 }
 
 /// The org settings at a glance (overview, admins).
@@ -891,6 +900,7 @@ impl SettingsTemplate {
             devices: Vec::new(),
             device_removed: false,
             apps: Vec::new(),
+            phone_apps: Vec::new(),
         }
     }
 
@@ -929,6 +939,9 @@ impl SettingsTemplate {
         }
         if !user.is_guest() {
             for app in tiny_core::config::visible_apps() {
+                if app.id != "auth" && tiny_core::availability::is_available(&app.url).await {
+                    self.phone_apps.push(PhoneApp { name: app.name.to_string(), icon: app.icon.to_string(), url: app.public_url.clone() });
+                }
                 let Some(page) = app.settings_page() else { continue };
                 let changes = user.is_admin() || page.capability.is_some_and(|c| user.can(c));
                 if !changes && !page.everyone_reads {
@@ -948,6 +961,9 @@ impl SettingsTemplate {
         let mut sections = vec![tiny_ui::SettingsSection::new(self.tr.t("settings-section-personal"), "#preferences")];
         if !user.is_guest() || !self.devices.is_empty() {
             sections.push(tiny_ui::SettingsSection::new(self.tr.t("settings-section-devices"), "#devices"));
+        }
+        if !self.phone_apps.is_empty() {
+            sections.push(tiny_ui::SettingsSection::new(self.tr.t("settings-section-phone"), "#phone"));
         }
         if self.org.is_some() {
             sections.push(tiny_ui::SettingsSection::new(self.tr.t("settings-section-organisation"), "#organisation"));

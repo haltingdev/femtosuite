@@ -1,0 +1,11 @@
+<button type="button" class="navbar-item suite-phone-button suite-phone-back" data-phone-back hidden title="{{ tr.t("phone-back") }}" aria-label="{{ tr.t("phone-back") }}"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-chevron-left"/></svg></button>
+      <button type="button" class="navbar-item suite-phone-button suite-phone-reload" data-phone-reload hidden title="{{ tr.t("phone-reload") }}" aria-label="{{ tr.t("phone-reload") }}"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-refresh"/></svg></button>
+      <dialog class="suite-file" data-phone-file aria-labelledby="suite-file-name" data-loading="{{ tr.t("phone-file-loading") }}" data-ready="{{ tr.t("phone-file-ready") }}" data-failed="{{ tr.t("phone-file-failed") }}" data-refused="{{ tr.t("phone-file-refused") }}">
+        <h2 class="suite-panel-title" id="suite-file-name"></h2>
+        <img alt="" hidden>
+        <p aria-live="polite" data-status></p>
+        <div class="buttons">
+          <button type="button" class="button is-link" data-share disabled>{{ tr.t("phone-file-share") }}</button>
+          <button type="button" class="button" data-close>{{ tr.t("button-close") }}</button>
+        </div>
+      </dialog>

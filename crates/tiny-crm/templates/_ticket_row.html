@@ -1,5 +1,5 @@
 <tr id="ticket-row-{{ ticket.id }}">
-  <td class="suite-data"><a href="/tickets/{{ ticket.id }}">#{{ ticket.id }}</a></td>
+  <td class="suite-data is-hidden-mobile"><a href="/tickets/{{ ticket.id }}">#{{ ticket.id }}</a></td>
   <td><div><a href="/tickets/{{ ticket.id }}">{{ ticket.subject }}</a>{% if !ticket.tags.is_empty() %}<div class="suite-row-tags">{% for t in ticket.tags %}<a class="tag is-rounded" href="/tickets?tag={{ t|urlencode }}">{{ t }}</a> {% endfor %}</div>{% endif %}</div></td>
   <td>{% if let Some(id) = ticket.contact_id %}<a href="/contacts/{{ id }}">{{ ticket.contact }}</a>{% else %}{{ ticket.contact }}{% endif %}</td>
   <td class="is-hidden-mobile">{{ ticket.category }}</td>

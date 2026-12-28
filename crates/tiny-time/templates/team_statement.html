@@ -9,7 +9,7 @@
     <nav class="time-weeknav" aria-label="{{ tr.t("month-nav-label") }}">
       <a class="button is-small is-light" href="/team/{{ s.user_id }}/{{ s.prev }}" aria-label="{{ tr.t("month-prev") }}" title="{{ tr.t("month-prev") }}">‹</a>
       <a class="button is-small is-light" href="/team/{{ s.user_id }}/{{ s.next }}" aria-label="{{ tr.t("month-next") }}" title="{{ tr.t("month-next") }}">›</a>
-      <a class="button is-small is-white" href="{{ s.csv_url }}">{{ tr.t("statement-csv") }}</a>
+      <a class="button is-small is-white" href="{{ s.csv_url }}" data-file>{{ tr.t("statement-csv") }}</a>
       <button type="button" class="button is-small is-white" data-print>{{ tr.t("statement-print") }}</button>
     </nav>
   </header>

@@ -497,3 +497,18 @@ All pages of tiny-books, in German with made-up receipts, payments and mails: th
 | Tight lines, single words on a last line | "paid on the spot", duplicates | detector | line height 1.4, `text-wrap: pretty` |
 
 Kept: the row of fields per category in the settings, each with its own button, because each row is saved by itself; and the dashed frame of fields a model has read, which a sentence above the form explains, so it doesn't depend on colour. Not checked: a real phone, where browsers show a PDF inside a page only in part or not at all; "Open in a new tab" is there for that.
+
+## Tenth review: installed on a phone (2026-12-28)
+
+What changed for the plan [installable-apps.md](plans/installable-apps.md), in German with made-up data: the personal settings with the new section, the list of tickets and one ticket, the week with the timer stopped and running, the list of receipts after a photo and one receipt. `impeccable detect` ran on them at 1280x800 and 390x844, the running timer at phone size only. unslop's signs were checked by hand.
+
+| Finding | Where | Found by | Fix |
+| --- | --- | --- | --- |
+| Lines of about 160 characters | "Devices" in the personal settings | detector | 65ch, like the other device texts |
+| "Apps" next to the new list of apps, though it leads to their settings | personal settings | hand | "Settings of the apps" |
+| The number was a ticket's title, the subject came second | list on a phone | hand | the subject is the title |
+| Three rows of filters before the first ticket | list on a phone | hand | two in a row |
+| The reply field far below a long conversation | ticket on a phone | hand | a button at the top leads there |
+| A sentence that ran out of view with the table | empty week on a phone | hand | it stays in view |
+
+Kept: *hard-offset-shadow* (ADR 31); *nested-cards* on a ticket, where each message is a box in the conversation; *pulsing-dot* beside the running timer, which shows that time is being counted and stands still for people who prefer less motion. Not checked: a real phone, so neither the notch nor the share sheet.

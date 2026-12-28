@@ -129,7 +129,7 @@
       {% endfor %}
       {% for f in files %}
       <tr>
-        <td><a class="files-name" href="{{ f.path }}"{% if f.kind == "image" || f.kind == "pdf" %} target="_blank" rel="noopener"{% endif %}>{% if f.thumb %}<img class="files-thumb" src="/t/{{ f.id }}" alt="" width="32" height="32" loading="lazy">{% else %}<svg class="suite-icon files-icon is-{{ f.kind }}" aria-hidden="true"><use href="/static/icons.svg#i-file"/></svg>{% endif %}{{ f.name }}</a>{% if f.version > 1 %} <span class="files-version" title="{{ tr.t("file-version") }}">{{ tr.t_var("version-label", "number", f.version) }}</span>{% endif %}</td>
+        <td><a class="files-name" href="{{ f.path }}" data-file{% if f.kind == "image" %}="image"{% endif %}{% if f.kind == "image" || f.kind == "pdf" %} target="_blank" rel="noopener"{% endif %}>{% if f.thumb %}<img class="files-thumb" src="/t/{{ f.id }}" alt="" width="32" height="32" loading="lazy">{% else %}<svg class="suite-icon files-icon is-{{ f.kind }}" aria-hidden="true"><use href="/static/icons.svg#i-file"/></svg>{% endif %}{{ f.name }}</a>{% if f.version > 1 %} <span class="files-version" title="{{ tr.t("file-version") }}">{{ tr.t_var("version-label", "number", f.version) }}</span>{% endif %}</td>
         <td class="files-num">{{ f.size }}</td>
         <td class="files-meta">{{ f.by }} · {{ f.at }}</td>
         <td class="files-row-actions actions-cell">

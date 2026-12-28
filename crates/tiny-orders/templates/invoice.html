@@ -104,8 +104,8 @@
 {% if !seller_lines.is_empty() %}
 <div class="suite-panel-body invoice-downloads">
   <div class="buttons mb-1">
-    <a class="button is-small is-link" href="/invoices/{{ id }}/invoice.pdf" target="_blank" rel="noopener">{{ tr.t("invoice-download-pdf") }}</a>
-    <a class="button is-small" href="/invoices/{{ id }}/xrechnung.xml" download>{{ tr.t("invoice-download-xrechnung") }}</a>
+    <a class="button is-small is-link" href="/invoices/{{ id }}/invoice.pdf" data-file target="_blank" rel="noopener">{{ tr.t("invoice-download-pdf") }}</a>
+    <a class="button is-small" href="/invoices/{{ id }}/xrechnung.xml" data-file download>{{ tr.t("invoice-download-xrechnung") }}</a>
   </div>
   <p class="help">{{ tr.t("invoice-download-pdf-help") }} {{ tr.t("invoice-download-xrechnung-help") }}</p>
 </div>

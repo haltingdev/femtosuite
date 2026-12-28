@@ -81,7 +81,7 @@
 </div>
 <div class="suite-panel-body invoice-downloads">
   <div class="buttons mb-1">
-    <a class="button is-small is-link" href="/quotes/{{ id }}/quote.pdf" target="_blank" rel="noopener">{{ tr.t("quote-download-pdf") }}</a>
+    <a class="button is-small is-link" href="/quotes/{{ id }}/quote.pdf" data-file target="_blank" rel="noopener">{{ tr.t("quote-download-pdf") }}</a>
     {% if can_version %}<form method="post" action="/web/quotes/{{ id }}/new-version" class="inline-form"><button class="button is-small" type="submit">{{ tr.t("quote-new-version") }}</button></form>{% endif %}
   </div>
   {% if can_version %}<p class="help">{{ tr.t("quote-new-version-help") }}</p>{% endif %}

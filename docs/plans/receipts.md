@@ -113,8 +113,10 @@ list, without tax figures or DATEV, A would be the cheaper answer.
 
 1. **Upload**, several files at once: PDF, XML, JPEG, PNG. Each becomes
    one receipt in the inbox.
-2. **Phone**: the same page with the camera as a source. Whether iPhones
-   hand over JPEG or HEIC here has to be tried on a device.
+2. **Phone**: the same page with the camera as a source, and on phones
+   and tablets a button that opens the camera directly and sends the
+   photo at once (2026-12-28). A photo taken that way on an iPhone
+   arrived as JPEG.
 3. **Mail** (ADR 104): a mailbox for receipts, polled with
    `tiny-mail-core`. Each usable attachment becomes a receipt with its
    sender shown. Anyone can write to that address, so size and number

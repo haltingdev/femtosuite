@@ -20,6 +20,25 @@
     });
   }
 
+  // On phones and tablets one tap opens the camera, and the photo is sent
+  // as soon as it is taken. Elsewhere the browser would ignore "capture"
+  // and only show the file dialog again, so the button stays hidden.
+  var camera = document.querySelector("form[data-camera]");
+  if (camera && "capture" in document.createElement("input") && window.matchMedia("(pointer: coarse)").matches) {
+    var photo = camera.querySelector("input[type=file]");
+    var take = camera.querySelector("button");
+    camera.hidden = false;
+    // The camera is the main way in here; one filled button is enough.
+    upload.querySelector("button").classList.remove("is-link");
+    take.addEventListener("click", function () { photo.click(); });
+    photo.addEventListener("change", function () {
+      if (!photo.files.length) return;
+      take.disabled = true;
+      take.querySelector("span").textContent = take.getAttribute("data-busy");
+      camera.submit();
+    });
+  }
+
   // Reading a receipt takes some seconds and costs money: one click is one.
   document.querySelectorAll("form[data-busy-form]").forEach(function (f) {
     f.addEventListener("submit", function () {

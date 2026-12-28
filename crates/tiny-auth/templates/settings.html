@@ -58,9 +58,9 @@
 <header class="suite-panel-head"><h2 class="suite-panel-title" id="sec-devices">{{ tr.t("settings-section-devices") }}</h2></header>
 <div class="suite-panel-body">
   {% if device_removed %}<p class="notification is-success is-light py-2" role="status">{{ tr.t("device-removed") }}</p>{% endif %}
-  <p class="mb-3">{{ tr.t("devices-intro") }}</p>
+  <p class="suite-device-intro">{{ tr.t("devices-intro") }}</p>
   {% if devices.is_empty() %}
-  <p class="has-text-grey">{{ tr.t("devices-none") }}</p>
+  <p class="suite-device-intro has-text-grey">{{ tr.t("devices-none") }}</p>
   {% else %}
   <div class="table-container">
   <table class="table is-fullwidth suite-cards">
@@ -89,6 +89,24 @@
   </table>
   </div>
   {% endif %}
+</div>
+</section>
+{% endif %}
+
+{% if !phone_apps.is_empty() %}
+<section class="suite-panel" id="phone" aria-labelledby="sec-phone">
+<header class="suite-panel-head"><h2 class="suite-panel-title" id="sec-phone">{{ tr.t("settings-section-phone") }}</h2></header>
+<div class="suite-panel-body settings-phone">
+  <p>{{ tr.t("phone-intro") }}</p>
+  <ul class="settings-apps">
+    {% for a in phone_apps %}
+    <li><a href="{{ a.url }}"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#{{ a.icon }}"/></svg>{{ a.name }}</a></li>
+    {% endfor %}
+  </ul>
+  <h3>{{ tr.t("phone-iphone") }}</h3>
+  <p>{{ tr.t("phone-iphone-text") }}</p>
+  <h3>{{ tr.t("phone-android") }}</h3>
+  <p>{{ tr.t("phone-android-text") }}</p>
 </div>
 </section>
 {% endif %}

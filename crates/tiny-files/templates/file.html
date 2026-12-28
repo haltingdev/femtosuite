@@ -9,7 +9,7 @@
   <header class="suite-panel-head files-head">
     <h1 class="suite-panel-title files-title" id="file-heading"><svg class="suite-icon files-icon is-{{ file.kind }}" aria-hidden="true"><use href="/static/icons.svg#i-file"/></svg>{{ file.name }}</h1>
     <div class="files-actions">
-      <a class="button is-small is-link" href="{{ file.path }}"{% if file.kind == "image" || file.kind == "pdf" %} target="_blank" rel="noopener"{% endif %}><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-eye"/></svg>{{ tr.t("file-open") }}</a>
+      <a class="button is-small is-link" href="{{ file.path }}" data-file{% if file.kind == "image" %}="image"{% endif %}{% if file.kind == "image" || file.kind == "pdf" %} target="_blank" rel="noopener"{% endif %}><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-eye"/></svg>{{ tr.t("file-open") }}</a>
       {% if can_delete %}
       <form method="post" action="/files/{{ file.id }}/delete" class="inline-form">
         <button type="submit" class="button is-small is-light" data-confirm="{{ tr.t("file-delete-confirm") }}"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-trash"/></svg>{{ tr.t("file-to-trash") }}</button>
@@ -30,7 +30,7 @@
   {% endif %}
 
   <div class="files-detail">
-    {% if file.thumb %}<a class="files-detail-thumb" href="{{ file.path }}" target="_blank" rel="noopener"><img src="/t/{{ file.id }}" alt="" width="256" loading="lazy"></a>{% endif %}
+    {% if file.thumb %}<a class="files-detail-thumb" href="{{ file.path }}" data-file{% if file.kind == "image" %}="image"{% endif %} target="_blank" rel="noopener"><img src="/t/{{ file.id }}" alt="" width="256" loading="lazy"></a>{% endif %}
     <div class="files-detail-main">
     <dl class="files-facts">
       <div><dt>{{ tr.t("col-size") }}</dt><dd class="files-num-left">{{ file.size }}</dd></div>
@@ -87,7 +87,7 @@
     <tbody>
       {% for v in versions %}
       <tr>
-        <td><a class="files-name" href="{{ v.path }}">{{ tr.t_var("version-label", "number", v.number) }}</a>{% if v.current %} <span class="tag is-active">{{ tr.t("version-current") }}</span>{% endif %}</td>
+        <td><a class="files-name" href="{{ v.path }}" data-file>{{ tr.t_var("version-label", "number", v.number) }}</a>{% if v.current %} <span class="tag is-active">{{ tr.t("version-current") }}</span>{% endif %}</td>
         <td class="files-num">{{ v.size }}</td>
         <td class="files-meta">{{ v.by }} · {{ v.at }}</td>
         <td class="files-row-actions actions-cell">{% if can_restore && !v.current %}

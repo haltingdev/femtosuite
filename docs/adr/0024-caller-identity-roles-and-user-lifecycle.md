@@ -97,6 +97,9 @@ After ADR 17 the apps knew *that* a request was authenticated, not
   to start on a non-loopback `TINY_ADDR` unless
   `TINY_DEV_ALLOW_REMOTE=1`. Compose sets that, because the containers
   bind `0.0.0.0` but publish only on the host's `127.0.0.1` (ADR 22).
+  `scripts/dev.sh --phone` sets it for tiny-auth alone (2026-12-28), to
+  try the apps on a phone in the same network: the other apps then run
+  without dev mode, and the script says who can sign in meanwhile.
 
 ## Considered
 

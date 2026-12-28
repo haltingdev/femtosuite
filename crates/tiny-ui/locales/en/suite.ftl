@@ -231,3 +231,12 @@ area-calendar-booking = Booking pages
 area-books-bank = Bank matching
 area-books-billing = Billing receipts on
 switched-off-apps = To the list of apps (for admins)
+
+# An app installed on an iPhone, without a browser around it (ADR 106)
+phone-back = Back
+phone-reload = Reload the page
+phone-file-loading = The file is being loaded.
+phone-file-ready = You can pass the file on to another app, or save it on your phone and look at it there.
+phone-file-failed = The file could not be loaded. Check your connection and try again.
+phone-file-refused = Your phone can’t pass on this kind of file from here. You can download it in the browser or on a computer.
+phone-file-share = Share or save

@@ -73,7 +73,8 @@
 //! them from day one:
 //!
 //! 1. **Viewport meta** in the base template:
-//!    `<meta name="viewport" content="width=device-width, initial-scale=1">`
+//!    `<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">`
+//!    (suite.css keeps the page clear of the notch and the home bar).
 //! 2. **Tables**: always wrap in `<div class="table-container">`
 //!    (horizontal scroll fallback) and hide secondary columns on phones
 //!    with Bulma's `is-hidden-mobile` on both the `<th>` and the `<td>`
@@ -89,6 +90,11 @@
 //!    visible without JavaScript (ADR 12).
 //! 6. **Touch targets**: row-action buttons use `button is-small`;
 //!    primary actions use full-size `button is-link`.
+//! 7. **No browser around it**: an installed app on an iPhone has no
+//!    back button, and a file it opens has no way out. The base template
+//!    carries `phone_bar`, and every link to a file on the app's own
+//!    address says so: `data-file`, or `data-file="image"` for a picture
+//!    (ADR 106).
 
 use axum::http::header;
 use axum::response::{IntoResponse, Response};
@@ -98,8 +104,12 @@ pub use features::{area_name, features_mw};
 mod org;
 mod source;
 pub use source::source_footer;
+mod install;
+mod phone;
 mod picker;
+pub use install::install_head;
 pub use org::{org_mark, org_sign_in};
+pub use phone::phone_bar;
 pub use picker::{app_picker, app_picker_close, AppPickerQuery};
 
 mod toolbar;
@@ -176,6 +186,7 @@ pub fn suite_public_routes<S: Clone + Send + Sync + 'static>() -> axum::Router<S
         .route("/static/nav.js", get(nav_js))
         .route("/static/htmx.js", get(htmx_js))
         .route("/static/licences.txt", get(licences_txt))
+        .route("/static/app/{file}", get(install::install_file))
         .route("/web/app-picker", get(app_picker))
         .route("/web/app-picker/close", get(app_picker_close))
         .route("/web/lang-picker", get(lang_picker))

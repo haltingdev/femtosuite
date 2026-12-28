@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}{{ tr.t("nav-receipts") }} · Tiny Books{% endblock %}
 {% block content %}
-{% if !notice.is_empty() %}<div class="notification is-success is-light py-3 px-4" role="status">{{ notice }}</div>{% endif %}
+{% if !notice.is_empty() %}<div class="notification is-success is-light py-3 px-4" role="status">{{ notice }}{% if photo > 0 %} <a href="/receipts/{{ photo }}">{{ tr.t("notice-photo-open") }}</a>{% endif %}</div>{% endif %}
 {% if !errors.is_empty() %}
 <div class="notification is-danger is-light py-3 px-4" role="alert">
   {% if errors.len() == 1 %}{{ errors[0] }}{% else %}
@@ -22,6 +22,10 @@
     <input class="input books-file" type="file" id="upload-files" name="file" multiple required aria-describedby="upload-help"
            accept="application/pdf,image/jpeg,image/png,application/xml,text/xml,.pdf,.xml">
     <button type="submit" class="button is-link" data-busy="{{ tr.t("upload-busy") }}"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-upload"/></svg><span>{{ tr.t("upload-submit") }}</span></button>
+  </form>
+  <form method="post" action="/receipts?camera=true" enctype="multipart/form-data" class="books-camera" data-camera hidden>
+    <input type="file" name="file" accept="image/jpeg,image/png" capture="environment" hidden>
+    <button type="button" class="button is-link" data-busy="{{ tr.t("upload-busy") }}"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-camera"/></svg><span>{{ tr.t("upload-camera") }}</span></button>
   </form>
 </section>
 {% endif %}

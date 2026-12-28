@@ -325,6 +325,11 @@ future — is usable on a phone:
    `/static/nav.js`; a `<noscript>` fallback keeps the menu visible
    without JS — ADR 12)
 6. Small row-action buttons, full-size primary buttons (touch targets)
+7. Every app can be put on a phone's home screen with its own icon and
+   name (ADR 105), and works there without the browser's buttons: links
+   to files carry `data-file` (ADR 106); `scripts/dev.sh --phone` lets a
+   phone in the same network try it. How to install an app is explained in
+   the personal settings (tiny-auth, `/settings`)
 
 ## Running the suite
 
@@ -334,6 +339,7 @@ app, Ctrl+C stops all):
 ```bash
 scripts/dev.sh                # crm, projects, orders, time, wiki, files, mail, calendar, books; auth off
 scripts/dev.sh --with-auth    # plus tiny-auth (admin@example.com), auth enforced
+scripts/dev.sh --phone auth books time files  # for a phone in the same network, see the script
 scripts/dev.sh crm wiki       # only some apps
 ```
 
@@ -1319,7 +1325,11 @@ stacks.
    `/static/icons.svg`), and the mobile-nav script (`tiny_ui::nav_js`
    at `/static/nav.js`); add the burger + grid-icon button markup and
    the `<noscript>` menu fallback to the base template, and register
-   the app in `tiny_core::config::SUITE_APPS`
+   the app in `tiny_core::config::SUITE_APPS`. For the home screen of
+   phones (ADR 105), add the app to `APPS` in tiny-ui's `install.rs`, run
+   `scripts/app-icons.sh`, put `tiny_ui::install_head("<app>")` into the
+   head of the base template and `tiny_ui::phone_bar(tr)` into its bar, and
+   mark links to files with `data-file` (ADR 106)
 8. Mount the auth middleware (ADR 17):
    `.layer(axum::middleware::from_fn_with_state(tiny_auth_client::AuthClient::from_env(), tiny_auth_client::auth_mw))`
    and depend on `tiny-auth-client`

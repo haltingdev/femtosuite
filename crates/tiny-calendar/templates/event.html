@@ -149,6 +149,6 @@
       {% if !notes.is_empty() %}<div><dt>{{ tr.t("field-notes") }}</dt><dd class="cal-notes">{{ notes }}</dd></div>{% endif %}
     </dl>
   </div>
-  <footer class="suite-panel-foot"><a href="/api/v1/events/{{ id }}/ics" download>{{ tr.t("event-download") }}</a></footer>
+  <footer class="suite-panel-foot"><a href="/api/v1/events/{{ id }}/ics" data-file download>{{ tr.t("event-download") }}</a></footer>
 </section>
 {% endblock %}

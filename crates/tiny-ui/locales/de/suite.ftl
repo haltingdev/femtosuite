@@ -226,3 +226,12 @@ area-calendar-booking = Buchungsseiten
 area-books-bank = Bankabgleich
 area-books-billing = Belege weiterberechnen
 switched-off-apps = Zur Liste der Apps (für Admins)
+
+# An app installed on an iPhone, without a browser around it (ADR 106)
+phone-back = Zurück
+phone-reload = Seite neu laden
+phone-file-loading = Die Datei wird geladen.
+phone-file-ready = Du kannst die Datei an eine andere App weitergeben oder auf dem Handy sichern und dort ansehen.
+phone-file-failed = Die Datei ließ sich nicht laden. Prüfe die Verbindung und versuche es noch einmal.
+phone-file-refused = Dein Handy kann diese Art von Datei hier nicht weitergeben. Im Browser oder am Computer lässt sie sich herunterladen.
+phone-file-share = Teilen oder sichern

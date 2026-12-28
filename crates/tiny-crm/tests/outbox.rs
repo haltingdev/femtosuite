@@ -152,9 +152,12 @@ async fn tickets_without_a_mailbox_keep_notes() {
     let c = reqwest::Client::new();
     let note_page = c.get(format!("http://{addr}/tickets/{ticket_id}")).send().await.unwrap().text().await.unwrap();
     assert!(note_page.contains("no email is sent"), "{note_page}");
+    // On a phone a button at the top leads to the field below the messages.
+    assert!(note_page.contains("href=\"#reply\">Write a note") && note_page.contains("id=\"reply\""), "{note_page}");
     let mail_ticket = e.incoming_ticket().await;
     let mail_page = c.get(format!("http://{addr}/tickets/{mail_ticket}")).send().await.unwrap().text().await.unwrap();
     assert!(mail_page.contains("Sends an email to ada@customer.test from Support"));
+    assert!(mail_page.contains("href=\"#reply\">Reply"));
 
     // The web reply form queues; the author is the caller ("dev" here).
     let res = c

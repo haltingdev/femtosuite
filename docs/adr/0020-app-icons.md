@@ -2,6 +2,7 @@
 
 - Status: accepted
 - Date: 2026-12-18
+- Extended by: [ADR 105](0105-installable-per-app.md) (the glyphs as icons on phones)
 
 ## Context
 
@@ -40,4 +41,5 @@ as `SuiteApp::icon`:
   line in `SUITE_APPS` + one symbol in the sprite); the lock-in test
   enforces both.
 - Swapping an icon later means editing one registry line, one sprite
-  symbol, and this ADR's table.
+  symbol, and this ADR's table, then running `scripts/app-icons.sh`
+  (ADR 105).

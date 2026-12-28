@@ -32,12 +32,12 @@
   <section class="suite-panel books-original" aria-labelledby="original-heading">
     <header class="suite-panel-head">
       <h2 class="suite-panel-title" id="original-heading">{{ tr.t("original-heading") }}</h2>
-      {% if has_file %}<div class="suite-panel-actions"><a class="button is-small is-light" href="{{ file_url }}" target="_blank" rel="noopener">{% if file_kind == "other" %}{{ tr.t("original-download") }}{% else %}{{ tr.t("original-open") }}{% endif %}</a></div>{% endif %}
+      {% if has_file %}<div class="suite-panel-actions"><a class="button is-small is-light" href="{{ file_url }}" data-file{% if file_kind == "image" %}="image"{% endif %} target="_blank" rel="noopener">{% if file_kind == "other" %}{{ tr.t("original-download") }}{% else %}{{ tr.t("original-open") }}{% endif %}</a></div>{% endif %}
     </header>
     {% if !has_file %}
     <p class="suite-empty">{{ tr.t("original-storing") }}</p>
     {% else if file_kind == "image" %}
-    <a class="books-image" href="{{ file_url }}" target="_blank" rel="noopener"><img src="{{ file_url }}" alt="{{ tr.t_var("original-alt", "name", file_name.clone()) }}"></a>
+    <a class="books-image" href="{{ file_url }}" data-file="image" target="_blank" rel="noopener"><img src="{{ file_url }}" alt="{{ tr.t_var("original-alt", "name", file_name.clone()) }}"></a>
     {% else if file_kind == "pdf" %}
     <iframe class="books-pdf" src="{{ file_url }}#navpanes=0&view=FitH" title="{{ tr.t_var("original-alt", "name", file_name.clone()) }}"></iframe>
     {% else if let Some(i) = invoice %}

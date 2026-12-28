@@ -472,6 +472,25 @@ async fn the_pages_from_upload_to_checked() {
     let (_, page) = w.page(MARA, &path, "de").await;
     assert!(page.contains("Der Lieferant fehlt.") && page.contains("Speichern und prüfen"), "{page}");
     assert!(!page.contains("<1>"), "names are escaped");
+    // The camera stays hidden until the script finds one, and asks only
+    // for formats we take, so that iPhones convert theirs.
+    let (_, home) = w.page(MARA, "/", "de").await;
+    let camera = home.split_once("data-camera hidden>").unwrap().1.split_once("</form>").unwrap().0;
+    assert!(camera.contains("accept=\"image/jpeg,image/png\" capture=\"environment\""), "{camera}");
+    assert!(camera.contains("Foto aufnehmen") && tiny_ui::ICONS_SVG.contains("id=\"i-camera\""), "{camera}");
+    // A photo leaves the list open for the next one, and any other single
+    // receipt opens at once.
+    let mut to = Vec::new();
+    for (path, content) in [("/receipts?camera=true", "photo"), ("/receipts", "scan")] {
+        let part = reqwest::multipart::Part::bytes(pdf(content).into_bytes()).file_name("a.pdf");
+        let form = reqwest::multipart::Form::new().part("file", part);
+        let r = w.http.post(format!("{}{path}", w.base)).bearer_auth(OLE).multipart(form).send().await.unwrap();
+        to.push(r.headers()["location"].to_str().unwrap().to_string());
+    }
+    let photo = to[0].strip_prefix("/?photo=").unwrap();
+    assert!(to[1].starts_with("/receipts/"), "{to:?}");
+    let (_, list) = w.page(OLE, &to[0], "de").await;
+    assert!(list.contains("gleich das nächste") && list.contains(&format!("<a href=\"/receipts/{photo}\">Diesen Beleg öffnen")), "{list}");
     // Who may not check isn't offered it.
     assert!(!w.page(OLE, &format!("/receipts/{}", next.id), "de").await.1.contains("Speichern und prüfen"));
 
@@ -745,6 +764,7 @@ async fn the_tax_adviser_reads_checked_receipts_and_nothing_else() {
 
     // The pages offer nothing they can't do.
     let (_, home) = w.page(ADVISER, "/?state=inbox", "en").await;
+    assert!(!home.contains("data-camera"), "nothing to hand in");
     assert!(home.contains("Müller") && !home.contains("Geheim") && !home.contains("type=\"file\"") && !home.contains("Inbox"), "{home}");
     let (_, page) = w.page(ADVISER, &format!("/receipts/{}", checked.id), "en").await;
     assert!(page.contains("119.00") && !page.contains("<form method=\"post\" action=\"/receipts") && !page.contains("History"), "{page}");

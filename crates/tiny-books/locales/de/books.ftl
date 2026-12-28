@@ -12,6 +12,7 @@ upload-heading = Belege einreichen
 upload-help = Wähle Fotos oder PDFs von Belegen und Rechnungen aus, oder die XML-Dateien von E-Rechnungen. Aus jeder Datei wird ein eigener Beleg, und jede darf bis zu { $max } MB groß sein.
 upload-choose = Dateien
 upload-submit = Hochladen
+upload-camera = Foto aufnehmen
 upload-busy = Wird hochgeladen …
 upload-some-refused = Diese Dateien konnten nicht angenommen werden:
 upload-no-file = Wähle mindestens eine Datei aus.
@@ -63,6 +64,8 @@ notice-added = { $count ->
     [one] Ein Beleg ist angekommen und wartet im Eingang.
    *[other] { $count } Belege sind angekommen und warten im Eingang.
 }
+notice-photo = Das Foto liegt im Eingang, und du kannst gleich das nächste aufnehmen.
+notice-photo-open = Diesen Beleg öffnen
 notice-saved = Gespeichert.
 notice-checked-next = Der Beleg ist geprüft, und das hier ist der nächste aus dem Eingang.
 notice-checked-last = Der Beleg ist geprüft, und im Eingang wartet kein weiterer.
