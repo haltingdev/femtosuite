@@ -1106,6 +1106,43 @@ button.app-picker-item {
 .navbar .suite-flag { box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.25); }
 .app-picker-item .suite-flag { margin-right: 4px; }
 .app-picker-item .app-picker-check { margin: 0 0 0 auto; }
+/* In the phone drawer both pickers are open sections, two entries in a
+   row: a menu behind a button behind the burger is one tap too many.
+   nav.js fills them when the drawer opens. The button stays only where
+   that failed, so there is still something to tap. */
+@media screen and (max-width: 1023px) {
+  .navbar-menu[data-drawer] .app-picker {
+    margin-top: 0.5rem;
+    padding: 0.5rem 0.5rem 0;
+    border-top: 1px solid var(--suite-rule);
+  }
+  .navbar-menu[data-drawer] .app-picker > .button.htmx-request { visibility: hidden; }
+  .navbar-menu[data-drawer] .app-picker:has(.app-picker-menu) > .button,
+  .navbar-menu[data-drawer] .app-picker-backdrop { display: none; }
+  .navbar-menu[data-drawer] .app-picker-menu {
+    position: static;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.125rem 0.25rem;
+    min-width: 0;
+    padding: 0;
+    background: none;
+    border: 0;
+    box-shadow: none;
+  }
+  .navbar-menu[data-drawer] .app-picker-title,
+  .navbar-menu[data-drawer] .app-picker-rule,
+  .navbar-menu[data-drawer] .app-picker-menu > a:not([data-app]) { grid-column: 1 / -1; }
+  .navbar-menu[data-drawer] .app-picker-title { padding: 0.25rem; }
+  .navbar-menu[data-drawer] .app-picker-item {
+    min-height: 2.75rem;
+    padding: 0.375rem 0.25rem;
+    justify-content: flex-start;
+    font-size: 0.875rem;
+  }
+  /* The apps' section above already leads to the same settings. */
+  .navbar-menu[data-drawer] #lang-picker-menu a.app-picker-item { display: none; }
+}
 .navbar-brand .suite-icon { width: 17px; height: 17px; margin-right: 8px; }
 
 /* Suite icons (sprite served by tiny-ui at /static/icons.svg). */

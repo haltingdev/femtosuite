@@ -35,3 +35,13 @@ A proper **burger menu**, as **progressive enhancement**:
   fallback; the burger is inert for them but nothing is unreachable.
 - The script is shared by construction (one file in tiny-ui), like the
   stylesheet, icon sprite, and app picker.
+
+## History
+
+- 2026-12-28: the app picker and the language switch are open sections in
+  the phone menu. Both used to be a small button that opened a floating
+  menu inside the menu, which took an extra tap and covered the entries
+  around it. `nav.js` now loads their entries when the menu opens, the apps
+  above the languages, and `suite.css` lays them out in two columns. On
+  desktop they stay buttons in the bar. If the entries can't be loaded, the
+  button is shown as before.

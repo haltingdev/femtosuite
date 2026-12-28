@@ -265,6 +265,8 @@ drift between apps:
   endpoint is checked (cached per URL for 5s, via
   `tiny_core::availability`), so an app that is down — or simply not
   deployed — is hidden instead of linking to a dead URL (ADR 11).
+  In the phone menu the apps and the languages are listed right away,
+  without a button in between (ADR 12).
 - **Icons** — action buttons (edit, delete, save, cancel, app picker)
   use inline SVG icons from a shared sprite served by `tiny-ui` at
   `/static/icons.svg` (Feather Icons, MIT, vendored in
