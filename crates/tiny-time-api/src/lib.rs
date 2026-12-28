@@ -347,11 +347,15 @@ pub struct Settings {
     /// shifts (ADR 99).
     #[serde(default)]
     pub roster_for_everyone: bool,
+    /// On: members can ask for open shifts and swap theirs, with a
+    /// planner's consent (ADR 101).
+    #[serde(default)]
+    pub roster_swaps: bool,
 }
 
 impl Default for Settings {
     fn default() -> Self {
-        Self { approval_required: false, rounding_minutes: 1, roster_for_everyone: false }
+        Self { approval_required: false, rounding_minutes: 1, roster_for_everyone: false, roster_swaps: false }
     }
 }
 

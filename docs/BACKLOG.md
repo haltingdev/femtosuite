@@ -209,10 +209,9 @@ fixed at once and are in
   - time entries in the suite-wide search;
   - CRM company/contact pickers on entries (the fields exist in the
     API).
-- [ ] **Shift rosters in tiny-time**
-  ([plans/shift-roster.md](plans/shift-roster.md), ADR 99): steps 1 to 5
-  are done. Open is step 6, if wanted: people take open shifts and swap
-  with each other, with the planner's consent.
+- [x] (ADR 99, ADR 101) **Shift rosters in tiny-time**
+  ([plans/shift-roster.md](plans/shift-roster.md)): planning, publishing,
+  the usual week, warnings, and taking and swapping shifts.
 - [ ] tiny-crm company page (ADR 49 follow-ups): it shows contacts,
   tickets, deals and hours; orders and invoices per company are still
   missing (tiny-orders needs a lookup by CRM company).

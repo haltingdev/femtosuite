@@ -1,10 +1,10 @@
 ---
 title: Shift rosters in tiny-time (who works when)
-status: in-progress
+status: done
 created: 2026-12-27
 started: 2026-12-27
-done:
-adrs: [99]
+done: 2026-12-28
+adrs: [99, 101]
 notes:
 ---
 
@@ -103,7 +103,7 @@ Each step ends with green checks and works by itself.
    shift into one's hours, an MCP tool for one's own shifts, CSV and a
    print view for the notice board. *Done 2026-12-27 (ADR 99).*
 6. **Later, if wanted.** People take open shifts and swap with each other,
-   with the planner's consent.
+   with the planner's consent. *Done 2026-12-28 (ADR 101).*
 
 ## Questions
 

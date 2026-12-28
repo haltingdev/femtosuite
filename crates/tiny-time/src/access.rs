@@ -19,7 +19,8 @@
 //!
 //! The shift roster (ADR 99) is planned and published by holders of
 //! `time.roster.manage`. Everyone else reads what is published: their own
-//! shifts, or all of them if the settings say so.
+//! shifts, or all of them if the settings say so. If they may swap
+//! (ADR 101), they also see the open shifts and those that are offered.
 
 use tiny_auth_client::Caller;
 use tiny_core::error::{AppError, AppResult};

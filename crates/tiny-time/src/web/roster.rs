@@ -107,6 +107,10 @@ pub struct RosterTemplate {
     pub warnings: usize,
     pub filled: Option<FilledView>,
     pub names_missing: bool,
+    /// Shifts can be taken and swapped here (ADR 101), and how many
+    /// requests wait for the reader.
+    pub swaps: bool,
+    pub waiting: usize,
     pub error: String,
 }
 
@@ -125,6 +129,13 @@ pub struct RosterQuery {
 
 pub async fn page(State(state): State<AppState>, c: CallerExt, headers: HeaderMap, Query(q): Query<RosterQuery>) -> AppResult<Response> {
     Ok(HtmlTemplate(render(&state, &c, &headers, q, String::new()).await?).into_response())
+}
+
+pub(super) fn warning_text(tr: &Tr, code: &str) -> String {
+    match code.strip_prefix("roster-") {
+        Some(code) => tr.t(&format!("roster-warn-{code}")),
+        None => tr.t(code),
+    }
 }
 
 /// Everything the cells are made from.
@@ -187,10 +198,7 @@ impl Sheet<'_> {
 
     fn warnings(&self, user: Option<i64>, day: Date) -> Vec<String> {
         let date = day.to_string();
-        let text = |w: &RosterWarning| match w.code.strip_prefix("roster-") {
-            Some(code) => self.tr.t(&format!("roster-warn-{code}")),
-            None => self.tr.t(&w.code),
-        };
+        let text = |w: &RosterWarning| warning_text(self.tr, &w.code);
         self.warnings.iter().filter(|w| w.user_id == user && w.date == date).map(text).collect()
     }
 
@@ -340,6 +348,7 @@ async fn render(state: &AppState, c: &CallerExt, headers: &HeaderMap, q: RosterQ
         Some(from) => sheet.filled(state, &week, &from, q.added).await?,
         None => None,
     };
+    let waiting = roster::swaps::waiting(&state.pool, &me).await?;
     Ok(RosterTemplate {
         nav: Nav::of(&me, "roster"),
         range: format!("{} – {}", sheet.fmt.date(&found.from.to_string()), sheet.fmt.date(&found.to.to_string())),
@@ -355,6 +364,8 @@ async fn render(state: &AppState, c: &CallerExt, headers: &HeaderMap, q: RosterQ
         to_tell: draft.map_or(0, |d| d.to_tell),
         warnings: sheet.warnings.len(),
         filled,
+        swaps: waiting.is_some(),
+        waiting: waiting.unwrap_or(0),
         names_missing: sheet.people.down,
         this_week,
         week,

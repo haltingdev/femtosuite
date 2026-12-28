@@ -187,6 +187,7 @@ pub async fn settings(pool: &SqlitePool) -> Result<Settings, sqlx::Error> {
         approval_required: saved.flag("approval_required", d.approval_required),
         rounding_minutes: saved.number("rounding_minutes", d.rounding_minutes),
         roster_for_everyone: saved.flag("roster_for_everyone", d.roster_for_everyone),
+        roster_swaps: saved.flag("roster_swaps", d.roster_swaps),
     })
 }
 
@@ -197,6 +198,7 @@ pub async fn save_settings(pool: &SqlitePool, s: &Settings, by: &str) -> Result<
         ("approval_required", s.approval_required.to_string()),
         ("rounding_minutes", s.rounding_minutes.to_string()),
         ("roster_for_everyone", s.roster_for_everyone.to_string()),
+        ("roster_swaps", s.roster_swaps.to_string()),
     ];
     tiny_core::settings::save(pool, "time", &values, by).await?;
     Ok(())

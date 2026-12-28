@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% block title %}{{ tr.t("roster-swaps") }} · Tiny Time{% endblock %}
+{% macro line(s) %}<strong>{{ s.day }}</strong> {{ s.text }}{% endmacro %}
+{% macro request(r) %}
+<div>
+  <p>{{ r.text }}</p>
+  <p>{% call line(r.shift) %}</p>
+  {% if let Some(given) = r.in_return %}<p class="time-muted">{{ tr.t("swap-return") }}</p><p>{% call line(given) %}</p>{% endif %}
+  {% for w in r.warnings %}<p class="roster-warn">{{ w }}</p>{% endfor %}
+</div>
+{% endmacro %}
+{% block content %}
+<p class="time-crumbs"><a href="/roster">{{ tr.t("nav-roster") }}</a><span aria-hidden="true">›</span>{{ tr.t("roster-swaps") }}</p>
+{% if !error.is_empty() %}<div class="notification is-danger is-light" role="alert">{{ error }}</div>{% endif %}
+<section class="suite-panel time-panel" aria-labelledby="swaps-heading">
+  <header class="suite-panel-head"><h1 class="suite-panel-title" id="swaps-heading">{{ tr.t("roster-swaps") }}</h1></header>
+  <p class="time-hint time-hint-top">{{ tr.t("swap-help") }}</p>
+
+  {% if !to_consent.is_empty() %}
+  <section class="roster-past roster-asks" aria-labelledby="swaps-consent">
+    <h2 id="swaps-consent">{{ tr.t("swap-to-consent") }}</h2>
+    <p class="time-muted">{{ tr.t("swap-to-consent-help") }}</p>
+    <ul>{% for r in to_consent %}<li>{% call request(r) %}
+      <div class="buttons">
+        <form method="post" action="/roster/swaps/requests/{{ r.id }}/approve"><button type="submit" class="button is-small is-link">{{ tr.t("swap-consent") }}</button></form>
+        <form method="post" action="/roster/swaps/requests/{{ r.id }}/end"><button type="submit" class="button is-small is-light">{{ tr.t("swap-decline") }}</button></form>
+      </div></li>{% endfor %}</ul>
+  </section>
+  {% endif %}
+
+  {% if !to_agree.is_empty() %}
+  <section class="roster-past roster-asks" aria-labelledby="swaps-agree">
+    <h2 id="swaps-agree">{{ tr.t("swap-to-agree") }}</h2>
+    <ul>{% for r in to_agree %}<li>{% call request(r) %}
+      <div class="buttons">
+        <form method="post" action="/roster/swaps/requests/{{ r.id }}/agree"><button type="submit" class="button is-small is-link">{{ tr.t("swap-agree") }}</button></form>
+        <form method="post" action="/roster/swaps/requests/{{ r.id }}/end"><button type="submit" class="button is-small is-light">{{ tr.t("swap-decline") }}</button></form>
+      </div></li>{% endfor %}</ul>
+  </section>
+  {% endif %}
+
+  {% if !asked.is_empty() %}
+  <section class="roster-past roster-asks" aria-labelledby="swaps-asked">
+    <h2 id="swaps-asked">{{ tr.t("swap-asked") }}</h2>
+    <ul>{% for r in asked %}<li>{% call request(r) %}
+      <form method="post" action="/roster/swaps/requests/{{ r.id }}/end"><button type="submit" class="button is-small is-light">{{ tr.t("swap-withdraw") }}</button></form></li>{% endfor %}</ul>
+  </section>
+  {% endif %}
+
+  <section class="roster-past" aria-labelledby="swaps-available">
+    <h2 id="swaps-available">{{ tr.t("swap-available") }}</h2>
+    {% if available.is_empty() %}<p class="time-muted">{{ tr.t("swap-available-none") }}</p>{% endif %}
+    <ul>{% for s in available %}<li>
+      <div><p>{% call line(s) %}</p><p class="time-muted">{% if s.person.is_empty() %}{{ tr.t("swap-nobody") }}{% else %}{{ tr.t_var("swap-offered-by", "person", s.person.as_str()) }}{% endif %}</p></div>
+      <form method="post" action="/roster/swaps/requests" class="roster-ask">
+        <input type="hidden" name="shift_id" value="{{ s.id }}">
+        {% if !s.person.is_empty() && !own.is_empty() %}
+        <div class="select is-small"><select name="return_shift_id" aria-label="{{ tr.t("swap-return-choose") }}">
+          <option value="">{{ tr.t("swap-return-none") }}</option>
+          {% for o in own %}<option value="{{ o.shift.id }}">{{ tr.t_var("swap-return-option", "shift", o.shift.label()) }}</option>{% endfor %}
+        </select></div>
+        {% endif %}
+        <button type="submit" class="button is-small is-light" aria-label="{{ tr.t_var("swap-ask-label", "day", s.day.as_str()) }}">{{ tr.t("swap-ask") }}</button>
+      </form></li>{% endfor %}</ul>
+  </section>
+
+  <section class="roster-past" aria-labelledby="swaps-own">
+    <h2 id="swaps-own">{{ tr.t("swap-own") }}</h2>
+    <p class="time-muted">{% if own.is_empty() %}{{ tr.t("swap-own-none") }}{% else %}{{ tr.t("swap-own-help") }}{% endif %}</p>
+    <ul>{% for o in own %}<li>
+      <div><p>{% call line(o.shift) %}</p>{% if o.offered %}<p class="time-muted">{{ tr.t("swap-is-offered") }}</p>{% endif %}</div>
+      {% if o.offered %}
+      <form method="post" action="/roster/swaps/offers/{{ o.shift.id }}/withdraw"><button type="submit" class="button is-small is-light" aria-label="{{ tr.t_var("swap-unoffer-label", "day", o.shift.day.as_str()) }}">{{ tr.t("swap-unoffer") }}</button></form>
+      {% else %}
+      <form method="post" action="/roster/swaps/offers"><input type="hidden" name="shift_id" value="{{ o.shift.id }}"><button type="submit" class="button is-small is-light" aria-label="{{ tr.t_var("swap-offer-label", "day", o.shift.day.as_str()) }}">{{ tr.t("swap-offer") }}</button></form>
+      {% endif %}</li>{% endfor %}</ul>
+  </section>
+</section>
+{% endblock %}

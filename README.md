@@ -24,7 +24,7 @@ Larger changes start as a plan in [docs/plans/](docs/plans/README.md)
 | **tiny-orders** | shopping-cart | 3002 | Orders ingested from configured sources (fetch from external APIs or push by external systems) + local invoicing; customers are CRM contacts matched by email |
 | **tiny-wiki** | book-open | 3005 | Team wiki in Markdown with revisions, templates and public share links; `[[crm:contact:12]]` links into the suite, and records show the pages that mention them (ADR 34) |
 | **tiny-files** | folder | 3006 | Documents in folders; contents on S3 (any S3-compatible storage, RustFS locally) or a local folder, stored once per content, with a size limit and a quota (ADR 36); versions, trash, thumbnails, and attachments on any suite record (ADR 45) |
-| **tiny-time** | clock | 3004 | Time tracking: a week grid per person, a timer, entries on tiny-projects projects and tasks, weekly submission with optional approval, reports, shift rosters (ADR 38, 99) |
+| **tiny-time** | clock | 3004 | Time tracking: a week grid per person, a timer, entries on tiny-projects projects and tasks, weekly submission with optional approval, reports, shift rosters (ADR 38, 99, 101) |
 | **tiny-mail** | mail | 3007 | Mail domains: which DNS records a domain needs for its mail provider, what is missing, and a daily check that tells the admins when one disappears (ADR 77). Where the operator offers it, email addresses for people and the team (ADR 82). The mail program follows |
 | **tiny-calendar** | calendar | 3008 | Appointments of people and teams: week and month, repeating events, sharing by calendar and group, import of `.ics` files, due dates and absences from the other apps, addresses to subscribe to, phones in sync, invitations and free times, calendars kept elsewhere as busy time, pages where people outside book a time (ADR 79, 89 to 96) |
 | **tiny-books** | archive | 3009 | Bookkeeping, so far receipts and suppliers' invoices: handed in as a photo, PDF or e-invoice, read or typed in beside the original, checked by a person, handed over to the tax adviser by the month; members see their own (ADR 85) |
@@ -749,6 +749,8 @@ warns about absences, overlapping shifts and the working-time rules, and
 shows contracted next to planned hours, but it never blocks. People find
 their shifts in tiny-calendar, can take over past ones into their hours
 after checking them, and get the week as CSV or on paper.
+If the settings allow it (ADR 101), people ask for open shifts and offer
+or swap their own at `/roster/swaps`; a planner consents.
 
 **Billing** (step 5): customer billing in tiny-orders reads approved,
 billable hours from Tiny Time and marks them billed on an invoice, so
@@ -775,7 +777,7 @@ the shift roster).
 | GET    | `/api/v1/billable?crm_company_id=&project_id=&from=&to=` | Approved, billable, unbilled entries for customer billing |
 | POST   | `/api/v1/entries/mark-billed` | `{invoice_id, entry_ids}`: mark billed, all or nothing (409) |
 | POST   | `/api/v1/entries/unbill` | `{invoice_id, entry_ids?}`: give a draft's entries back |
-| GET/PUT | `/api/v1/settings` | `approval_required`, `rounding_minutes`, `roster_for_everyone` (`time.settings.manage` changes them) |
+| GET/PUT | `/api/v1/settings` | `approval_required`, `rounding_minutes`, `roster_for_everyone`, `roster_swaps` (`time.settings.manage` changes them) |
 | GET/POST | `/api/v1/pay-models?user_id=` | Pay models / add one (admins); `DELETE …/{id}` |
 | GET/POST | `/api/v1/absences?user_id=&from=&to=` | Absences / record a period (admins); `DELETE …/{id}` |
 | GET/POST | `/api/v1/overtime?user_id=` | Overtime paid out / book it (admins); `DELETE …/{id}` |
@@ -791,6 +793,9 @@ the shift roster).
 | POST   | `/api/v1/roster/weeks/{week}/fill` | Add the shifts of the usual week, or of `{"from": "2026-W50"}`; answers with `added` and `left_out` |
 | GET/POST | `/api/v1/roster/usual` | The usual week / add a shift to it: like a shift, with `weekday` (1 = Monday) instead of `date`; `PUT/DELETE …/{id}` |
 | POST   | `/api/v1/roster/shifts` | Plan a shift: `{"date", "start_time", "end_time", "break_minutes"?, "user_id"?, "position_id"?, "note"?}`; `GET/PUT/DELETE …/{id}` |
+| GET    | `/api/v1/roster/swaps` | Shifts to take, one's own and requests (ADR 101); 404 while the settings don't allow it. Every change below answers with the same |
+| POST   | `/api/v1/roster/swaps/offers` | Offer one's own shift: `{"shift_id"}`; `DELETE …/{shift_id}` takes it back |
+| POST   | `/api/v1/roster/swaps/requests` | Ask for a shift: `{"shift_id", "return_shift_id"?}`; `DELETE …/{id}` withdraws or declines, `POST …/{id}/agree` (who has the shift), `…/approve` (`time.roster.manage`) |
 | GET/POST | `/api/v1/roster/positions` | Positions / add one: `{"name"}`; `PUT/DELETE …/{id}` |
 
 ## tiny-mail

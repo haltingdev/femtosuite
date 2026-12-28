@@ -143,16 +143,19 @@ async fn without_pay_absences_stay() {
     assert_eq!(app.form("a", &gone, &[]).await, (303, "/absences?user=3&year=2026".into()));
 
     // Without shifts there is no trace of the roster.
+    assert_eq!(app.form("a", "/settings", &[("part", "roster"), ("roster_swaps", "on")]).await.0, 303);
     for roster in [true, false] {
         switch_off(if roster { &[] } else { &["time.roster"] });
         for path in [
             "/roster",
             "/roster/usual",
+            "/roster/swaps",
             "/roster/fill?week=2026-W46",
             "/roster/positions",
             "/roster/shifts/new",
             "/api/v1/roster/weeks/2026-W46",
             "/api/v1/roster/positions",
+            "/api/v1/roster/swaps",
         ] {
             assert_eq!(app.get("a", path).await.0, if roster { 200 } else { 404 }, "{path}");
         }

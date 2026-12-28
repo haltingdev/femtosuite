@@ -1,8 +1,10 @@
 //! Shift rosters (ADR 99): the draft planners work on, the published
 //! weeks everyone else reads, and the mails that tell people about them.
-//! The usual week is in `usual`, what planners are warned of in `checks`.
+//! The usual week is in `usual`, what planners are warned of in `checks`, and
+//! how shifts change hands in `swaps`.
 
 pub mod checks;
+pub mod swaps;
 pub mod usual;
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
@@ -368,11 +370,11 @@ impl Checked {
 
 /// Who has to hear of a change: not who made it, and nobody once the week
 /// is over.
-fn to_tell(difference: &Difference, me: &Me, sunday: Date) -> Vec<i64> {
+fn to_tell(people: &BTreeSet<i64>, me: &Me, sunday: Date) -> Vec<i64> {
     if sunday < clock::today(&tiny_core::fmt::tz()) {
         return Vec::new();
     }
-    difference.people.iter().copied().filter(|u| me.user_id != Some(*u)).collect()
+    people.iter().copied().filter(|u| me.user_id != Some(*u)).collect()
 }
 
 /// The draft, for planners.
@@ -386,7 +388,7 @@ pub async fn draft(pool: &SqlitePool, me: &Me, week: &str) -> AppResult<Week> {
     let published = shifts_of(&mut *tx, true, (from, to)).await?;
     tx.commit().await?;
     let difference = Difference::between(&published, &shifts);
-    let to_tell = to_tell(&difference, me, to).len();
+    let to_tell = to_tell(&difference.people, me, to).len();
     let draft = Draft { revision: row.revision, difference, to_tell };
     Ok(Week { from, to, published_at: row.published_at, everyone: true, shifts, draft: Some(draft) })
 }
@@ -430,13 +432,30 @@ pub async fn publish(pool: &SqlitePool, me: &Me, week: &str, revision: i64) -> A
     .execute(&mut *tx)
     .await?;
     let now = Timestamp::now().to_string();
-    sqlx::query("UPDATE roster_weeks SET published_at = ?, published_by = ? WHERE week = ?")
-        .bind(&now)
+    mark_published(&mut tx, me, week, &now).await?;
+    let told = tell(&mut tx, me, week, &difference.people, row.published_at.is_some(), &now).await?;
+    swaps::settle(&mut tx, me).await?;
+    tx.commit().await?;
+    tracing::info!(target: "audit", log = "audit", event = "time.roster_published", week, told, by = %me.label);
+    Ok(())
+}
+
+async fn mark_published(tx: &mut Transaction<'_, Sqlite>, me: &Me, week: &str, now: &str) -> AppResult<()> {
+    sqlx::query("UPDATE roster_weeks SET published_at = ?, published_by = ?, publisher_id = ? WHERE week = ?")
+        .bind(now)
         .bind(&me.label)
+        .bind(me.user_id)
         .bind(week)
-        .execute(&mut *tx)
+        .execute(&mut **tx)
         .await?;
-    let told = to_tell(&difference, me, to);
+    Ok(())
+}
+
+/// Notes a mail with their shifts of the week for everyone among `people`
+/// who has to hear of it, and says for how many. `again`: the week had
+/// been published before.
+async fn tell(tx: &mut Transaction<'_, Sqlite>, me: &Me, week: &str, people: &BTreeSet<i64>, again: bool, now: &str) -> AppResult<usize> {
+    let told = to_tell(people, me, bounds(week)?.1);
     for user in &told {
         // A mail still waiting from the first time stays a first one.
         sqlx::query(
@@ -445,14 +464,12 @@ pub async fn publish(pool: &SqlitePool, me: &Me, week: &str, revision: i64) -> A
         )
         .bind(week)
         .bind(user)
-        .bind(row.published_at.is_some())
-        .bind(&now)
-        .execute(&mut *tx)
+        .bind(again)
+        .bind(now)
+        .execute(&mut **tx)
         .await?;
     }
-    tx.commit().await?;
-    tracing::info!(target: "audit", log = "audit", event = "time.roster_published", week, told = told.len(), by = %me.label);
-    Ok(())
+    Ok(told.len())
 }
 
 /// Position names by id, deleted ones included.
@@ -530,21 +547,27 @@ pub fn weekday(tr: &Tr, date: Date) -> String {
     tr.t(&format!("weekday-{}", date.weekday().to_monday_one_offset()))
 }
 
+/// A shift in a mail: its day, times and details.
+fn line(tr: &Tr, fmt: &Fmt, s: &Shift, positions: &HashMap<i64, String>) -> String {
+    let day = clock::parse_date(&s.date).map(|d| weekday(tr, d)).unwrap_or_default();
+    let details = Some(details(tr, s, positions)).filter(|d| !d.is_empty()).map(|d| format!(" · {d}")).unwrap_or_default();
+    format!("{day}, {}: {}{details}", fmt.date(&s.date), times(tr, s))
+}
+
+fn base_url() -> String {
+    let url = tiny_core::config::suite_apps().into_iter().find(|a| a.id == "time").map(|a| a.public_url).unwrap_or_default();
+    url.trim_end_matches('/').to_string()
+}
+
 fn text(locale: Locale, week: &str, monday: Date, again: bool, shifts: &[&Shift], positions: &HashMap<i64, String>) -> NoticeText {
     let tr = crate::i18n::tr_for(locale);
     let fmt = Fmt::new(locale);
     let monday = fmt.date(&monday.to_string());
-    let line = |s: &&Shift| {
-        let day = clock::parse_date(&s.date).map(|d| weekday(&tr, d)).unwrap_or_default();
-        let details = Some(details(&tr, s, positions)).filter(|d| !d.is_empty()).map(|d| format!(" · {d}")).unwrap_or_default();
-        format!("{day}, {}: {}{details}", fmt.date(&s.date), times(&tr, s))
-    };
     let what = match shifts {
         [] => tr.t("roster-mail-none"),
-        _ => shifts.iter().map(line).collect::<Vec<_>>().join("\n"),
+        _ => shifts.iter().map(|s| line(&tr, &fmt, s, positions)).collect::<Vec<_>>().join("\n"),
     };
-    let base = tiny_core::config::suite_apps().into_iter().find(|a| a.id == "time").map(|a| a.public_url).unwrap_or_default();
-    let link = format!("{}/roster?week={week}", base.trim_end_matches('/'));
+    let link = format!("{}/roster?week={week}", base_url());
     let (subject, intro) = match again {
         true => ("roster-mail-subject-again", "roster-mail-intro-again"),
         false => ("roster-mail-subject", "roster-mail-intro"),
@@ -560,6 +583,16 @@ struct NoticeRow {
     again: bool,
     created_at: String,
     tries: i64,
+}
+
+/// Sends a mail that was tried `tries` times. `false`: try again later.
+async fn mail(state: &AppState, notice: &UserNotice, tries: i64) -> bool {
+    let Err(e) = state.auth.notify_user(notice).await else { return true };
+    // An account that is gone won't come back.
+    let refused = matches!(&e, ApiError::Status { status: 400..=499, .. });
+    let given_up = refused || tries + 1 >= TRIES;
+    tracing::warn!(user = notice.user_id, given_up, "a mail about the roster wasn't sent: {e}");
+    given_up
 }
 
 /// Mails everyone who has to hear of a published week.
@@ -584,16 +617,7 @@ pub async fn send_notices(state: &AppState) -> AppResult<()> {
             let own: Vec<&Shift> = shifts.iter().filter(|s| s.user_id == Some(row.user_id)).collect();
             let texts = Locale::ALL.iter().map(|l| text(*l, &row.week, monday, row.again, &own, &positions)).collect();
             let notice = UserNotice { user_id: row.user_id, notice: AdminNotice { texts }, members_only: true };
-            done = match state.auth.notify_user(&notice).await {
-                Ok(_) => true,
-                Err(e) => {
-                    // An account that is gone won't come back.
-                    let refused = matches!(&e, ApiError::Status { status: 400..=499, .. });
-                    let given_up = refused || row.tries + 1 >= TRIES;
-                    tracing::warn!(week = row.week, user = row.user_id, given_up, "a mail about the roster wasn't sent: {e}");
-                    given_up
-                }
-            };
+            done = mail(state, &notice, row.tries).await;
         }
         // Published again meanwhile: that mail is still to come.
         let query = match done {
@@ -624,8 +648,10 @@ pub fn spawn_notices(state: AppState) -> tokio::task::JoinHandle<()> {
             }
             match tiny_core::lease::acquire(&state.pool, "roster").await {
                 Ok(Some(lease)) => {
-                    if let Err(e) = send_notices(&state).await {
-                        tracing::warn!("mails about the roster weren't sent: {e}");
+                    for sent in [send_notices(&state).await, swaps::send_messages(&state).await] {
+                        if let Err(e) = sent {
+                            tracing::warn!("mails about the roster weren't sent: {e}");
+                        }
                     }
                     lease.release().await;
                 }

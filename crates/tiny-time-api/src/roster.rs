@@ -244,6 +244,62 @@ pub struct Roster {
     pub shifts: Vec<ShiftView>,
 }
 
+/// `POST /api/v1/roster/swaps/offers`.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema)]
+pub struct ShiftOfferInput {
+    /// One of the caller's own published shifts.
+    pub shift_id: i64,
+}
+
+/// `POST /api/v1/roster/swaps/requests`.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema)]
+pub struct ShiftRequestInput {
+    /// An open shift, or one its person offers.
+    pub shift_id: i64,
+    /// One of the caller's own shifts, given for an offered one.
+    #[serde(default)]
+    pub return_shift_id: Option<i64>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+pub struct OwnShift {
+    #[serde(flatten)]
+    pub shift: ShiftView,
+    /// The others can ask for it.
+    pub offered: bool,
+}
+
+/// Someone wants a shift.
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+pub struct ShiftRequest {
+    pub id: i64,
+    /// Who wants it.
+    pub user_id: i64,
+    pub user_name: String,
+    pub shift: ShiftView,
+    /// What they give for it.
+    pub in_return: Option<ShiftView>,
+    /// Whoever has the shift agrees, or nobody has it: a planner decides.
+    pub agreed: bool,
+    /// It is the caller's turn to decide.
+    pub decides: bool,
+    /// Only for planners: what consenting would add to the draft's.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub warnings: Option<Vec<RosterWarning>>,
+}
+
+/// Taking open shifts and swapping (ADR 101). Only published shifts that
+/// haven't begun.
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+pub struct Swaps {
+    /// Open shifts, and those their people offer.
+    pub available: Vec<ShiftView>,
+    pub own: Vec<OwnShift>,
+    /// The caller's, those for their shifts, and for planners all that
+    /// wait for their consent.
+    pub requests: Vec<ShiftRequest>,
+}
+
 /// `POST /api/v1/roster/weeks/{week}/publish`.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema)]
 pub struct PublishRoster {

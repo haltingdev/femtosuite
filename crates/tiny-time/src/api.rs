@@ -63,6 +63,13 @@ pub fn router() -> Router<AppState> {
         .route("/roster/usual/{id}", axum::routing::put(update_usual).delete(delete_usual))
         .route("/roster/shifts", post(create_shift))
         .route("/roster/shifts/{id}", get(get_shift).put(update_shift).delete(delete_shift))
+        .route("/roster/swaps", get(swaps))
+        .route("/roster/swaps/offers", post(offer_shift))
+        .route("/roster/swaps/offers/{id}", axum::routing::delete(withdraw_offer))
+        .route("/roster/swaps/requests", post(ask_for_shift))
+        .route("/roster/swaps/requests/{id}", axum::routing::delete(end_request))
+        .route("/roster/swaps/requests/{id}/agree", post(agree_to_swap))
+        .route("/roster/swaps/requests/{id}/approve", post(approve_request))
         .route("/roster/positions", get(list_positions).post(create_position))
         .route("/roster/positions/{id}", axum::routing::put(rename_position).delete(delete_position))
 }
@@ -574,6 +581,51 @@ async fn fill_roster(
     Json(f): Json<FillRoster>,
 ) -> AppResult<Json<FilledRoster>> {
     Ok(Json(roster::usual::fill(&state, &me(&c)?, &week, f.from.as_deref()).await?))
+}
+
+/// What the caller sees after any change to it.
+async fn load_swaps(state: &AppState, me: &Me) -> AppResult<Json<Swaps>> {
+    Ok(Json(roster::swaps::view(state, me).await?))
+}
+
+async fn swaps(State(state): State<AppState>, c: CallerExt) -> AppResult<Json<Swaps>> {
+    load_swaps(&state, &me(&c)?).await
+}
+
+async fn offer_shift(State(state): State<AppState>, c: CallerExt, Json(input): Json<ShiftOfferInput>) -> AppResult<Json<Swaps>> {
+    let me = me(&c)?;
+    roster::swaps::offer(&state.pool, &me, input.shift_id).await?;
+    load_swaps(&state, &me).await
+}
+
+async fn withdraw_offer(State(state): State<AppState>, c: CallerExt, Path(id): Path<i64>) -> AppResult<Json<Swaps>> {
+    let me = me(&c)?;
+    roster::swaps::withdraw(&state.pool, &me, id).await?;
+    load_swaps(&state, &me).await
+}
+
+async fn ask_for_shift(State(state): State<AppState>, c: CallerExt, Json(input): Json<ShiftRequestInput>) -> AppResult<Json<Swaps>> {
+    let me = me(&c)?;
+    roster::swaps::ask(&state.pool, &me, &input).await?;
+    load_swaps(&state, &me).await
+}
+
+async fn end_request(State(state): State<AppState>, c: CallerExt, Path(id): Path<i64>) -> AppResult<Json<Swaps>> {
+    let me = me(&c)?;
+    roster::swaps::end(&state.pool, &me, id).await?;
+    load_swaps(&state, &me).await
+}
+
+async fn agree_to_swap(State(state): State<AppState>, c: CallerExt, Path(id): Path<i64>) -> AppResult<Json<Swaps>> {
+    let me = me(&c)?;
+    roster::swaps::agree(&state.pool, &me, id).await?;
+    load_swaps(&state, &me).await
+}
+
+async fn approve_request(State(state): State<AppState>, c: CallerExt, Path(id): Path<i64>) -> AppResult<Json<Swaps>> {
+    let me = me(&c)?;
+    roster::swaps::approve(&state.pool, &me, id).await?;
+    load_swaps(&state, &me).await
 }
 
 async fn list_usual(State(state): State<AppState>, c: CallerExt) -> AppResult<Json<Vec<UsualShift>>> {

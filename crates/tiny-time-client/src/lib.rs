@@ -165,6 +165,19 @@ impl TinyTimeClient {
     }
 
     /// Publishes the draft as it was read (409 if it changed since).
+    /// Shifts to take or swap; 404 while the settings don't allow it.
+    pub async fn roster_swaps(&self) -> Result<Swaps, ApiError> {
+        self.send(self.http.get(self.url("/api/v1/roster/swaps"))).await
+    }
+
+    pub async fn offer_shift(&self, input: &ShiftOfferInput) -> Result<Swaps, ApiError> {
+        self.send(self.http.post(self.url("/api/v1/roster/swaps/offers")).json(input)).await
+    }
+
+    pub async fn ask_for_shift(&self, input: &ShiftRequestInput) -> Result<Swaps, ApiError> {
+        self.send(self.http.post(self.url("/api/v1/roster/swaps/requests")).json(input)).await
+    }
+
     pub async fn publish_roster(&self, week: &str, input: &PublishRoster) -> Result<Roster, ApiError> {
         self.send(self.http.post(self.url(&format!("/api/v1/roster/weeks/{week}/publish"))).json(input)).await
     }

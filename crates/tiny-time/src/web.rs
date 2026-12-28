@@ -22,6 +22,7 @@ use crate::names::{Names, Sight};
 use crate::{caller, clock, db, service, AppState, CallerExt};
 
 mod roster;
+mod swaps;
 
 pub fn router() -> Router<AppState> {
     Router::new()
@@ -66,6 +67,13 @@ pub fn router() -> Router<AppState> {
         .route("/roster/usual/new", get(roster::new_usual).post(roster::create_usual))
         .route("/roster/usual/{id}/edit", get(roster::edit_usual).post(roster::save_usual))
         .route("/roster/usual/{id}/delete", post(roster::delete_usual))
+        .route("/roster/swaps", get(swaps::page))
+        .route("/roster/swaps/offers", post(swaps::offer))
+        .route("/roster/swaps/offers/{id}/withdraw", post(swaps::withdraw))
+        .route("/roster/swaps/requests", post(swaps::ask))
+        .route("/roster/swaps/requests/{id}/agree", post(swaps::agree))
+        .route("/roster/swaps/requests/{id}/approve", post(swaps::approve))
+        .route("/roster/swaps/requests/{id}/end", post(swaps::end))
         .route("/roster/positions", get(roster::positions).post(roster::add_position))
         .route("/roster/positions/{id}", post(roster::rename_position))
         .route("/roster/positions/{id}/delete", post(roster::delete_position))
@@ -1278,6 +1286,7 @@ pub struct SettingsTemplate {
     pub approval_required: bool,
     pub rounding: Vec<SelectOption>,
     pub roster_for_everyone: bool,
+    pub roster_swaps: bool,
     /// The shared settings head (`tiny_ui::settings_head`).
     pub head: String,
 }
@@ -1312,8 +1321,15 @@ async fn settings_page(
         sections.push(tiny_ui::SettingsSection::new(tr.t("nav-roster"), "#roster"));
     }
     let head = tiny_ui::settings_head(&tr, &sections, q.saved.is_some(), false);
-    let page =
-        SettingsTemplate { nav, approval_required: s.approval_required, rounding, roster_for_everyone: s.roster_for_everyone, head, tr };
+    let page = SettingsTemplate {
+        nav,
+        approval_required: s.approval_required,
+        rounding,
+        roster_for_everyone: s.roster_for_everyone,
+        roster_swaps: s.roster_swaps,
+        head,
+        tr,
+    };
     Ok(HtmlTemplate(page).into_response())
 }
 
@@ -1328,12 +1344,15 @@ pub struct SettingsForm {
     rounding_minutes: Option<i64>,
     #[serde(default)]
     roster_for_everyone: Option<String>,
+    #[serde(default)]
+    roster_swaps: Option<String>,
 }
 
 async fn save_settings(State(state): State<AppState>, c: CallerExt, Form(f): Form<SettingsForm>) -> AppResult<Redirect> {
     let mut s = db::settings(&state.pool).await?;
     if f.part == "roster" {
         s.roster_for_everyone = f.roster_for_everyone.is_some();
+        s.roster_swaps = f.roster_swaps.is_some();
     } else {
         s.approval_required = f.approval_required.is_some();
         s.rounding_minutes = f.rounding_minutes.unwrap_or(s.rounding_minutes);

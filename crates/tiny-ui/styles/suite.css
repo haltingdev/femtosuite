@@ -2563,6 +2563,12 @@ a.roster-shift:hover { border-color: var(--suite-slate); color: var(--suite-stro
 .roster-hours .roster-contract { display: inline; }
 .roster-past { padding: 0.75rem 1rem; border-bottom: 1px solid var(--suite-divider); }
 .roster-past li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.25rem 1rem; padding: 0.375rem 0; }
+.roster-past .buttons, .roster-past .buttons .button { margin-bottom: 0; }
+.roster-asks li + li, .roster-asks li:first-child { border-top: 1px solid var(--suite-divider); }
+.roster-asks .roster-warn { padding-inline: 0; }
+.roster-ask { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; min-width: 0; }
+.roster-ask .select { min-width: 0; max-width: 100%; }
+.roster-ask select { width: 100%; text-overflow: ellipsis; }
 .roster-narrow { display: none; }
 @media screen and (max-width: 768px) {
   .roster-wide { display: none; }

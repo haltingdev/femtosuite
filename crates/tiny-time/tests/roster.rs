@@ -130,6 +130,46 @@ impl World {
         tiny_time::roster::send_notices(&self.state).await.unwrap();
     }
 
+    /// Lets people take and swap shifts, and publishes the draft.
+    async fn swapping(&self) {
+        let settings = [("part", "roster"), ("roster_swaps", "on")];
+        assert_eq!(self.form("a", "/settings", &settings).await.0, 303);
+        self.publish().await;
+        self.mailed();
+    }
+
+    /// Asks for a shift and says which request it became.
+    async fn ask(&self, who: &str, shift: i64, in_return: Option<i64>) -> i64 {
+        let input = json!({"shift_id": shift, "return_shift_id": in_return});
+        let (status, seen) = self.send(who, Method::POST, "/swaps/requests", input).await;
+        assert_eq!(status, 200, "{seen}");
+        let id = seen["requests"].as_array().unwrap().iter().filter(|r| r["shift"]["id"] == shift).map(|r| r["id"].as_i64().unwrap()).max();
+        tiny_time::roster::swaps::send_messages(&self.state).await.unwrap();
+        id.unwrap()
+    }
+
+    /// Something done to a request or an offer: the code if it is refused.
+    async fn act(&self, who: &str, method: Method, path: &str) -> String {
+        let (status, body) = self.send(who, method, &format!("/swaps/{path}"), Value::Null).await;
+        for sent in [tiny_time::roster::send_notices(&self.state).await, tiny_time::roster::swaps::send_messages(&self.state).await] {
+            sent.unwrap();
+        }
+        if status == 200 {
+            "ok".into()
+        } else {
+            body["code"].as_str().map(String::from).unwrap_or(status.to_string())
+        }
+    }
+
+    /// Whose each published shift is.
+    async fn holders(&self) -> Vec<(i64, Option<i64>)> {
+        let week = self.week("b", "").await;
+        let mut all: Vec<_> =
+            week["shifts"].as_array().unwrap().iter().map(|s| (s["id"].as_i64().unwrap(), s["user_id"].as_i64())).collect();
+        all.sort();
+        all
+    }
+
     /// Who got a mail since the last time, with its English text.
     fn mailed(&self) -> Vec<(i64, String)> {
         let text = |m: &Value| {
@@ -546,4 +586,145 @@ async fn a_past_shift_becomes_hours_only_when_its_person_saves_it() {
     assert_eq!(entries().await, [row("08:00", "12:00", 240), row("12:30", "17:00", 270)]);
     let (_, page) = w.get("c", week).await;
     assert!(!page.contains("08:00–16:30") && page.contains("22:00–06:00"), "only the other one is left: {page}");
+}
+
+#[tokio::test]
+async fn an_open_shift_goes_to_whom_a_planner_agrees_to() {
+    let w = World::start("take").await;
+    let open = w.plan(None, 0, "08:00", "16:00").await;
+    let ole = w.plan(Some(5), 0, "18:00", "22:00").await;
+    w.publish().await;
+    w.mailed();
+    // Off at first: nobody but the planner knows of the open shift.
+    assert_eq!(w.send("c", Method::GET, "/swaps", Value::Null).await.0, 404);
+    assert_eq!(w.get("c", "/roster/swaps").await.0, 404);
+    assert!(!w.get("c", &format!("/roster?week={WEEK}")).await.1.contains("/roster/swaps"));
+    let settings = [("part", "roster"), ("roster_swaps", "on")];
+    assert_eq!(w.form("a", "/settings", &settings).await.0, 303);
+    assert!(w.get("a", "/settings").await.1.contains("name=\"roster_swaps\" checked"));
+
+    // Only open shifts; Ole's is his own affair.
+    let seen = w.send("c", Method::GET, "/swaps", Value::Null).await.1;
+    assert_eq!((seen["available"].as_array().unwrap().len(), &seen["available"][0]["id"]), (1, &json!(open)));
+    assert!(!seen.to_string().contains("Ole"), "{seen}");
+    let refused = |body: Value| w.send("c", Method::POST, "/swaps/requests", body);
+    assert_eq!(refused(json!({"shift_id": ole})).await.1["code"], "swap-gone");
+    assert_eq!(refused(json!({"shift_id": open, "return_shift_id": ole})).await.1["code"], "swap-open-no-return");
+    assert_eq!(w.send("e", Method::GET, "/swaps", Value::Null).await.0, 403, "guests stay out");
+
+    let mara = w.ask("c", open, None).await;
+    let oles = w.ask("d", open, None).await;
+    let mails = w.mailed();
+    assert_eq!(mails.iter().map(|m| m.0).collect::<Vec<_>>(), [2, 2], "who published the week hears of it");
+    assert!(
+        mails[0].1.contains("Mara would like to take") && mails[0].1.contains("08:00–16:00") && mails[0].1.contains("/roster/swaps"),
+        "{mails:?}"
+    );
+    assert_eq!(w.send("c", Method::GET, "/swaps", Value::Null).await.1["requests"].as_array().unwrap().len(), 1, "not Ole's");
+    assert_eq!(w.act("c", Method::POST, &format!("requests/{mara}/approve")).await, "403");
+    assert_eq!(w.act("c", Method::DELETE, &format!("requests/{oles}")).await, "swap-gone", "not hers to decline");
+    assert_eq!(w.holders().await, [(open, None), (ole, Some(5))], "asking changes nothing");
+
+    // The planner sees both, and that Ole would work too long.
+    let (_, page) = w.get("b", &format!("/roster?week={WEEK}")).await;
+    assert!(page.contains("2 requests about shifts"), "{page}");
+    let (_, page) = w.get("b", "/roster/swaps").await;
+    assert!(page.contains("Mara would like to take this open shift") && page.contains("Ole, Mon, "), "{page}");
+    assert!(
+        page.matches("more than 10 h").count() == 1 && page.contains("Mara, Mon, ") && page.matches("break under").count() == 1,
+        "{page}"
+    );
+
+    // Another change of the draft stays a draft.
+    let secret = w.plan(Some(5), 4, "10:00", "12:00").await;
+    assert_eq!(w.form("b", &format!("/roster/swaps/requests/{mara}/approve"), &[]).await, (303, "/roster/swaps".into()));
+    assert_eq!(w.holders().await, [(open, Some(3)), (ole, Some(5))]);
+    let draft = w.week("b", "?draft=true").await;
+    assert_eq!((draft["changed"].as_bool(), users(&draft)), (Some(true), vec![Some(3), Some(5), Some(5)]));
+    assert!(!w.week("d", "").await.to_string().contains(&format!("\"id\":{secret},")));
+    tiny_time::roster::send_notices(&w.state).await.unwrap();
+    tiny_time::roster::swaps::send_messages(&w.state).await.unwrap();
+    let mails = w.mailed();
+    assert_eq!(mails.iter().map(|m| m.0).collect::<Vec<_>>(), [3, 5]);
+    assert!(mails[0].1.contains("08:00–16:00") && mails[1].1.contains("no longer applies"), "{mails:?}");
+    assert_eq!(w.act("b", Method::POST, &format!("requests/{oles}/approve")).await, "swap-gone");
+}
+
+#[tokio::test]
+async fn a_swap_needs_both_and_a_planner() {
+    let w = World::start("swap").await;
+    let mara = w.plan(Some(3), 0, "08:00", "16:00").await;
+    let ole = w.plan(Some(5), 2, "09:00", "12:00").await;
+    w.swapping().await;
+    // What isn't offered can't be asked for, and only one's own is offered.
+    assert_eq!(w.send("d", Method::POST, "/swaps/offers", json!({"shift_id": mara})).await.1["code"], "swap-gone");
+    assert_eq!(w.form("c", "/roster/swaps/offers", &[("shift_id", &mara.to_string())]).await.0, 303);
+    let (_, page) = w.get("d", "/roster/swaps").await;
+    assert!(page.contains("Mara is offering this shift") && page.contains("In exchange for Wed, "), "{page}");
+
+    let first = w.ask("d", mara, Some(ole)).await;
+    let mails = w.mailed();
+    assert!(mails.len() == 1 && mails[0].0 == 3 && mails[0].1.contains("swap a shift with you"), "{mails:?}");
+    assert!(mails[0].1.contains("09:00–12:00") && mails[0].1.contains("given for it"), "{mails:?}");
+    assert_eq!(w.act("b", Method::POST, &format!("requests/{first}/approve")).await, "swap-gone", "Mara comes first");
+    assert_eq!(w.act("d", Method::POST, &format!("requests/{first}/agree")).await, "swap-gone", "not for her");
+    // Declined, and asked again.
+    assert_eq!(w.act("c", Method::DELETE, &format!("requests/{first}")).await, "ok");
+    assert!(w.mailed()[0].1.contains("was declined"));
+    let second = w.ask("d", mara, Some(ole)).await;
+    let (_, page) = w.get("c", "/roster/swaps").await;
+    assert!(page.contains("Ole would like to take this shift from you") && page.contains("Accept the swap"), "{page}");
+    w.mailed();
+    assert_eq!(w.act("c", Method::POST, &format!("requests/{second}/agree")).await, "ok");
+    assert_eq!(w.mailed().iter().map(|m| m.0).collect::<Vec<_>>(), [2]);
+
+    // While the draft plans it differently, nobody can tell what is meant.
+    let change = |user: i64| json!({"user_id": user, "date": date(2), "start_time": "09:00", "end_time": "12:00"});
+    assert_eq!(w.send("b", Method::PUT, &format!("/shifts/{ole}"), change(2)).await.0, 200);
+    let (status, page) = w.form("b", &format!("/roster/swaps/requests/{second}/approve"), &[]).await;
+    assert!(status == 422 && page.contains("The draft plans this shift differently"), "{page}");
+    assert_eq!(w.send("b", Method::PUT, &format!("/shifts/{ole}"), change(5)).await.0, 200);
+    assert_eq!(w.act("b", Method::POST, &format!("requests/{second}/approve")).await, "ok");
+    assert_eq!(w.holders().await, [(mara, Some(5)), (ole, Some(3))]);
+    assert_eq!(w.week("b", "?draft=true").await["changed"], false);
+    let mails = w.mailed();
+    assert_eq!(mails.iter().map(|m| m.0).collect::<Vec<_>>(), [3, 5], "one mail each");
+    assert!(mails[0].1.contains("09:00–12:00") && mails[1].1.contains("08:00–16:00"), "{mails:?}");
+    let seen = w.send("d", Method::GET, "/swaps", Value::Null).await.1;
+    assert!(seen["requests"].as_array().unwrap().is_empty() && seen["own"][0]["offered"] == false, "{seen}");
+}
+
+#[tokio::test]
+async fn a_request_ends_when_its_shift_changes() {
+    let w = World::start("lapse").await;
+    let mara = w.plan(Some(3), 0, "08:00", "16:00").await;
+    let open = w.plan(None, 1, "08:00", "16:00").await;
+    w.swapping().await;
+    let offer = || w.send("c", Method::POST, "/swaps/offers", json!({"shift_id": mara}));
+    assert_eq!(offer().await.0, 200);
+    let kept = w.ask("d", open, None).await;
+    w.ask("d", mara, None).await;
+    w.mailed();
+    // Withdrawing an offer ends what was asked for it, and only that.
+    assert_eq!(w.act("c", Method::DELETE, &format!("offers/{mara}")).await, "ok");
+    let mails = w.mailed();
+    assert!(mails.len() == 1 && mails[0].0 == 5 && mails[0].1.contains("no longer applies"), "{mails:?}");
+    let requests = |seen: Value| seen["requests"].as_array().unwrap().iter().map(|r| r["id"].as_i64().unwrap()).collect::<Vec<_>>();
+    assert_eq!(requests(w.send("d", Method::GET, "/swaps", Value::Null).await.1), [kept]);
+
+    // Published with other times, the shift isn't the one Ole asked for.
+    let change = json!({"date": date(1), "start_time": "06:00", "end_time": "16:00"});
+    assert_eq!(w.send("b", Method::PUT, &format!("/shifts/{open}"), change).await.0, 200);
+    w.publish().await;
+    tiny_time::roster::swaps::send_messages(&w.state).await.unwrap();
+    assert!(w.mailed().iter().any(|m| m.0 == 5 && m.1.contains("no longer applies") && m.1.contains("08:00–16:00")));
+    assert!(requests(w.send("d", Method::GET, "/swaps", Value::Null).await.1).is_empty());
+
+    // One taken back before anyone was mailed leaves no mail behind.
+    let (_, seen) = w.send("d", Method::POST, "/swaps/requests", json!({"shift_id": open})).await;
+    assert_eq!(w.act("d", Method::DELETE, &format!("requests/{}", seen["requests"][0]["id"])).await, "ok");
+    assert!(w.mailed().is_empty());
+    // What has begun can't change hands.
+    sqlx::query("UPDATE published_shifts SET date = '2026-01-05' WHERE id = ?").bind(mara).execute(&w.state.pool).await.unwrap();
+    assert_eq!(offer().await.1["code"], "swap-gone");
 }
