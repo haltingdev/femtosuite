@@ -141,10 +141,8 @@ body {
 main.section {
   padding: 1.5rem 1.5rem 2.5rem;
 }
-/* Intro text above a panel stays readable on wide screens. */
-main .container > p {
-  max-width: 58ch;
-}
+/* Text runs as wide as the panel or form it belongs to. A cap in
+   characters left it bunched up on the left half (ADR 100). */
 p {
   text-wrap: pretty;
 }
@@ -528,7 +526,7 @@ p.suite-panel-body + .suite-empty,
 .suite-links li { padding: 0.75rem 1rem; }
 .suite-links li + li { border-top: 1px solid var(--suite-divider); }
 .suite-links a { font-weight: 500; }
-.suite-links p { color: var(--suite-muted); font-size: 0.8125rem; max-width: 60ch; }
+.suite-links p { color: var(--suite-muted); font-size: 0.8125rem; }
 .suite-panel-body {
   padding: 1rem;
 }
@@ -2167,7 +2165,6 @@ td.files-num { font-family: var(--suite-mono); font-size: 0.8125rem; }
 .files-meter.is-full::-moz-progress-bar { background: var(--suite-danger); }
 .files-sync-link { margin-left: auto; }
 /* The page about folder sync: steps to read, not a form. */
-.files-sync > p, .files-sync li > p, .files-sync .notification { max-width: 68ch; text-wrap: pretty; }
 .files-sync > * + *, .files-sync li > * + * { margin-top: 0.625rem; }
 .files-sync > .notification { margin: 1rem 0 0; }
 .files-sync .button.is-link { margin-bottom: 0.25rem; }
@@ -2289,7 +2286,7 @@ details > * { box-sizing: border-box; }
 
 /* ---- tiny-auth administration: groups and roles (plan permissions.md) ---- */
 .admin-tabs { margin-bottom: 1rem !important; }
-.admin-intro { margin: 0.75rem 1rem; color: var(--suite-muted); font-size: 0.8125rem; max-width: 60ch; }
+.admin-intro { margin: 0.75rem 1rem; color: var(--suite-muted); font-size: 0.8125rem; }
 /* tiny-auth's settings overview (plan settings.md, step 5). */
 .settings-prefs { max-width: 32rem; }
 .settings-org { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 1rem 1.5rem; }
@@ -2297,7 +2294,7 @@ details > * { box-sizing: border-box; }
 .settings-org-facts { display: flex; flex-wrap: wrap; gap: 0.5rem 1.75rem; flex: 1 1 20rem; margin: 0; }
 .settings-org-facts dt { color: var(--suite-muted); font-size: 0.8125rem; }
 .settings-org-facts dd { margin: 0; font-weight: 500; }
-.suite-device-intro { max-width: 65ch; margin-bottom: 0.75rem; text-wrap: pretty; }
+.suite-device-intro { margin-bottom: 0.75rem; text-wrap: pretty; }
 .suite-devices { list-style: none; margin: 0; padding: 0; }
 .suite-devices li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; padding: 0.625rem 0; }
 .suite-devices li + li { border-top: 1px solid var(--suite-divider); }
@@ -2307,7 +2304,6 @@ details > * { box-sizing: border-box; }
 .settings-apps li { padding: 0.375rem 0; }
 .settings-apps a { display: inline-flex; align-items: center; gap: 0.5rem; font-weight: 500; }
 /* How to put an app on the home screen (ADR 105). */
-.settings-phone > p { max-width: 60ch; text-wrap: pretty; }
 .settings-phone > h3 { margin: 1rem 0 0.25rem; font-weight: 600; color: var(--suite-strong); }
 .settings-phone .settings-apps { display: flex; flex-wrap: wrap; gap: 0 1.5rem; margin-top: 0.5rem; }
 /* tiny-auth's Organisation tab (plan settings.md, step 2). */
@@ -2340,15 +2336,13 @@ details > * { box-sizing: border-box; }
   .table.suite-cards.is-carded tbody tr:has(> .admin-area) { padding-inline-start: 2.25rem; }
   .table.suite-cards.is-carded td.admin-area { padding-inline-start: 0 !important; }
 }
-.admin-about { display: block; max-width: 60ch; font-weight: 400; color: var(--suite-muted); }
+.admin-about { display: block; font-weight: 400; color: var(--suite-muted); }
 .settings-access .tag { vertical-align: baseline; }
 
 /* ---- tiny-mail (ADR 77) ---- */
 .mail-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; padding: 1rem; max-width: 44rem; }
 .mail-form .field { margin: 0; }
-.mail-form .help { max-width: 65ch; }
 .mail-form textarea { font-family: var(--bulma-family-code); font-size: 0.8125rem; }
-.mail-prose { max-width: 70ch; }
 .mail-address { overflow-wrap: anywhere; }
 .mail-address-input, .mail-inline { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
 .mail-address-input .input, .mail-inline .input { flex: 1 1 12rem; width: auto; min-width: 0; max-width: 24rem; }
@@ -2383,7 +2377,6 @@ details > * { box-sizing: border-box; }
 .books-camera .button { width: 100%; }
 .books-search { width: 17rem; max-width: 100%; }
 .books-upload-text { flex: 1 1 22rem; }
-.books-upload-text .help { max-width: 60ch; }
 .books-file { flex: 0 1 18rem; width: auto; min-width: 0; padding-block: 0.375rem; height: auto; }
 .books-reasons { list-style: disc; padding-left: 1.25rem; }
 .books-reasons li { text-wrap: pretty; }
@@ -2393,7 +2386,6 @@ details > * { box-sizing: border-box; }
 .books-supplier { min-width: 11rem; overflow-wrap: anywhere; hyphens: auto; }
 .books-pages { display: flex; align-items: center; gap: 0.5rem; }
 .books-pages .suite-panel-meta { margin-left: auto; }
-.books-prose { max-width: 60ch; }
 .books-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
 .books-head .title { margin: 0; overflow-wrap: anywhere; }
 .books-head-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-left: auto; }
@@ -2416,7 +2408,6 @@ p.books-facts-line.suite-record-meta { margin: 0.25rem 0 1rem; max-width: none; 
 .books-form { padding: 1rem; }
 .books-form .field { margin: 0; }
 .books-form .is-wide { grid-column: 1 / -1; }
-.books-form .help { max-width: 60ch; }
 .books-form .checkbox { line-height: 1.4; }
 .books-money { display: flex; gap: 0.5rem; }
 .books-currency { width: 4.5rem; flex: none; text-transform: uppercase; }
@@ -2429,7 +2420,7 @@ p.books-facts-line.suite-record-meta { margin: 0.25rem 0 1rem; max-width: none; 
 .books-mail-actions { display: flex; align-items: center; gap: 0.75rem; margin-left: auto; }
 .books-mail { overflow-wrap: anywhere; }
 .books-reading { display: grid; gap: 0.75rem; border-bottom: 1px solid var(--suite-divider); }
-.books-reading p { margin: 0; max-width: 60ch; }
+.books-reading p { margin: 0; }
 .books-form .input.is-suggested { border-style: dashed; border-color: var(--suite-lamp-amber); }
 .books-facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 0.375rem 1rem; padding: 1rem; }
 .books-facts dt { color: var(--suite-muted); }
@@ -2438,11 +2429,12 @@ p.books-facts-line.suite-record-meta { margin: 0.25rem 0 1rem; max-width: none; 
 .books-payments .books-num { margin-left: auto; }
 .books-payment-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.75rem; padding: 1rem; }
 .books-payment-form .field { margin: 0; flex: 1 1 9rem; }
-.books-invoice > .help, .books-invoice > p { margin: 0; padding: 0.75rem 1rem 0; max-width: 60ch; }
+.books-invoice > .help, .books-invoice > p { margin: 0; padding: 0.75rem 1rem 0; }
 .books-invoice .table-container { margin: 0; }
 .books-invoice > p.books-invoice-note { padding-bottom: 0.75rem; overflow-wrap: anywhere; }
 .books-made { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem 1rem; }
-.books-made p { max-width: 60ch; }
+/* The text takes the room the button leaves, and wraps before it does. */
+.books-made > p { flex: 1 1 20rem; }
 .books-made a.button { text-decoration: none; }
 .books-history summary { cursor: pointer; }
 .books-history > ol { list-style: none; margin: 0; padding: 0.75rem 1rem; display: grid; gap: 0.625rem; font-size: 0.875rem; }
@@ -2519,7 +2511,7 @@ p.books-facts-line.suite-record-meta { margin: 0.25rem 0 1rem; max-width: none; 
 .time-status.is-submitted { background: #fff4d6; color: #7a5200; }
 .time-status.is-approved { background: #dff3e8; color: #1f6b46; }
 .time-status.is-billed { background: #e6ecf7; color: #2f4f86; }
-.time-hint { padding: 0 1rem 0.875rem; color: var(--suite-muted); font-size: 0.8125rem; max-width: 60ch; text-wrap: pretty; }
+.time-hint { padding: 0 1rem 0.875rem; color: var(--suite-muted); font-size: 0.8125rem; text-wrap: pretty; }
 .time-filters { display: flex; flex-wrap: wrap; gap: 0.5rem 0.75rem; align-items: flex-end; padding: 0.75rem 1rem; border-bottom: 1px solid var(--suite-divider); }
 .time-filters .field { margin: 0 !important; }
 .time-table { margin: 0 !important; }
@@ -2688,7 +2680,7 @@ h1.suite-panel-title { font-size: 1.125rem; }
 .invoice-actions { align-items: center; margin-top: 0.5rem; }
 /* "AN-2026-0006-2" would otherwise break at a hyphen on phones. */
 .quote-number { white-space: nowrap; }
-.invoice-note { white-space: pre-line; max-width: 60ch; }
+.invoice-note { white-space: pre-line; }
 .invoice-parties { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: 1rem 2rem; }
 .invoice-parties .time-subhead { padding: 0 0 0.375rem; }
 /* Payments (customer billing step 4): the balance on the right of the
@@ -2770,13 +2762,13 @@ h1.suite-panel-title { font-size: 1.125rem; }
   list-style: none;
   font-size: 0.875rem;
 }
-.suite-settings-nav a { color: var(--suite-muted); }
+/* Links to a place on this page or to a page of their own: not tabs,
+   since nothing is switched, and they look like links. */
+.suite-settings-nav a { text-decoration: underline; text-underline-offset: 0.2em; }
 .suite-settings-nav a:hover { color: var(--suite-strong); }
 .suite-settings-note { color: var(--suite-muted); margin-bottom: 0.75rem; }
 
 /* ---- Fifth UI review (docs/ui-review.md) ---- */
-/* Hints inside a panel keep a readable measure. */
-.suite-panel-body > .help { max-width: 60ch; text-wrap: pretty; }
 /* The browser's own "choose file" button, drawn like a small light button. */
 .input[type="file"] { padding: 0.25rem; height: auto; font-size: 0.875rem; color: var(--suite-muted); }
 .input[type="file"]::file-selector-button {
@@ -2849,7 +2841,6 @@ form:has(input[name="contact"]:not([value="link"]):checked) .inbox-if-link { dis
 /* Two columns fit a phone: the fields stay a table there. */
 .brevo-fields td { vertical-align: middle; }
 .brevo-fields label { font-weight: 600; }
-.bank-split + .help { max-width: 60ch; }
 .suite-panel-body label.checkbox { line-height: 1.4; }
 /* The editor's pop-ups: an edge against the white page, icons that read
    as usable (they were 1.7:1), group names like the suite's other labels.
@@ -3033,12 +3024,11 @@ a.cal-entry.is-date:hover { background: var(--suite-subtle); }
 .cal-event-head .access-menu { position: static; }
 .cal-event-head .access-panel { left: 0; right: auto; top: 100%; min-width: 0; width: 24rem; max-width: 100%; box-sizing: border-box; }
 .cal-facts { display: grid; gap: 0.625rem; margin-top: 0.75rem; }
-.cal-facts > div { display: grid; grid-template-columns: 8rem minmax(0, 65ch); gap: 0 1rem; }
+.cal-facts > div { display: grid; grid-template-columns: 8rem minmax(0, 1fr); gap: 0 1rem; }
 .cal-facts dt { color: var(--suite-muted); }
-.cal-facts dd { margin: 0; overflow-wrap: anywhere; max-width: 58ch; text-wrap: pretty; }
+.cal-facts dd { margin: 0; overflow-wrap: anywhere; text-wrap: pretty; }
 .cal-actions .button { vertical-align: middle; }
 .cal-feed { display: grid; gap: 1rem; }
-.cal-feed > p { max-width: 58ch; text-wrap: pretty; }
 .cal-feed-url { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .cal-feed-url .inline-form, .cal-feed-url .inline-form .button { margin: 0; }
 .cal-feed-url .input { flex: 1 1 20rem; min-width: 0; width: auto; }
@@ -3057,8 +3047,7 @@ a.cal-entry.is-date:hover { background: var(--suite-subtle); }
 .cal-notes { white-space: pre-wrap; }
 .cal-public { background: var(--suite-bg); }
 .suite-record .cal-respond { grid-template-columns: minmax(0, 1fr); border-top: 1px solid var(--suite-divider); }
-.cal-form > p { max-width: 58ch; text-wrap: pretty; }
-.cal-respond > p { margin-bottom: 0.75rem; max-width: 58ch; text-wrap: pretty; }
+.cal-respond > p { margin-bottom: 0.75rem; text-wrap: pretty; }
 /* An answer: a dot in its colour and the word. */
 .cal-answer { display: inline-flex; align-items: center; gap: 0.375rem; font-size: 0.8125rem; color: var(--suite-muted); white-space: nowrap; }
 .cal-answer::before { content: ""; width: 0.5rem; height: 0.5rem; border-radius: 50%; border: 1.5px solid currentColor; }
@@ -3089,7 +3078,7 @@ a.cal-entry.is-date:hover { background: var(--suite-subtle); }
 .cal-trap { position: absolute; left: -100vw; width: 1px; height: 1px; overflow: hidden; }
 .cal-cancel { margin-top: 0.75rem; }
 .cal-cancel summary { cursor: pointer; }
-.cal-cancel p { margin: 0.5rem 0 0.75rem; max-width: 58ch; }
+.cal-cancel p { margin: 0.5rem 0 0.75rem; }
 .cal-invite form { display: grid; gap: 0.75rem; justify-items: start; margin-top: 0.75rem; }
 .cal-invite .field { margin: 0; width: 100%; }
 .cal-people { display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); gap: 0.25rem 1rem; width: 100%; max-height: 14rem; overflow-y: auto; margin-bottom: 0.75rem; }
@@ -3102,7 +3091,6 @@ a.cal-entry.is-date:hover { background: var(--suite-subtle); }
 
 .cal-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; padding: 1rem; max-width: 44rem; }
 .cal-form .field { margin: 0; }
-.cal-form .help { max-width: 65ch; }
 .cal-form .select, .cal-form .select select { max-width: 100%; }
 .cal-form [hidden] { display: none !important; }
 .cal-times { display: flex; flex-wrap: wrap; align-items: end; gap: 0.75rem 1.25rem; }

@@ -9,9 +9,9 @@
   {% if let Some(b) = billed %}
   <div class="suite-panel-body books-made"><p>{{ b.text }} {{ tr.t("billing-release-help") }}</p>{% if !b.link.is_empty() %}<a class="button" href="{{ b.link }}">{{ tr.t("billing-open") }}</a>{% endif %}</div>
   {% else if !blocked.is_empty() %}
-  <p class="suite-panel-body books-prose">{{ blocked }}</p>
+  <p class="suite-panel-body">{{ blocked }}</p>
   {% else %}
-  <p class="suite-panel-body books-prose">{{ basis }} {{ tr.t("billing-tax-help") }}</p>
+  <p class="suite-panel-body">{{ basis }} {{ tr.t("billing-tax-help") }}</p>
   <form method="post" action="/billing/{{ id }}" class="books-form">
     <div class="field is-wide">
       <label class="label" for="b-target">{{ tr.t("billing-target") }}</label>
