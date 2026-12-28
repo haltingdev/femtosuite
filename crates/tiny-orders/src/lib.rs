@@ -32,6 +32,7 @@ pub mod pdf;
 pub mod quote_links;
 pub mod quotes;
 pub mod rates;
+pub mod receipt_lines;
 pub mod recurring;
 pub mod web;
 pub mod zugferd;

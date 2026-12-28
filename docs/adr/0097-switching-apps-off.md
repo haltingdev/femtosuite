@@ -57,9 +57,9 @@ sent with the org settings and read by every app once a minute.
 
 - **An area has a switch of its own,** in the same table and with the same
   call: `crm.deals`, `crm.tickets`, `orders.sources`, `orders.quotes`,
-  `orders.recurring`, `orders.bank`, `time.pay`, `calendar.booking` and
-  `books.bank` (ADR 98). It is off whenever its app is, and
-  keeps its own switch meanwhile. No app needs an area to work.
+  `orders.recurring`, `orders.bank`, `time.pay`, `calendar.booking`,
+  `books.bank` (ADR 98) and `books.billing` (ADR 102). It is off whenever
+  its app is, and keeps its own switch meanwhile. No app needs an area to work.
 - **The registry names its paths** (`tiny_core::features::AREAS`), and the
   same middleware answers for them, at the root and below `/web` and
   `/api/v1`. A test compares the registry with the routes of the app, so

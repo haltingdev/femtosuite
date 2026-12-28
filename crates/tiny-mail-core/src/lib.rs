@@ -21,6 +21,7 @@
 pub mod authres;
 pub mod backend;
 pub mod domain;
+pub mod files;
 pub mod imap;
 pub mod noise;
 pub mod oauth;

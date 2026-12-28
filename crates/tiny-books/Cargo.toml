@@ -9,6 +9,9 @@ license.workspace = true
 anyhow.workspace = true
 askama.workspace = true
 axum = { workspace = true, features = ["multipart"] } # receipt upload
+base64 = "0.22" # a photo in the request that has it read (ADR 103)
+image = { version = "0.25", default-features = false, features = ["png", "jpeg"] } # smaller, and without where it was taken
+hayro = "0.7" # pages of a PDF as pictures, for the model that reads them (ADR 103)
 jiff.workspace = true # days between a payment and a receipt
 lopdf = "0.48" # the e-invoice inside a ZUGFeRD PDF (ADR 87)
 reqwest = { version = "0.13.5", features = ["json", "rustls"] } # tiny-files with a timeout
@@ -17,6 +20,7 @@ roxmltree = "0.21" # e-invoices (ADR 87)
 schemars.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+sha2.workspace = true # mails and files that were taken in before (ADR 104)
 sqlx.workspace = true
 tokio.workspace = true
 tokio-util = { version = "0.7", features = ["io"] } # sending the ZIP from its file
@@ -31,6 +35,9 @@ tiny-auth-client.workspace = true # stack auth middleware (ADR 17)
 tiny-books-api.workspace = true
 tiny-files-client.workspace = true # the originals (ADR 85, 86)
 tiny-projects-client.workspace = true # the project a receipt belongs to
+tiny-mail-core.workspace = true # the mailbox for receipts (ADR 104)
+tiny-orders-client.workspace = true # billing a receipt on (ADR 102)
+tiny-crm-client.workspace = true # the customers to bill it to
 
 [dev-dependencies]
 reqwest = { version = "0.13.5", features = ["json", "rustls", "form", "multipart"] }

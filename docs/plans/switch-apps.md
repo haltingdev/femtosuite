@@ -129,6 +129,7 @@ it, it has its own menu entry, and the rest works without it.
 | `time.roster` | `/roster` | Added with ADR 99. Absences and working hours stay. |
 | `calendar.booking` | `/booking`, `/book/…` | Needs tiny-crm. |
 | `books.bank` | `/bank` | Added with ADR 98. Payments by hand stay. |
+| `books.billing` | `/billing` | Added with ADR 102. Lines on invoices stay. Also hidden while tiny-orders is off. |
 
 Not areas: time's approval (a setting already), outside calendars and
 Brevo (integrations already), contacts and invoices (their app makes no

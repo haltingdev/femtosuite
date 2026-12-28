@@ -244,20 +244,22 @@ fixed at once and are in
   - Later: accepting online through a link; part and down-payment
     invoices need a plan of their own.
 - [ ] **Receipts** (Belege) in tiny-books, files in tiny-files: see
-  [plans/receipts.md](plans/receipts.md). Steps 1, 2 and 4 are done (ADR 85
-  to 88, ADR 98): handing in, typing in, checking, locked originals, reading
-  e-invoices, the monthly ZIP, read access for the tax adviser, and
-  outgoing bank payments with the list "paid, but no receipt". Still
-  to try: the public XRechnung samples in both syntaxes, e-invoices of
-  real suppliers, whether a tax adviser can work with the ZIP's
-  columns, and how well payments find their receipts with a real
-  statement. Next is step 3. Before billing on (step 3) a tax
-  adviser has to say how it is taxed. Still to try on a real iPhone:
-  whether photos arrive as JPEG or HEIC. The UI review with unslop and
-  impeccable is the plan's last step. The tax figures and the DATEV
+  [plans/receipts.md](plans/receipts.md). All steps are done (ADR 85
+  to 88, 98, 102 to 104): handing in, typing in, checking, locked originals,
+  reading e-invoices, the monthly ZIP, read access for the tax adviser,
+  outgoing bank payments with the list "paid, but no receipt", billing a
+  receipt on to a customer, reading photos and plain PDFs with the
+  organisation's own key, and a mailbox that
+  brings receipts in. Still to try: the public XRechnung samples in both syntaxes,
+  e-invoices of real suppliers, whether a tax adviser can work with the
+  ZIP's columns, how well payments find their receipts with a real
+  statement, and photos of restaurant and fuel receipts and in foreign
+  currency, plain PDF invoices with the real provider, and a real mailbox. Before billing on is advertised,
+  a tax adviser has to say how costs that are passed on are taxed. Still to try on a real iPhone:
+  whether photos arrive as JPEG or HEIC, and how the pages work there,
+  since the UI review only used a browser at phone size. The tax figures and the DATEV
   export below go into tiny-books too. First version:
-  - get them in: upload, phone photo, or mail to a receipts mailbox
-    (needs the attachment import from the email tickets' later steps);
+  - get them in: upload, phone photo, or mail to a receipts mailbox;
   - read supplier, date, amounts and tax from XRechnung and ZUGFeRD
     files; for photos and plain PDFs a model suggests them and a person
     confirms. That is an optional module like Brevo: without it they are
@@ -269,20 +271,24 @@ fixed at once and are in
   - keep the original file unchanged and locked, in the format it
     arrived in (tiny-files step 5, extended to receipts);
   - hand over a month as a ZIP with a list (CSV).
-  - Before step 5 (photos): test models on 30 to 50 real receipts,
-    creased and faded ones too, and compare the fields they get right
-    and the price.
-    Candidates (looked up 2026-12-22): open image models at a European
-    provider such as Infomaniak
-    (Mistral Small 4, Ministral 3, Qwen 3.8; Switzerland, says it stores
-    no requests; its FAQ still doubts image input) and Mistral OCR 4.1
-    (EU by default, $4 per 1,000 pages). Needs sample photos and an
-    account.
+  - Before a customer switches reading on: a data processing
+    agreement with Mistral (storage, retention, training), and a guide for
+    getting a key.
+  - Later for mail (ADR 104): signing in with Google or Microsoft, which
+    Microsoft 365 needs; invoices that are only in the text of a mail; giving
+    a receipt to the member who forwarded it, once the sender is verified.
+  - Later for reading: a key that comes with a hosted version
+    (ADR 103), and other candidates. Looked up 2026-12-22: open image
+    models at Infomaniak (its FAQ still doubts image input).
+    `scripts/receipt-spike` compares them with Mistral OCR, which costs $5
+    per 1,000 pages with the fields read out (2026-12-28).
   - For the tax adviser: whether the photo may replace the paper.
   - Not planned: approvals, travel expenses. Bank matching has its own
     entry under "Winning small teams and freelancers".
-  - Billing a receipt on to the customer is part of the first version;
-    ask a tax adviser how it is taxed. Check the archiving rules (GoBD,
+  - Later: a list of receipts of customer projects that are not billed on
+    yet. tiny-orders alone knows what is billed (ADR 102), so it needs a
+    call there for many receipts at once.
+  - Check the archiving rules (GoBD,
     retention) with them before advertising them.
 - [ ] **Tax figures for freelancers** in tiny-books, as reports. Needs a
   plan first, and payments (customer-billing plan step 4) and receipts.

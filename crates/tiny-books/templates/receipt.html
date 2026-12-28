@@ -77,11 +77,24 @@
       <ul class="books-reasons">{% for d in differences %}<li>{{ d }}</li>{% endfor %}</ul>
     </div>
     {% endif %}
+    {% if !read_note.is_empty() %}<p class="suite-panel-body books-prose" id="r-read-note">{{ read_note }}</p>{% endif %}
+    {% if let Some(p) = read_panel %}
+    <div class="suite-panel-body books-reading">
+      {% for t in p.texts %}<p>{{ t }}</p>{% endfor %}
+      {% if !p.button.is_empty() || !p.link.is_empty() || p.can_hide %}
+      <div class="buttons mb-0">
+        {% if !p.button.is_empty() %}<form method="post" action="/receipts/{{ id }}/read" data-busy-form>{% if !p.agree_to.is_empty() %}<input type="hidden" name="agree_to_host" value="{{ p.agree_to }}">{% endif %}<button type="submit" class="button is-light" data-busy="{{ tr.t("reading-reading") }}"><span>{{ p.button }}</span></button></form>{% endif %}
+        {% if !p.link.is_empty() %}<a class="button is-light" href="{{ p.link }}">{{ p.link_label }}</a>{% endif %}
+        {% if p.can_hide %}<form method="post" action="/reading-hint/hide"><input type="hidden" name="receipt" value="{{ id }}"><button type="submit" class="button is-light">{{ tr.t("reading-hint-hide") }}</button></form>{% endif %}
+      </div>
+      {% endif %}
+    </div>
+    {% endif %}
     <form method="post" action="/receipts/{{ id }}" class="books-form" data-receipt>
       <input type="hidden" name="revision" value="{{ fields.revision }}">
       <div class="field is-wide">
         <label class="label" for="r-supplier">{{ tr.t("change-supplier") }}</label>
-        <input class="input" id="r-supplier" name="supplier" value="{{ fields.supplier }}" maxlength="200" list="suppliers" autocomplete="off">
+        <input class="input{{ self.mark("supplier") }}"{% if self.is_read("supplier") %} aria-describedby="r-read-note"{% endif %} id="r-supplier" name="supplier" value="{{ fields.supplier }}" maxlength="200" list="suppliers" autocomplete="off">
         <datalist id="suppliers">{% for s in suppliers %}<option value="{{ s }}"></option>{% endfor %}</datalist>
       </div>
       <div class="field">
@@ -90,14 +103,14 @@
       </div>
       <div class="field">
         <label class="label" for="r-date">{{ tr.t("change-date") }}</label>
-        <input class="input" type="date" id="r-date" name="receipt_date" value="{{ fields.receipt_date }}">
+        <input class="input{{ self.mark("date") }}"{% if self.is_read("date") %} aria-describedby="r-read-note"{% endif %} type="date" id="r-date" name="receipt_date" value="{{ fields.receipt_date }}">
       </div>
       <div class="field">
         <label class="label" for="r-total">{{ tr.t("change-total") }}</label>
         <div class="books-money">
-          <input class="input" id="r-total" name="total" value="{{ fields.total }}" inputmode="decimal" autocomplete="off" data-total>
+          <input class="input{{ self.mark("total") }}"{% if self.is_read("total") %} aria-describedby="r-read-note"{% endif %} id="r-total" name="total" value="{{ fields.total }}" inputmode="decimal" autocomplete="off" data-total>
           <label class="is-sr-only" for="r-currency">{{ tr.t("change-currency") }}</label>
-          <input class="input books-currency" id="r-currency" name="currency" value="{{ fields.currency }}" maxlength="3" autocapitalize="characters" autocomplete="off" data-currency="{{ home_currency }}">
+          <input class="input books-currency{{ self.mark("currency") }}" id="r-currency" name="currency" value="{{ fields.currency }}" maxlength="3" autocapitalize="characters" autocomplete="off" data-currency="{{ home_currency }}">
         </div>
       </div>
       <div class="field" data-booked>
@@ -112,10 +125,10 @@
         <div class="books-rate books-rate-head" aria-hidden="true"><span>{{ tr.t("rate") }}</span><span>{{ tr.t("gross") }}</span><span>{{ tr.t("tax") }}</span><span>{{ tr.t("net") }}</span></div>
         {% for r in fields.rates %}
         <div class="books-rate" data-rate-row>
-          <input class="input" name="rate" value="{{ r.rate }}" inputmode="decimal" autocomplete="off" list="rates" aria-label="{{ tr.t("rate") }} ({{ loop.index }})" aria-describedby="r-rates-help">
-          <input class="input" name="gross" value="{{ r.gross }}" inputmode="decimal" autocomplete="off" aria-label="{{ tr.t("gross") }} ({{ loop.index }})">
-          <input class="input" name="tax" value="{{ r.tax }}" inputmode="decimal" autocomplete="off" aria-label="{{ tr.t("tax") }} ({{ loop.index }})">
-          <input class="input" name="net" value="{{ r.net }}" inputmode="decimal" autocomplete="off" aria-label="{{ tr.t("net") }} ({{ loop.index }})">
+          <input class="input{% if !r.rate.is_empty() %}{{ self.mark("taxes") }}{% endif %}" name="rate" value="{{ r.rate }}" inputmode="decimal" autocomplete="off" list="rates" aria-label="{{ tr.t("rate") }} ({{ loop.index }})" aria-describedby="r-rates-help">
+          <input class="input{% if !r.gross.is_empty() %}{{ self.mark("taxes") }}{% endif %}" name="gross" value="{{ r.gross }}" inputmode="decimal" autocomplete="off" aria-label="{{ tr.t("gross") }} ({{ loop.index }})">
+          <input class="input{% if !r.tax.is_empty() %}{{ self.mark("taxes") }}{% endif %}" name="tax" value="{{ r.tax }}" inputmode="decimal" autocomplete="off" aria-label="{{ tr.t("tax") }} ({{ loop.index }})">
+          <input class="input{% if !r.net.is_empty() %}{{ self.mark("taxes") }}{% endif %}" name="net" value="{{ r.net }}" inputmode="decimal" autocomplete="off" aria-label="{{ tr.t("net") }} ({{ loop.index }})">
         </div>
         {% endfor %}
         <datalist id="rates"><option value="19"></option><option value="7"></option><option value="0"></option></datalist>
@@ -218,6 +231,21 @@
       <button type="submit" class="button">{{ tr.t("payment-add") }}</button>
     </form>
     {% endif %}
+  </section>
+  {% endif %}
+
+  {% if billed.is_some() || billing_unknown || can_bill %}
+  <section class="suite-panel" aria-labelledby="billing-heading">
+    <header class="suite-panel-head"><h2 class="suite-panel-title" id="billing-heading">{{ tr.t("billing-heading") }}</h2></header>
+    <div class="suite-panel-body books-made">
+      {% if let Some(b) = billed %}
+      <p>{{ b.text }} {{ tr.t("billing-release-help") }}</p>{% if !b.link.is_empty() %}<a class="button" href="{{ b.link }}">{{ tr.t("billing-open") }}</a>{% endif %}
+      {% else if billing_unknown %}
+      <p>{{ tr.t("billing-unknown") }}</p>
+      {% else %}
+      <p>{{ tr.t("billing-help") }}</p><a class="button" href="/billing/{{ id }}">{{ tr.t("billing-start") }}</a>
+      {% endif %}
+    </div>
   </section>
   {% endif %}
 

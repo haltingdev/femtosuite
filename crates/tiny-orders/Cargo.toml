@@ -39,7 +39,7 @@ tiny-books-client.workspace = true # outgoing bank transactions go there (ADR 98
 tiny-orders-api.workspace = true
 
 [dev-dependencies]
-reqwest = { version = "0.13.5", features = ["json", "rustls", "multipart"] } # pseudo_locale.rs runtime guard
+reqwest = { version = "0.13.5", features = ["form", "json", "rustls", "multipart"] } # pseudo_locale.rs runtime guard
 tiny-crm = { path = "../tiny-crm" } # interop tests boot a real CRM in-process
 tiny-crm-client.workspace = true
 tiny-orders-client.workspace = true
@@ -47,7 +47,7 @@ tiny-auth = { path = "../tiny-auth" } # ingest_auth.rs boots a real auth server
 tiny-auth-api.workspace = true
 quick-xml = "0.42" # einvoice_cases.rs: the XML is well-formed
 tiny-mail-core.workspace = true # invoice_send.rs: the fake mail backend
-tiny-books = { path = "../tiny-books" } # bank_books.rs passes transactions on to a real one
+tiny-books = { path = "../tiny-books" } # bank_books.rs and billed_receipts.rs run a real one
 tiny-files = { path = "../tiny-files" } # attachments.rs boots tiny-files
 tiny-files-client.workspace = true
 

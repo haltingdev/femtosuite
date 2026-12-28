@@ -22,6 +22,8 @@ pub(super) struct RowForm {
     pub(super) reason: String,
     pub(super) source_kind: String,
     pub(super) source_ids: String,
+    /// Where to see the receipt it bills (ADR 102), or "".
+    pub(super) receipt_url: String,
     pub(super) net: String,
     /// The service type's id, or "" (plan B24).
     pub(super) service: String,
@@ -46,7 +48,15 @@ pub(super) struct LineView {
     pub(super) price: String,
     pub(super) tax: String,
     pub(super) reason: String,
+    pub(super) receipt_url: String,
     pub(super) net: String,
+}
+
+/// The page of the receipt a line came from; "" while tiny-books is off.
+fn receipt_url(source_kind: &str, source_ids: &str) -> String {
+    let id = (source_kind == RECEIPT_SOURCE).then_some(source_ids).and_then(|s| s.parse::<i64>().ok());
+    let books = || tiny_core::config::visible_apps().into_iter().find(|a| a.id == "books");
+    id.and_then(|id| books().map(|a| format!("{}/receipts/{id}", a.public_url))).unwrap_or_default()
 }
 
 pub(super) struct GroupView {
@@ -162,6 +172,7 @@ pub(super) fn rows_of(lines: &[PricedLine], currency: &str, fmt: &Fmt) -> Vec<Ro
             reason: l.exemption_reason.clone(),
             source_kind: l.source_kind.clone(),
             source_ids: l.source_ids.clone(),
+            receipt_url: receipt_url(&l.source_kind, &l.source_ids),
             net: fmt.money(l.net_cents, currency),
             service: l.service_type_id.map(|s| s.to_string()).unwrap_or_default(),
             ..Default::default()
@@ -199,6 +210,7 @@ pub(super) fn read_rows(form: &[(String, String)], tr: &Tr) -> Vec<RowForm> {
             if row.tax.is_empty() {
                 row.tax = "19".into();
             }
+            row.receipt_url = receipt_url(&row.source_kind, &row.source_ids);
             row_options(&mut row, tr);
             row
         })
@@ -241,6 +253,7 @@ pub(super) fn line_views(lines: &[PricedLine], currency: &str, fmt: &Fmt, tr: &T
             price: fmt.money(l.unit_price_cents, currency),
             tax: tax_label(&l.tax_category, l.tax_rate_bp, fmt, tr),
             reason: l.exemption_reason.clone(),
+            receipt_url: receipt_url(&l.source_kind, &l.source_ids),
             net: fmt.money(l.net_cents, currency),
         })
         .collect()

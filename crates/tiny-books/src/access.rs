@@ -34,6 +34,8 @@ pub struct Person {
     pub label: String,
     /// Sees and checks everyone's receipts.
     pub manages: bool,
+    /// May put a receipt on an invoice in tiny-orders (ADR 102).
+    pub bills: bool,
     /// The tax adviser: a guest who reads checked receipts.
     pub adviser: bool,
     /// Their session token: other apps are asked as them.
@@ -58,14 +60,22 @@ impl Person {
         let (label, caller) = (caller.label(), Some(caller));
         // Spelled out: a test in tiny-core looks for the capabilities in use.
         let manages = require_capability(caller, "books.receipts.manage").is_ok();
-        Ok(Person { id, label, manages, adviser: false, token })
+        let bills = require_capability(caller, "orders.invoices.issue").is_ok();
+        Ok(Person { id, label, manages, bills, adviser: false, token })
+    }
+
+    /// Whoever sent a receipt by mail (ADR 104). The app stores it itself,
+    /// so it has no owner among the members, and only those who manage
+    /// receipts see it.
+    pub(crate) fn by_mail(sender: String, stack_secret: Option<String>) -> Person {
+        Person { id: None, label: sender, manages: true, bills: false, adviser: false, token: stack_secret }
     }
 
     /// The person, or the tax adviser.
     async fn reading(state: &AppState, caller: Option<&Caller>, headers: &HeaderMap) -> AppResult<Person> {
         if let Some(c @ Caller::User(u)) = caller {
             if c.is_guest() && is_adviser(state, c).await? {
-                return Ok(Person { id: Some(u.id), label: c.label(), manages: false, adviser: true, token: None });
+                return Ok(Person { id: Some(u.id), label: c.label(), manages: false, bills: false, adviser: true, token: None });
             }
         }
         Person::new(caller, headers)

@@ -279,6 +279,11 @@ services:
       <<: [*app-peer-urls, *app-public-urls, *stack-auth, *dev-mode]
       TINY_ADDR: 0.0.0.0:3009
       TINY_DB: sqlite:/data/tiny-books.db
+      # The key of the provider that reads receipts and the password of the
+      # mailbox they come from (ADR 103, 104).
+      TINY_BOOKS_SECRET_KEY: ${TINY_BOOKS_SECRET_KEY:-}
+      TINY_MAIL_POLL_SECS: ${TINY_MAIL_POLL_SECS:-60}
+      TINY_ALLOW_INTERNAL_HOSTS: "1"
     ports:
       - "127.0.0.1:3009:3009"
     volumes:

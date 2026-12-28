@@ -16,7 +16,7 @@
   <form method="post" action="/receipts" enctype="multipart/form-data" class="books-upload" data-upload>
     <div class="books-upload-text">
       <h2 class="suite-panel-title" id="upload-heading">{{ tr.t("upload-heading") }}</h2>
-      <p class="help" id="upload-help">{{ tr.t_var("upload-help", "max", max_mb.clone()) }}</p>
+      <p class="help" id="upload-help">{{ tr.t_var("upload-help", "max", max_mb.clone()) }}{% if !by_mail.is_empty() %} {{ by_mail }}{% endif %}</p>
     </div>
     <label class="is-sr-only" for="upload-files">{{ tr.t("upload-choose") }}</label>
     <input class="input books-file" type="file" id="upload-files" name="file" multiple required aria-describedby="upload-help"
@@ -77,11 +77,11 @@
       <tbody>
         {% for r in receipts %}
         <tr>
-          <td><a class="books-title" href="/receipts/{{ r.id }}">{{ r.title }}</a>{% if !r.number.is_empty() %} <span class="suite-record-meta">{{ r.number }}</span>{% endif %}</td>
+          <td class="books-supplier"><a class="books-title" href="/receipts/{{ r.id }}">{{ r.title }}</a>{% if !r.number.is_empty() %} <span class="suite-record-meta">{{ r.number }}</span>{% endif %}</td>
           <td>{{ r.date }}</td>
           <td>{{ r.category }}</td>
           {% if manages %}<td>{{ r.by }}</td>{% endif %}
-          <td><span class="tag {{ r.status_class }}">{{ r.status }}</span>{% if r.duplicate %} <span class="tag is-warning">{{ tr.t("duplicate-tag") }}</span>{% endif %}{% if r.changed %} <span class="tag is-info">{{ tr.t("changed-tag") }}</span>{% endif %}</td>
+          <td><div class="suite-row-tags mt-0"><span class="tag {{ r.status_class }}">{{ r.status }}</span>{% if r.duplicate %} <span class="tag is-warning">{{ tr.t("duplicate-tag") }}</span>{% endif %}{% if r.changed %} <span class="tag is-info">{{ tr.t("changed-tag") }}</span>{% endif %}</div></td>
           <td class="books-num">{{ r.total }}</td>
         </tr>
         {% endfor %}

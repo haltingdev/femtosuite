@@ -224,4 +224,5 @@ area-time-pay = Gehalt und Monatsabrechnung
 area-time-roster = Dienstplan
 area-calendar-booking = Buchungsseiten
 area-books-bank = Bankabgleich
+area-books-billing = Belege weiterberechnen
 switched-off-apps = Zur Liste der Apps (für Admins)

@@ -68,11 +68,16 @@ fn the_registry_matches_the_routes() {
     };
     let all: Vec<String> = routes(include_str!("../src/web.rs"), "")
         .chain(routes(include_str!("../src/web_bank.rs"), ""))
+        .chain(routes(include_str!("../src/web_billing.rs"), ""))
+        .chain(routes(include_str!("../src/web_reading.rs"), ""))
+        .chain(routes(include_str!("../src/web_mailbox.rs"), ""))
         .chain(routes(include_str!("../src/api.rs"), "/api/v1"))
         .collect();
-    let found = |route: &str| features::area_of_path("books", route).is_some();
+    let found = |route: &str| features::area_of_path("books", route).map(|a| a.id);
+    let of = |id: &str| all.iter().filter(|r| found(r) == Some(id)).count();
     for route in &all {
-        assert_eq!(found(route), route.contains("/bank"), "{route}");
+        let area = [("/bank", "books.bank"), ("/billing", "books.billing")].into_iter().find(|(path, _)| route.contains(path));
+        assert_eq!(found(route), area.map(|(_, id)| id), "{route}");
     }
-    assert!(all.iter().filter(|r| found(r)).count() >= 10, "{all:?}");
+    assert!(of("books.bank") >= 10 && of("books.billing") == 2, "{all:?}");
 }

@@ -259,9 +259,17 @@ pub async fn suppliers(pool: &SqlitePool, who: &Person) -> Result<Vec<String>, s
 // ---- Writing (inside a `begin_write` transaction, after `get`) ----
 
 /// A row for a file that is about to be stored.
-pub async fn insert(pool: &SqlitePool, who: &Person, name: &str, content_type: &str, currency: &str) -> Result<i64, sqlx::Error> {
-    let sql = "INSERT INTO receipts (file_name, content_type, currency, uploaded_by_id, uploaded_by) VALUES (?, ?, ?, ?, ?)";
+pub async fn insert(
+    pool: &SqlitePool,
+    who: &Person,
+    name: &str,
+    content_type: &str,
+    currency: &str,
+    mail: Option<i64>,
+) -> Result<i64, sqlx::Error> {
+    let sql = "INSERT INTO receipts (file_name, content_type, currency, uploaded_by_id, uploaded_by, source, mail_id) VALUES (?, ?, ?, ?, ?, ?, ?)";
     let q = sqlx::query(sql).bind(name).bind(content_type).bind(currency).bind(who.id).bind(&who.label);
+    let q = q.bind(if mail.is_some() { "mail" } else { "upload" }).bind(mail);
     Ok(q.execute(pool).await?.last_insert_rowid())
 }
 

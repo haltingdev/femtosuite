@@ -137,8 +137,9 @@ fn check_cents(cents: i64) -> Result<(), ValidationError> {
     Ok(())
 }
 
-/// The amounts at one rate as someone typed them, with gaps.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+/// The amounts at one rate as someone typed them, or as they were read
+/// from the file, with gaps.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct TaxEntry {
     pub rate_bp: Option<i64>,
     pub net_cents: Option<i64>,
@@ -340,6 +341,80 @@ pub struct NewHandover {
     pub month: String,
 }
 
+// ---- Reading receipts (ADR 103) ----
+
+/// `POST /receipts/{id}/read`: send the file to the provider the
+/// organisation has set up.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema)]
+pub struct ReadReceipt {
+    /// The person knows that the file goes to this host and agrees. Only
+    /// needed the first time, and again when the host changes.
+    #[serde(default)]
+    pub agree_to_host: Option<String>,
+}
+
+/// What a model read from a photo or a PDF. Nothing of it is on the
+/// receipt until a person saves it. There is no receipt number: models confuse it with the
+/// other numbers on a till receipt.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct ReadSuggestion {
+    pub supplier: String,
+    pub receipt_date: Option<String>,
+    pub currency: String,
+    pub total_cents: Option<i64>,
+    /// A rate that doesn't fit its amounts is left out.
+    pub taxes: Vec<TaxEntry>,
+    /// Where it was read.
+    pub host: String,
+    /// How many pages were read, and how many the file has.
+    pub pages_read: usize,
+    pub pages_total: usize,
+}
+
+// ---- Billing on (ADR 102) ----
+
+/// The text of an invoice line.
+pub const MAX_BILL_TEXT: usize = 500;
+
+/// `POST /billing/{receipt_id}`: a checked receipt becomes a line of an
+/// open invoice draft in tiny-orders (`invoice_id`), or of a new one for a
+/// company or contact of tiny-crm.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(default)]
+pub struct BillOn {
+    pub invoice_id: Option<i64>,
+    pub crm_company_id: Option<i64>,
+    pub crm_contact_id: Option<i64>,
+    /// What the customer reads. Empty: supplier, number and date.
+    pub text: String,
+}
+
+impl BillOn {
+    pub fn validate(&self) -> Result<(), ValidationError> {
+        if self.invoice_id.is_none() && self.crm_company_id.is_none() && self.crm_contact_id.is_none() {
+            return Err(ValidationError::new("billing-target-required"));
+        }
+        if self.text.trim().chars().count() > MAX_BILL_TEXT {
+            return Err(ValidationError::new("text-too-long").arg("max", MAX_BILL_TEXT.to_string()));
+        }
+        Ok(())
+    }
+}
+
+/// The invoice a receipt is billed on. `GET /billing/{receipt_id}`
+/// answers it, or `null`.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct BilledOn {
+    /// A tiny-orders id.
+    pub invoice_id: i64,
+    /// `None` for a draft.
+    pub number: Option<String>,
+    pub status: String,
+    /// The line's amount as it is now.
+    pub net_cents: i64,
+    pub currency: String,
+}
+
 // ---- Bank (ADR 98) ----
 
 /// Transactions in one statement.
@@ -448,8 +523,8 @@ pub struct BankMatch {
 pub struct BankSuggestion {
     /// The text names the receipt and the amount is what is open on it.
     pub sure: bool,
-    /// `number_and_amount`, `number_only`, `amount_and_supplier`,
-    /// `other_currency` or `by_hand`.
+    /// `number_and_amount`, `number_only`, `one_of_several`,
+    /// `amount_and_supplier`, `other_currency` or `by_hand`.
     pub reason: String,
     /// Send this to `/bank/transactions/{id}/matches` to confirm.
     pub confirm: MatchTransaction,

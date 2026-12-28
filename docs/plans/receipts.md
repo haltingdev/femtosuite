@@ -1,16 +1,16 @@
 ---
 title: "Receipts, in a bookkeeping app of their own (tiny-books)"
-status: in-progress
+status: done
 created: 2026-12-27
 started: 2026-12-27
-done:
-adrs: [85, 86, 87, 88, 98]
+done: 2026-12-28
+adrs: [85, 86, 87, 88, 98, 102, 103, 104]
 notes: >-
   Decided with the user on 2026-12-27: R1 (a new app, tiny-books, instead
   of tiny-orders), R2, R4, R12's place after the bank step, R14, R15 and
   R16. R3, R5 to R11 and R13 were built as proposed in step 1, R15 in
   step 2; the rest are still proposals. The model test on real receipts
-  has not been run; only step 5 depends on it.
+  was run on 2026-12-28.
 ---
 
 # Plan: receipts (Belege)
@@ -33,8 +33,11 @@ paying suppliers.
 - Step 1 is built (ADR 85, 86): tiny-books with receipts typed in and
   checked by hand. Step 2 is built (ADR 87, 88): e-invoices are read,
   months handed over, and the tax adviser can read. Step 4 is built
-  (ADR 98): outgoing payments find their receipts. What follows
-  describes the time before all three.
+  (ADR 98): outgoing payments find their receipts. Step 3 is built
+  (ADR 102): receipts go on customers' invoices. Step 5 is built
+  (ADR 103): a model reads photos and plain PDFs if the organisation wants
+  that. Step 6 is built (ADR 104): a mailbox brings receipts in. What
+  follows describes the time before all six.
 - tiny-orders holds the money coming in: invoices, credit notes,
   payments, tax cases, seller details. It is about 14,000 lines of Rust.
 - **The bank import is in tiny-orders** and drops outgoing transactions
@@ -112,7 +115,7 @@ list, without tax figures or DATEV, A would be the cheaper answer.
    one receipt in the inbox.
 2. **Phone**: the same page with the camera as a source. Whether iPhones
    hand over JPEG or HEIC here has to be tried on a device.
-3. **Mail** (step 6): a mailbox for receipts, polled with
+3. **Mail** (ADR 104): a mailbox for receipts, polled with
    `tiny-mail-core`. Each usable attachment becomes a receipt with its
    sender shown. Anyone can write to that address, so size and number
    are limited and nothing from it is ever checked automatically.
@@ -129,9 +132,10 @@ fails, the receipt is removed again.
   for bank statements.
 - **The XML wins** over what the PDF shows, and the page says that the
   values come from the e-invoice.
-- **Photos and plain PDFs** are typed in until step 5. Then a model
-  suggests supplier, number, date and amounts. Suggested fields are
-  marked until a person confirms them.
+- **Photos and plain PDFs** can be read by a model, which suggests
+  supplier, date and amounts (ADR 103). Suggested fields are marked until a
+  person saves them. Of a PDF up to 10 pages are read, or as many as the
+  organisation allows.
 
 ## Bank transactions
 
@@ -163,12 +167,15 @@ databases, where today both happen in one transaction.
   draft in tiny-orders, as the signed-in person, who needs
   `orders.invoices.issue`. The customer comes from the project if there
   is one.
-- **Proposed:** the line has the receipt's net amount and the tax of the
+- The line has the receipt's net amount and the tax of the
   invoice, not the tax printed on the receipt. Someone who can't deduct
   the tax bills the gross amount. The amount can be changed on the draft.
 - The line keeps the receipt as its source, like billed hours (ADR 56). A
   receipt is billed once. Removing the line or deleting the draft gives
   it back.
+- Built as described on 2026-12-28 (ADR 102). Only tiny-orders knows what
+  is billed; tiny-books asks. The tax adviser's answer (open question 4)
+  is still missing, and the page says so.
 - Costs paid in the customer's name (durchlaufende Posten) are treated
   differently and are left out until the tax adviser has answered.
 
@@ -191,7 +198,8 @@ lists it again.
 - `receipts`: state, supplier, supplier's VAT ID, number, receipt date,
   service period, currency, totals, euro total, tax case, category,
   project, source (upload, mail), file id and hash, who handed it in, who
-  checked it and when, and the invoice it was billed on.
+  checked it and when. Not the invoice it was billed on: that is asked
+  from tiny-orders (ADR 102).
 - `receipt_taxes`: receipt, rate, net, tax.
 - `receipt_payments`: receipt, date, amount, bank transaction if any.
 - `bank_transactions`: outgoing ones, with fingerprint and `set_aside_at`.
@@ -211,16 +219,34 @@ Credit notes from suppliers are receipts with negative amounts.
    adviser. Tested with what tiny-orders writes and with UBL samples of
    our own; the public XRechnung samples and invoices of real suppliers
    have not been tried.
-3. **Billing on:** the line source in tiny-orders, giving receipts back.
+3. **Done (2026-12-28, ADR 102). Billing on:** the line source in
+   tiny-orders, giving receipts back, its own switch.
 4. **Done (2026-12-27, ADR 98). Bank:** tiny-orders passes outgoing
    transactions on; suggestions, confirmation and "paid, but no
    receipt". Amends ADR 63. Tested with statements of our own; a real
    one has not been tried.
-5. **Reading photos:** the model test first (30 to 50 real receipts,
-   creased and faded ones too, comparing correct fields and price), then
-   the integration. Candidates are in the backlog.
-6. **Receipts by mail:** attachments in `tiny-mail-core`, the mailbox.
-7. UI review of the new pages, including a phone.
+5. **Done (2026-12-28, ADR 103). Reading photos and PDFs:** the integration
+   `receipt_reading`, off by default, with the organisation's own key,
+   Mistral or any provider with OpenAI's interface, agreement before the
+   first receipt and limits in pages per month and person. Built after a model test,
+   whose tool is in
+   [scripts/receipt-spike](../../scripts/receipt-spike/README.md),
+   candidates are in its `models.json`.
+
+   Result, 2026-12-28: `mistral-ocr-latest` on 33 till receipts
+   from five shops, ten of them sideways, ten creased. Supplier, total
+   and currency right on all; the date missing once; one tax rate wrong
+   (11 instead of 19 %), which comparing the rate with net and tax finds.
+   The receipt number is right on 17 and wrong on 11, mostly because the
+   card terminal's number was taken. About 4 seconds and half a cent
+   each. Not tested: other shops, restaurants, fuel, foreign currency,
+   and the other candidates.
+6. **Done (2026-12-28, ADR 104). Receipts by mail:** attachments in
+   `tiny-mail-core`, one mailbox with a password, its page under Settings.
+   Tested with a fake mail server; a real mailbox has not been tried.
+7. **Done (2026-12-28). UI review** of all pages with unslop and
+   impeccable, at desktop and phone size
+   ([ui-review.md](../ui-review.md)). A real phone has not been tried.
 
 Usable after step 2. The first version is steps 1 to 4 with their UI
 review. Tax figures and DATEV get their own plans afterwards; they need a
@@ -250,8 +276,9 @@ only per invoice.
    yes, until set aside (R16).
 3. **The name.** `tiny-books` in code; "Bookkeeping" / "Buchhaltung" in
    the interface.
-4. **For the tax adviser.** Before step 3: how costs billed on are taxed,
-   and what counts as paid in the customer's name. Before we advertise
+4. **For the tax adviser.** Step 3 was built without the answer: how
+   costs billed on are taxed, and what counts as paid in the customer's
+   name. Before we advertise
    any of it: whether a photo may replace the paper, how long originals
    must be kept, whether history and locking are enough for GoBD, the
    purchase tax cases, and which columns the handover list needs.

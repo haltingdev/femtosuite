@@ -560,6 +560,14 @@ billing-time-off = tiny-time ist ausgeschaltet, daher lassen sich Stunden weder 
 billing-project-hidden = Dieses Projekt gibt es nicht, oder du darfst es nicht sehen.
 billing-entries-fixed = Positionen können keine anderen Zeiteinträge aufnehmen; rechne sie in einem neuen Lauf ab.
 
+# Receipts billed on (ADR 102)
+receipt-already-billed = Dieser Beleg ist schon auf der Rechnung { $number } abgerechnet.
+receipt-other-currency = Diese Rechnung ist in { $currency }, der Beleg braucht aber einen Entwurf in seiner eigenen Währung.
+receipt-line-invalid = Ein Beleg braucht einen Betrag ungleich null und eine Rechnung, keine Gutschrift.
+receipt-line-text = Der Text der Position fehlt oder ist länger als { $max } Zeichen.
+receipt-lines-fixed = Positionen können keine anderen Belege aufnehmen. Berechne sie in Tiny Books weiter.
+line-receipt-view = Beleg ansehen
+
 # Zahlungserinnerungen und Mahnungen (Plan reminders-recurring.md, R1, R2)
 reminders-title = Mahnungen
 reminders-action = Mahnungen

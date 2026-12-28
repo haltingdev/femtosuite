@@ -255,11 +255,13 @@ pub fn time_entries(lines: impl IntoIterator<Item = (String, Vec<i64>)>) -> Hash
 
 /// Before a draft is saved (B27): its lines may drop time entries, which
 /// go back to tiny-time, but not take new ones (only a run marks them).
+/// The same goes for receipts, which are free once their line is gone.
 pub async fn before_save(state: &AppState, invoice: &Invoice, draft: &InvoiceDraft) -> Outcome<()> {
     if invoice.is_credit_note() {
         return Ok(());
     }
     let stored = db::invoice_lines(&state.pool, invoice.id).await?;
+    crate::receipt_lines::before_save(&stored, draft)?;
     let old = time_entries(stored.iter().map(|l| (l.source_kind.clone(), parse_ids(&l.source_ids))));
     let new = time_entries(draft.lines.iter().map(|l| (l.source_kind.clone(), l.source_ids.clone())));
     if !new.is_subset(&old) {

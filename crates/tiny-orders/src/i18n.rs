@@ -71,6 +71,8 @@ mod tests {
         "service-period-invalid",
         "note-too-long",
         "lines-too-many",
+        "receipt-line-invalid",
+        "receipt-line-text",
         "invoice-recipient-required",
         "invoice-lines-required",
         "invoice-service-period-required",

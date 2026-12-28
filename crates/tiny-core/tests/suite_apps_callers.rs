@@ -9,6 +9,7 @@ use std::path::{Path, PathBuf};
 const FULL_LIST: &[(&str, &str)] = &[
     ("tiny-auth/src/web.rs", "names the apps of the capabilities a group has; one that is off is marked"),
     ("tiny-auth/src/service.rs", "where a sign-in may lead back to"),
+    ("tiny-books/src/web_reading.rs", "the address of tiny-auth"),
     ("tiny-calendar/src/lib.rs", "its own address; `suite` asks only apps that are on"),
     ("tiny-calendar/src/reminders.rs", "its own address"),
     ("tiny-core/src/availability.rs", "finds out whether an address belongs to an app that is off"),

@@ -1,0 +1,9 @@
+[project]
+name = "receipt-spike"
+version = "0.1.0"
+description = "Compare models that read photos of receipts (docs/plans/receipts.md, step 5)"
+requires-python = ">=3.11"
+dependencies = ["pillow", "pillow-heif", "pypdfium2"]
+
+[tool.uv]
+package = false

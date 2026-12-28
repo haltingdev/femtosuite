@@ -16,10 +16,14 @@ pub const BREVO: &str = "brevo";
 pub const GOOGLE_CALENDAR: &str = "google_calendar";
 pub const MICROSOFT_CALENDAR: &str = "microsoft_calendar";
 
+/// Photos and PDFs of receipts are read by a provider's model, with the org's own
+/// key. Set up in tiny-books.
+pub const RECEIPT_READING: &str = "receipt_reading";
+
 /// Every integration, in the order the overview lists them. Its texts
 /// are `integration-name-<id>` and `integration-about-<id>` in
 /// tiny-auth's messages.
-pub const INTEGRATIONS: &[&str] = &[MEETING_LINKS, BREVO, GOOGLE_CALENDAR, MICROSOFT_CALENDAR];
+pub const INTEGRATIONS: &[&str] = &[MEETING_LINKS, BREVO, GOOGLE_CALENDAR, MICROSOFT_CALENDAR, RECEIPT_READING];
 
 /// Where an integration that needs more than the switch is set up:
 /// `(integration id, app id, path)`. The overview links it once the
@@ -28,6 +32,7 @@ pub const SETUP_PAGES: &[(&str, &str, &str)] = &[
     (BREVO, "crm", "/settings/brevo"),
     (GOOGLE_CALENDAR, "calendar", "/settings/google"),
     (MICROSOFT_CALENDAR, "calendar", "/settings/microsoft"),
+    (RECEIPT_READING, "books", "/settings/reading"),
 ];
 
 /// Whether `id` is a known integration.

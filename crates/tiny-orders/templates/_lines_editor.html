@@ -17,6 +17,7 @@
           {% if row.needs_reason %}<input class="input is-small mt-1" name="l{{ row.index }}_reason" value="{{ row.reason }}" placeholder="{{ tr.t("invoice-reason-placeholder") }}" aria-label="{{ tr.t("field-exemption-reason") }}">{% else %}<input type="hidden" name="l{{ row.index }}_reason" value="{{ row.reason }}">{% endif %}
           <input type="hidden" name="l{{ row.index }}_source_kind" value="{{ row.source_kind }}">
           <input type="hidden" name="l{{ row.index }}_source_ids" value="{{ row.source_ids }}">
+          {% if !row.receipt_url.is_empty() %}<a class="is-size-7" href="{{ row.receipt_url }}">{{ tr.t("line-receipt-view") }}</a>{% endif %}
         </td>
         <td><input class="input is-small invoice-num" name="l{{ row.index }}_quantity" value="{{ row.quantity }}" inputmode="decimal" aria-label="{{ tr.t("table-qty") }}"></td>
         <td><div class="select is-small"><select name="l{{ row.index }}_unit" aria-label="{{ tr.t("table-unit") }}">

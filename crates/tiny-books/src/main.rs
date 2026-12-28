@@ -6,6 +6,17 @@
 //!   TINY_FILES_URL     tiny-files, which keeps the originals
 //!                                        (default: http://127.0.0.1:3006)
 //!   TINY_PROJECTS_URL  tiny-projects     (default: http://127.0.0.1:3001)
+//!   TINY_ORDERS_URL    tiny-orders, for billing receipts on
+//!                                        (default: http://127.0.0.1:3002)
+//!   TINY_CRM_URL       tiny-crm, for the customers
+//!                                        (default: http://127.0.0.1:3000)
+//!   TINY_BOOKS_SECRET_KEY  seals the key of the provider that reads receipts
+//!                      and the password of the mailbox they come from
+//!                      (at least 32 characters; required once one of them
+//!                      is stored)
+//!   TINY_MAIL_POLL_SECS  how often that mailbox is read (default: 60)
+//!   TINY_ALLOW_INTERNAL_HOSTS  1: both may be at an address in the
+//!                      server's own network (default: refused)
 //!   RUST_LOG           log filter        (default: info)
 
 #[tokio::main]
@@ -33,7 +44,24 @@ async fn main() -> anyhow::Result<()> {
         0 => {}
         n => tracing::warn!("removed {n} receipt(s) whose file never arrived"),
     }
-    let app = tiny_books::app(tiny_books::AppState::from_env(pool));
+    let reading = match tiny_books::reading::Reading::from_env() {
+        Ok(reading) => reading,
+        Err(msg) => {
+            eprintln!("error: {msg}");
+            std::process::exit(1);
+        }
+    };
+    let state = tiny_books::AppState::from_env(pool).with_reading(reading);
+    if let Err(msg) = tiny_books::reading::startup_check(&state).await {
+        eprintln!("error: {msg}");
+        std::process::exit(1);
+    }
+    if let Err(msg) = tiny_books::mailbox::startup_check(&state).await {
+        eprintln!("error: {msg}");
+        std::process::exit(1);
+    }
+    tiny_books::mailbox::spawn_poller(state.clone());
+    let app = tiny_books::app(state);
 
     let listener = tokio::net::TcpListener::bind(&addr).await?;
     tracing::info!("tiny-books listening on http://{addr}");

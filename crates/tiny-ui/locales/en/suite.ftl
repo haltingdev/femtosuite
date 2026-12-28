@@ -229,4 +229,5 @@ area-time-pay = Pay and monthly statements
 area-time-roster = Shift roster
 area-calendar-booking = Booking pages
 area-books-bank = Bank matching
+area-books-billing = Billing receipts on
 switched-off-apps = To the list of apps (for admins)

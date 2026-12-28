@@ -121,3 +121,6 @@ is then marked done.
 | 98 | [Outgoing payments go to tiny-books and find their receipts there](0098-outgoing-payments-find-their-receipts.md) | accepted |
 | 99 | [Shift rosters: a draft for planners, a published week for the others](0099-shift-rosters.md) | accepted |
 | 100 | [Page intros and empty lists: one look, whole sentences, a way on](0100-page-intros-and-empty-lists.md) | accepted |
+| 102 | [A receipt is billed on as an invoice line, and only that line says so](0102-receipts-billed-on.md) | accepted |
+| 103 | [A model reads receipts only when a person asks, with the organisation's own key and within limits](0103-reading-receipts-with-a-model.md) | accepted |
+| 104 | [One mailbox brings receipts in, and nothing in a mail is trusted](0104-receipts-by-mail.md) | accepted |

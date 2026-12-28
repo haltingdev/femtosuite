@@ -475,3 +475,25 @@ The suite's dates have no box and no colour, only an icon, so that they stay beh
 | "You create one on the Invoices page", on that page | invoices without order sources | says which button to use |
 | A hint stuck to the panel head | approvals | room above it |
 | A double gap between hint and empty text | ticket categories, handover, files | one gap |
+
+## Ninth unslop and impeccable review: tiny-books (2026-12-28)
+
+All pages of tiny-books, in German with made-up receipts, payments and mails: the list in its three states and without a hit, receipts from a photo, a PDF, a ZUGFeRD PDF and an XRechnung, before and after checking, handover and billing on, a possible duplicate, one that came by mail, the bank pages, the handover and the settings with reading and mailbox; also as a member who only sees their own receipts and as a tax adviser. `impeccable detect` (4.13.20) ran on 30 pages at 1280x800 and 390x844. After the fixes only the kept *hard-offset-shadow* (ADR 31) is left. unslop's signs were checked by hand.
+
+| Finding | Where | Found by | Fix |
+| --- | --- | --- | --- |
+| Fields wider than their column, cut off at the panel's edge | "Period, VAT ID and note" on a receipt, and the invitation form in tiny-calendar | hand | what is inside `<details>` gets the page's `border-box`, for all apps |
+| A supplier with one very long word pushed the totals out of the list | list at 1200 px | hand | long words are hyphenated |
+| "but 595.00 is to be paid there", for a payment of exactly 595.00 | bank, when a payment's text fits two receipts | hand | a reason of its own, `one_of_several` in the REST API |
+| Two states of one receipt at opposite ends of the line | list and handover on a phone | hand | they stand together |
+| The last amount of the tax table cut off | receipt on a phone | hand | smaller gaps and type |
+| The preview filled the screen before the first field | receipt on a phone | hand | about half the screen |
+| What belongs to a ticked payment started left of it | bank on a phone | hand | in line with the payment's text |
+| An amount apart from its currency | choosing a receipt for a payment, on a phone | hand | they stay on one line |
+| The same note twice | e-invoice of a small business | hand | shown once |
+| Four links back in three styles | bank, billing on, reading, mailbox | hand | the suite's grey link with an arrow |
+| Lines of 86 to 89 characters | bank, handover, settings | detector | 60ch |
+| A box inside the panel | what is still open on a receipt | detector | a rule above it |
+| Tight lines, single words on a last line | "paid on the spot", duplicates | detector | line height 1.4, `text-wrap: pretty` |
+
+Kept: the row of fields per category in the settings, each with its own button, because each row is saved by itself; and the dashed frame of fields a model has read, which a sentence above the form explains, so it doesn't depend on colour. Not checked: a real phone, where browsers show a PDF inside a page only in part or not at all; "Open in a new tab" is there for that.

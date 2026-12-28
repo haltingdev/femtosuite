@@ -23,7 +23,10 @@ pub struct ParsedMail {
     pub subject: String,
     /// The plain-text body (from text/plain, else converted from HTML).
     pub text: String,
+    /// How many there are; [`crate::files::files`] has their content.
     pub attachments: usize,
+    /// The `Date` header in seconds since 1970, as the sender wrote it.
+    pub sent_at: Option<i64>,
     /// The first calendar part (`text/calendar`), such as an invitation or
     /// an answer to one. An event of someone outside, so data to check.
     pub calendar: Option<String>,
@@ -103,6 +106,7 @@ pub fn parse(raw: &[u8]) -> Option<ParsedMail> {
         subject: root.subject().unwrap_or("").trim().to_string(),
         text,
         attachments,
+        sent_at: root.date().map(|d| d.to_timestamp()),
         calendar,
         forwarded_from,
         headers,

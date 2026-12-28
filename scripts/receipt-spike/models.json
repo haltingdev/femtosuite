@@ -1,0 +1,37 @@
+{
+  "mistral-ocr": {
+    "kind": "mistral_ocr",
+    "url": "https://api.mistral.ai/v1/ocr",
+    "model": "mistral-ocr-latest",
+    "key": "MISTRAL_API_KEY",
+    "currency": "USD",
+    "per_1000_pages": 5.0
+  },
+  "infomaniak-mistral-small": {
+    "kind": "chat",
+    "url": "https://api.infomaniak.com/2/ai/{INFOMANIAK_AI_PRODUCT}/openai/v1/chat/completions",
+    "model": "mistralai/Mistral-Small-4-119B-2603",
+    "key": "INFOMANIAK_AI_TOKEN",
+    "currency": "CHF",
+    "per_million_in": 0.2,
+    "per_million_out": 0.75
+  },
+  "infomaniak-ministral": {
+    "kind": "chat",
+    "url": "https://api.infomaniak.com/2/ai/{INFOMANIAK_AI_PRODUCT}/openai/v1/chat/completions",
+    "model": "mistralai/Ministral-3-14B-Instruct-2512",
+    "key": "INFOMANIAK_AI_TOKEN",
+    "currency": "CHF",
+    "per_million_in": 0.3,
+    "per_million_out": 0.4
+  },
+  "infomaniak-qwen": {
+    "kind": "chat",
+    "url": "https://api.infomaniak.com/2/ai/{INFOMANIAK_AI_PRODUCT}/openai/v1/chat/completions",
+    "model": "Qwen/Qwen3.8-27B-FP8",
+    "key": "INFOMANIAK_AI_TOKEN",
+    "currency": "CHF",
+    "per_million_in": 0.4,
+    "per_million_out": 3.0
+  }
+}

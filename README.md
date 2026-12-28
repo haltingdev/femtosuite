@@ -362,10 +362,10 @@ See [Auth](#auth-tiny-auth) below.
 |-----------------|--------|--------------------------|-----------------------------|
 | `TINY_DB`       | all    | `sqlite:<app>.db`        | SQLite database URL         |
 | `TINY_ADDR`     | all    | `127.0.0.1:<port>`       | Bind address                |
-| `TINY_CRM_URL`  | tiny-projects, tiny-orders, tiny-mail, clients | `http://127.0.0.1:3000` | tiny-crm REST API base URL |
-| `TINY_PROJECTS_URL` | tiny-crm, clients | `http://127.0.0.1:3001` | tiny-projects REST API base URL |
+| `TINY_CRM_URL`  | tiny-projects, tiny-orders, tiny-mail, tiny-books, clients | `http://127.0.0.1:3000` | tiny-crm REST API base URL |
+| `TINY_PROJECTS_URL` | tiny-crm, tiny-books, clients | `http://127.0.0.1:3001` | tiny-projects REST API base URL |
 | `TINY_BOOKS_URL` | tiny-orders, clients | `http://127.0.0.1:3009` | tiny-books REST API base URL; the bank import passes outgoing payments on to it |
-| `TINY_ORDERS_URL` | tiny-crm, tiny-time, clients | `http://127.0.0.1:3002` | tiny-orders REST API base URL |
+| `TINY_ORDERS_URL` | tiny-crm, tiny-time, tiny-books, clients | `http://127.0.0.1:3002` | tiny-orders REST API base URL |
 | `TINY_WIKI_URL` | all apps (search, "In the wiki"), clients | `http://127.0.0.1:3005` | tiny-wiki REST API base URL |
 | `TINY_<APP>_PUBLIC_URL` | all | *(= `TINY_<APP>_URL`)* | Browser-facing URL for app-picker links (set in docker-compose.yml; ADR 14) |
 | `TINY_AUTH_URL` | all apps | *(unset — binary refuses to start unless TINY_DEV=1)* | tiny-auth base URL; setting it enforces auth (ADR 17/21) |
@@ -387,13 +387,14 @@ See [Auth](#auth-tiny-auth) below.
 | `TINY_SWITCHED_OFF` | tiny-auth | *(empty)* | Apps and areas a new organisation starts without, separated by commas, such as `wiki,books,crm.deals,crm.tickets` (ADR 97; the ids are in `tiny_core::features`). Read at a start only while there is no account yet; from then on admins decide under Admin → Apps |
 | `TINY_CRM_SECRET_KEY` | tiny-crm | *(unset — mailbox secrets can't be saved)* | At least 32 characters (`openssl rand -hex 32`). Encrypts mailbox passwords and OAuth tokens at rest; required, and checked at startup, once any mailbox has a stored secret. Back it up separately (ADR 24, 32) |
 | `TINY_CALENDAR_SECRET_KEY` | tiny-calendar | *(unset — calendars kept elsewhere can't be connected)* | At least 32 characters (`openssl rand -hex 32`). Encrypts the addresses of other calendars and the sign-ins with Google and Microsoft; required, and checked at startup, once one is stored. Back it up separately (ADR 95) |
+| `TINY_BOOKS_SECRET_KEY` | tiny-books | *(unset — receipts can't be read by a model or fetched by mail)* | At least 32 characters (`openssl rand -hex 32`). Encrypts the API key of the provider that reads receipts and the password of the mailbox they come from; required, and checked at startup, once one is stored. Back it up separately (ADR 103, 104) |
 | `TINY_MAIL_PROVISIONER_URL`, `TINY_MAIL_PROVISIONER_TOKEN` | tiny-mail | *(unset — no email addresses in the suite)* | The service that creates email addresses, and the org's token for it (ADR 82). Both or neither; `https://`, or `http://` to a local host |
 | `TINY_MAIL_DIR` | tiny-crm | `mail` | Where raw mails (`.eml`) were stored before they moved into the database; only read, to import them (ADR 65); `/data/mail` in compose |
-| `TINY_MAIL_POLL_SECS` | tiny-crm | `60` | How often enabled mailboxes are fetched over IMAP (minimum 5) |
+| `TINY_MAIL_POLL_SECS` | tiny-crm, tiny-books | `60` | How often enabled mailboxes are fetched over IMAP (minimum 5) |
 | `TINY_MAIL_DAILY_MAX_MAILS` | tiny-crm | `5000` | Most mails a mailbox stores in a day (UTC); at the limit the fetch pauses until the next day and the rest stays on the server. `0`: no limit (ADR 75) |
 | `TINY_MAIL_DAILY_MAX_BYTES` | tiny-crm | `1073741824` | The same in bytes (1 GiB) |
 | `TINY_MAIL_AUTHSERV_ID` | tiny-crm | *(unset)* | The receiving mail server whose `Authentication-Results` header (`dmarc=pass`) gives mail from a team member's address staff rights: `mx.example.com` for all mailboxes, `support@example.com=mx.example.com` for one, comma-separated. Mailboxes signed in with Google or Microsoft need none. Unset: no staff rights by mail for other mailboxes (ADR 76) |
-| `TINY_ALLOW_INTERNAL_HOSTS` | tiny-crm, tiny-orders, tiny-calendar | `0` | `1` lets mailboxes, order sources and calendars kept elsewhere use addresses inside the server's own network (loopback, private ranges). The local compose stack sets it (ADR 76) |
+| `TINY_ALLOW_INTERNAL_HOSTS` | tiny-crm, tiny-orders, tiny-calendar, tiny-books | `0` | `1` lets mailboxes, order sources, calendars kept elsewhere and the provider that reads receipts use addresses inside the server's own network (loopback, private ranges). The local compose stack sets it (ADR 76) |
 | `TINY_MCP_ALLOWED_HOSTS` | all with MCP | *(unset)* | Further host names, comma-separated, under which an app's `/mcp` answers. The hosts of the app's `TINY_<ID>_URL` and `TINY_<ID>_PUBLIC_URL` and the loopback names are always allowed (ADR 75) |
 | `TINY_CRM_PUBLIC_URL` | tiny-crm | `http://127.0.0.1:3000` | Also the base of the OAuth redirect URI `…/mailboxes/oauth/callback` registered in the org's Google or Microsoft app ([setup guide](docs/guides/mailbox-oauth.md)) |
 | `TINY_PSEUDO_LOCALE` | all | *(unset)* | `=1` together with `TINY_DEV=1`: wrap every UI message in `[!! … !!]` to spot untranslated text (ADR 30) |
@@ -972,6 +973,20 @@ nothing, except for the tax adviser below.
   person confirms, and what is left is the list "paid, but no receipt".
   Payments that need none are taken off it, which clears their payee and
   text. Only people who manage receipts see any of this.
+- **Billing on** (ADR 102): a checked receipt becomes a line of an open
+  invoice draft in tiny-orders, or of a new one, for people who hold
+  `orders.invoices.issue`. Only that line says that it is billed, so it is
+  free again when the line or the draft goes.
+- **Reading photos and plain PDFs** (ADR 103): off until an admin switches on the
+  integration and someone enters the organisation's own key for Mistral or
+  another provider under Settings. A receipt goes out only when a person asks
+  for it, as pictures of its pages, within a limit of pages per month and per
+  person and day. Of a long PDF the first pages and the last are read. What was read
+  fills the form as a suggestion, without the receipt number.
+- **By mail** (ADR 104): one IMAP mailbox, entered under Settings. Every PDF,
+  e-invoice and photo that arrives there becomes a receipt in the inbox, seen
+  only by people who manage receipts, up to 200 a day. Mails stay in the
+  mailbox.
 - Payments, a category, a tiny-projects project, and for a foreign
   currency the amount that left the account can be added. The history
   only grows.
@@ -993,8 +1008,10 @@ see is a 404.
 | GET    | `/api/v1/receipts/{id}/einvoice` | What the e-invoice says; 404 without one |
 | GET    | `/api/v1/receipts/{id}/events` | The history |
 | GET/POST | `/api/v1/categories` | Categories / add one; `PUT /api/v1/categories/{id}` renames or retires it |
+| POST   | `/api/v1/receipts/{id}/read` | Send its pages as pictures to the provider that is set up and return its suggestion (ADR 103): `{"agree_to_host": "api.mistral.ai"}` the first time; nothing changes on the receipt |
 | GET/POST | `/api/v1/handovers` | Months handed over / hand one over: `{"month": "2027-03"}`; needs `books.receipts.manage` |
 | GET    | `/api/v1/handovers/{id}/zip` | Its ZIP, in the language of `Accept-Language` |
+| GET/POST | `/api/v1/billing/{receipt_id}` | The invoice it is billed on, or `null` / bill it on: `{"invoice_id"}`, `{"crm_company_id"}` or `{"crm_contact_id"}`, and `text`; 409 when it is billed already |
 | POST   | `/api/v1/bank/statements` | Outgoing payments of one statement: `{"account", "entries", "take_similar"}`; importing twice adds nothing. This and everything below `/bank` needs `books.receipts.manage` |
 | GET    | `/api/v1/bank/transactions` | `?view=open\|matched\|set_aside&limit=`, with a suggestion for open ones |
 | POST/DELETE | `/api/v1/bank/transactions/{id}/matches` | Match with receipts: `{"receipts": [{"receipt_id", "bank_cents"}], "payments": []}` / undo |
@@ -1145,6 +1162,8 @@ Admins have all of them and grant them to groups in tiny-auth. tiny-orders is cl
 | POST   | `/api/v1/sources/{id}/ingest` | **Push ingest** — external systems write orders here with the source's ingest token (bypasses session auth, ADR 18) |
 | GET/POST | `/api/v1/invoices` | List / create a draft: from an order (`order_id`, at most one invoice per order) or for a CRM recipient (`crm_company_id`, `crm_contact_id`) |
 | GET/PUT/DELETE | `/api/v1/invoices/{id}` | Read with lines and tax groups / replace a draft's header and lines (`InvoiceDraft`) / delete a draft |
+| POST   | `/api/v1/receipt-lines` | Bill a receipt of tiny-books on (ADR 102): `{receipt_id, text, net_cents, currency}` with `invoice_id`, `crm_company_id` or `crm_contact_id`; needs `orders.invoices.issue` |
+| GET    | `/api/v1/receipt-lines/{receipt_id}` | The invoice a receipt is billed on, or `null` |
 | POST   | `/api/v1/invoices/{id}/issue` | Issue a draft: checks, number, issue date, snapshot, `sent` |
 | PUT    | `/api/v1/invoices/{id}/status` | `{status}`: `paid` or `cancelled` |
 | GET/POST | `/api/v1/quotes` | List quotes (`?status=draft\|open\|expired\|accepted\|declined\|replaced&crm_deal_id=`) / start a draft (ADR 64) |
@@ -1215,8 +1234,8 @@ stacks.
   and keeps its data. Areas have a switch of their own: `crm.deals`,
   `crm.tickets` (without them no mail is fetched), `orders.sources`,
   `orders.quotes`, `orders.recurring`, `orders.bank`, `time.pay`,
-  `time.roster`, `calendar.booking` and `books.bank`. `TINY_SWITCHED_OFF`
-  is what a new org starts without.
+  `time.roster`, `calendar.booking`, `books.bank` and `books.billing`.
+  `TINY_SWITCHED_OFF` is what a new org starts without.
 - **Invite-only**: the initial admin comes from `TINY_ADMIN_EMAIL`;
   everyone else is invited from the admin page (`/admin` on tiny-auth)
   or `POST /api/v1/admin/invites`, with the role the account gets

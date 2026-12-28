@@ -128,6 +128,11 @@ services:
     <<: *prod-app
     environment:
       <<: *prod-env
+      # The key of the provider that reads receipts and the password of the
+      # mailbox they come from (ADR 103, 104). Keep a copy outside the
+      # backups.
+      TINY_BOOKS_SECRET_KEY: ${TINY_BOOKS_SECRET_KEY:-}
+      TINY_ALLOW_INTERNAL_HOSTS: ${TINY_ALLOW_INTERNAL_HOSTS:-0}
 
   # Development storage only; production uses the bucket above.
   rustfs:

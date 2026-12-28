@@ -15,6 +15,7 @@ mod invoice;
 mod party;
 mod quote;
 mod rates;
+mod receipt_line;
 mod recurring;
 mod types;
 
@@ -24,5 +25,6 @@ pub use invoice::*;
 pub use party::*;
 pub use quote::*;
 pub use rates::*;
+pub use receipt_line::*;
 pub use recurring::*;
 pub use types::*;

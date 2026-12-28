@@ -186,6 +186,21 @@ impl TinyBooksClient {
         self.send_raw(self.http.post(self.url(&format!("/bank/transactions/{id}/take-back")))).await.map(|_| ())
     }
 
+    /// Have a photo or a PDF read; the answer is a suggestion (ADR 103).
+    pub async fn read_receipt(&self, id: i64, input: &ReadReceipt) -> Result<ReadSuggestion, ApiError> {
+        self.send(self.http.post(self.url(&format!("/receipts/{id}/read"))).json(input)).await
+    }
+
+    /// The invoice a receipt is billed on, if it is (ADR 102).
+    pub async fn billed_on(&self, receipt_id: i64) -> Result<Option<BilledOn>, ApiError> {
+        self.send(self.http.get(self.url(&format!("/billing/{receipt_id}")))).await
+    }
+
+    /// Bill a checked receipt on to a customer.
+    pub async fn bill_on(&self, receipt_id: i64, input: &BillOn) -> Result<BilledOn, ApiError> {
+        self.send(self.http.post(self.url(&format!("/billing/{receipt_id}"))).json(input)).await
+    }
+
     pub async fn categories(&self) -> Result<Vec<Category>, ApiError> {
         self.send(self.http.get(self.url("/categories"))).await
     }

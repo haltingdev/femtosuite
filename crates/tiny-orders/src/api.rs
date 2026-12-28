@@ -40,6 +40,9 @@ pub fn router() -> Router<AppState> {
         .route("/invoices/{id}/credit-notes", axum::routing::post(create_credit_note))
         .route("/invoices/{id}/payments", get(list_payments).post(record_payment))
         .route("/invoices/{id}/payments/{payment_id}", axum::routing::delete(delete_payment))
+        // Receipts of tiny-books billed on (ADR 102)
+        .route("/receipt-lines", axum::routing::post(bill_receipt))
+        .route("/receipt-lines/{receipt_id}", get(billed_receipt))
         // Bank matching (plan bank-matching.md)
         .route(
             "/bank/imports",
@@ -303,6 +306,24 @@ async fn send_invoice(
     let by = caller.as_ref().map(|c| c.0.label()).unwrap_or_default();
     let input = input.map(|Json(i)| i).unwrap_or_default();
     Ok(Json(crate::invoices::send(&state, id, &input, &by).await.map_err(AppError::from)?))
+}
+
+// ---- Receipts billed on (ADR 102) ----
+
+async fn bill_receipt(
+    State(state): State<AppState>,
+    caller: crate::CallerExt,
+    Json(input): Json<BillReceipt>,
+) -> AppResult<(StatusCode, Json<BilledReceipt>)> {
+    crate::require_capability(&caller, "orders.invoices.issue")?;
+    let by = caller.as_ref().map(|c| c.0.label()).unwrap_or_default();
+    let billed = crate::receipt_lines::bill(&state, &input, &by).await.map_err(AppError::from)?;
+    Ok((StatusCode::CREATED, Json(billed)))
+}
+
+/// The invoice, or `null`. Open to every member, as invoices are.
+async fn billed_receipt(State(state): State<AppState>, Path(receipt_id): Path<i64>) -> AppResult<Json<Option<BilledReceipt>>> {
+    Ok(Json(crate::receipt_lines::billed(&state.pool, receipt_id).await?))
 }
 
 // ---- Recurring invoices (plan reminders-recurring.md, R3–R5) ----

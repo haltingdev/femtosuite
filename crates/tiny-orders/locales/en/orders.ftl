@@ -560,6 +560,14 @@ billing-time-off = tiny-time is switched off, so hours can't be billed or given 
 billing-project-hidden = this project does not exist or you may not see it
 billing-entries-fixed = lines can't take other time entries; run a new billing for them
 
+# Receipts billed on (ADR 102)
+receipt-already-billed = this receipt is already billed on invoice { $number }
+receipt-other-currency = this invoice is in { $currency }; the receipt needs a draft in its own currency
+receipt-line-invalid = a receipt needs an amount other than zero and an invoice, not a credit note
+receipt-line-text = the text of the line is missing or longer than { $max } characters
+receipt-lines-fixed = lines can't take other receipts; bill them on from tiny-books
+line-receipt-view = View receipt
+
 # Payment reminders (plan reminders-recurring.md, R1, R2)
 reminders-title = Reminders
 reminders-action = Reminders

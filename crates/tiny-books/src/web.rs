@@ -17,7 +17,9 @@ use tiny_core::settings::Settings;
 
 use crate::access::{Person, Reader, ADVISER_GROUP};
 use crate::i18n::{tr, validation_err};
-use crate::{api, db, einvoice, handover, service, AppState};
+use crate::web_billing::{billed_view, BilledView};
+use crate::web_reading::ReadPanel;
+use crate::{api, billing, db, einvoice, handover, reading, service, AppState};
 
 pub fn router() -> Router<AppState> {
     Router::new()
@@ -31,6 +33,9 @@ pub fn router() -> Router<AppState> {
         .route("/receipts/{id}/payments", post(add_payment))
         .route("/receipts/{id}/payments/{payment}/delete", post(remove_payment))
         .merge(crate::web_bank::router())
+        .merge(crate::web_billing::router())
+        .merge(crate::web_reading::router())
+        .merge(crate::web_mailbox::router())
         .route("/handovers", get(handovers).post(create_handover))
         .route("/handovers/{id}/zip", get(zip))
         .route("/settings", get(settings))
@@ -152,6 +157,8 @@ struct HomeTemplate {
     notice: String,
     errors: Vec<String>,
     max_mb: String,
+    /// That receipts can be sent by mail too; empty: they can't.
+    by_mail: String,
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -281,6 +288,10 @@ async fn render_home(state: &AppState, who: &Person, headers: &HeaderMap, q: Hom
         notice,
         errors,
         max_mb: (MAX_FILE_BYTES / 1_000_000).to_string(),
+        by_mail: match crate::mailbox::mailbox(&state.pool).await?.filter(|m| m.enabled && who.manages) {
+            Some(m) => tr.t_var("upload-by-mail", "address", m.address),
+            None => String::new(),
+        },
         tr,
     })
 }
@@ -336,6 +347,18 @@ struct RateFields {
     net: String,
     tax: String,
     gross: String,
+}
+
+impl RateFields {
+    /// As it was read from the file, with its gaps.
+    fn read(t: &TaxEntry, locale: Locale) -> Self {
+        Self {
+            rate: t.rate_bp.map(|r| local(&rate_text(r), locale)).unwrap_or_default(),
+            net: field_text(t.net_cents, locale),
+            tax: field_text(t.tax_cents, locale),
+            gross: field_text(t.gross_cents, locale),
+        }
+    }
 }
 
 /// The form's fields as text, so that what someone typed comes back with
@@ -539,7 +562,11 @@ fn invoice_view(tr: &Tr, fmt: &Fmt, i: EInvoice) -> InvoiceView {
     };
     let line = |l: &ELine| ELineView { text: l.text.clone(), quantity: local(&l.quantity, locale), net: amount(l.net_cents) };
     let mut notes: Vec<String> = i.taxes.iter().map(|t| t.reason.clone()).filter(|r| !r.is_empty()).collect();
-    notes.extend(i.notes.iter().cloned());
+    for n in &i.notes {
+        if !notes.contains(n) {
+            notes.push(n.clone());
+        }
+    }
     InvoiceView {
         credit_note: i.credit_note,
         facts: facts.into_iter().filter(|(_, v)| !v.is_empty()).map(|(label, value)| Fact { label, value }).collect(),
@@ -593,6 +620,11 @@ struct ReceiptTemplate {
     can_delete: bool,
     can_pay: bool,
     fields: Fields,
+    /// Reading the file, or what to do about it (ADR 103).
+    read_panel: Option<ReadPanel>,
+    /// That fields were filled from the file, and which.
+    read_note: String,
+    from_file: Vec<&'static str>,
     suppliers: Vec<String>,
     home_currency: String,
     tax_cases: Vec<Choice>,
@@ -606,7 +638,27 @@ struct ReceiptTemplate {
     payment_class: &'static str,
     /// The form for another payment.
     payment: PaymentForm,
+    /// The invoice it is billed on (ADR 102).
+    billed: Option<BilledView>,
+    /// tiny-orders can't say whether it is billed.
+    billing_unknown: bool,
+    can_bill: bool,
     events: Vec<EventView>,
+}
+
+impl ReceiptTemplate {
+    /// Whether a field was filled from the file.
+    fn is_read(&self, field: &str) -> bool {
+        self.from_file.contains(&field)
+    }
+
+    fn mark(&self, field: &str) -> &'static str {
+        if self.is_read(field) {
+            " is-suggested"
+        } else {
+            ""
+        }
+    }
 }
 
 /// The projects this person sees, by name; `None` when tiny-projects
@@ -655,7 +707,7 @@ fn change_text(tr: &Tr, fmt: &Fmt, currency: &str, c: &Change) -> String {
 }
 
 #[derive(Default)]
-struct Shown {
+pub(crate) struct Shown {
     /// What was typed, when it couldn't be saved.
     fields: Option<Fields>,
     /// The same for a payment.
@@ -667,12 +719,31 @@ struct Shown {
 async fn render_receipt(state: &AppState, who: &Person, headers: &HeaderMap, id: i64, shown: Shown) -> AppResult<ReceiptTemplate> {
     let (tr, fmt) = (tr(headers), Fmt::from_headers(headers));
     let locale = tr.locale();
-    let r = service::get(state, who, id).await?;
+    let mut r = service::get(state, who, id).await?;
     let can_edit = service::may_edit(who, &r);
+    let name = title(&r);
+    // What was read from the file is only in the form, and only until it
+    // was sent once: then what the person typed counts.
+    let read = if can_edit { reading::suggested(&state.pool, id).await? } else { None };
+    let read_panel = if can_edit && read.is_none() { crate::web_reading::panel(state, who, &tr, &r).await? } else { None };
+    let (mut from_file, mut read_note, mut read_rates) = (Vec::new(), String::new(), None);
+    if let Some(read) = read.filter(|_| shown.fields.is_none()) {
+        (r, from_file) = reading::answer::fill(&r, &read);
+        read_note = tr.t_var("reading-filled", "host", read.host);
+        if read.pages_read < read.pages_total {
+            let args = [("read", read.pages_read), ("total", read.pages_total)].map(|(k, v)| (k.to_string(), v.to_string()));
+            read_note = format!("{read_note} {}", tr.t_code("reading-filled-part", &args));
+        }
+        read_rates = from_file.contains(&"taxes").then_some(read.taxes);
+    }
     let money = |c: i64| fmt.money(c, &r.currency);
     let mut fields = shown.fields.unwrap_or_else(|| Fields::of(&r, locale));
+    if let Some(rates) = read_rates {
+        fields.rates = rates.iter().map(|t| RateFields::read(t, locale)).collect();
+    }
     // Room for a supermarket receipt; books.js hides what isn't needed.
-    let rows = (fields.rates.iter().filter(|r| !r.rate.is_empty() || !r.gross.is_empty()).count() + 1).clamp(3, MAX_TAX_LINES);
+    let rows = (fields.rates.iter().filter(|r| !r.rate.is_empty() || !r.gross.is_empty() || !r.net.is_empty()).count() + 1)
+        .clamp(3, MAX_TAX_LINES);
     if fields.rates.len() < rows {
         fields.rates.resize(rows, RateFields::default());
     }
@@ -806,6 +877,15 @@ async fn render_receipt(state: &AppState, who: &Person, headers: &HeaderMap, id:
         Some(at) if who.manages => tr.t_var("handed-over-on", "date", fmt.day(at)),
         _ => String::new(),
     };
+    // Once checked it may be on an invoice, also after it was reopened.
+    let (billed, billing_unknown) = if r.file_locked && !who.adviser && billing::in_use() {
+        match billing::billed(state, who, id).await {
+            Ok(b) => (b.map(|b| billed_view(&tr, &fmt, &b)), false),
+            Err(_) => (None, who.bills),
+        }
+    } else {
+        (None, false)
+    };
     // Who did what, and every earlier value, stays among the members.
     let events = if who.adviser { Vec::new() } else { db::events(&state.pool, id).await? };
     let events = events
@@ -822,13 +902,20 @@ async fn render_receipt(state: &AppState, who: &Person, headers: &HeaderMap, id:
         let args = [("by".to_string(), by.to_string()), ("at".to_string(), fmt.datetime(at))];
         tr.t_code(key, &args)
     };
+    let handed_in = if r.source == "mail" {
+        let subject = crate::mailbox::subject_of(&state.pool, id).await?;
+        let about = if subject.is_empty() { String::new() } else { tr.t_var("handed-in-subject", "subject", subject) };
+        format!("{} {about}", by_at("handed-in-mail", &r.uploaded_by, &r.created_at)).trim_end().to_string()
+    } else {
+        by_at("handed-in-by", &r.uploaded_by, &r.created_at)
+    };
     Ok(ReceiptTemplate {
         current: "receipts",
         manages: who.manages,
         adviser: who.adviser,
         id,
         revision: r.revision,
-        title: title(&r),
+        title: name,
         state_label: tr.t_enum("state", &r.state),
         state_class: match r.state.as_str() {
             STATE_CHECKED => "is-success",
@@ -855,7 +942,7 @@ async fn render_receipt(state: &AppState, who: &Person, headers: &HeaderMap, id:
         file_name: r.file_name.clone(),
         file_size: tiny_files_client::api::human_size(r.file_size, locale == Locale::De),
         file_locked: r.file_locked,
-        handed_in: by_at("handed-in-by", &r.uploaded_by, &r.created_at),
+        handed_in,
         checked: r.checked_at.as_deref().map(|at| by_at("checked-by", &r.checked_by, at)).unwrap_or_default(),
         can_edit,
         can_delete: service::may_delete(who, &r),
@@ -873,9 +960,15 @@ async fn render_receipt(state: &AppState, who: &Person, headers: &HeaderMap, id:
         payment_label: tr.t_enum("payment", payment_state),
         payment_class: if payment_state == "paid" { "is-success" } else { "is-warning" },
         payment,
+        can_bill: who.bills && billing::in_use() && r.state == STATE_CHECKED && billed.is_none() && !billing_unknown,
+        billed,
+        billing_unknown,
         events,
         home_currency,
         state: r.state,
+        read_panel,
+        read_note,
+        from_file,
         fields,
         tr,
     })
@@ -899,15 +992,17 @@ async fn show(
         "saved" => t.t("notice-saved"),
         "next" => t.t("notice-checked-next"),
         "reopened" => t.t("notice-reopened"),
+        "billed" => t.t("notice-billed"),
         _ => String::new(),
     };
-    let page = render_receipt(&state, &who, &headers, id, Shown { notice, ..Default::default() }).await?;
+    let error = if q.done == "billing-unknown" { t.t("billing-no-answer") } else { String::new() };
+    let page = render_receipt(&state, &who, &headers, id, Shown { notice, error, ..Default::default() }).await?;
     Ok(HtmlTemplate(page).into_response())
 }
 
 /// The receipt again, with what went wrong. Anything that isn't for the
 /// person to put right goes on as an error.
-async fn again(state: &AppState, who: &Person, headers: &HeaderMap, id: i64, typed: Shown, e: AppError) -> AppResult<Response> {
+pub(crate) async fn again(state: &AppState, who: &Person, headers: &HeaderMap, id: i64, typed: Shown, e: AppError) -> AppResult<Response> {
     // What was typed over someone else's change is gone; the page says so
     // and shows the current details.
     let fields = typed.fields.filter(|_| e.code() != Some("receipt-changed"));
@@ -1213,6 +1308,8 @@ async fn render_settings(state: &AppState, headers: &HeaderMap, saved: bool, err
     let sections = [
         tiny_ui::SettingsSection::new(tr.t("settings-categories"), "#categories"),
         tiny_ui::SettingsSection::new(tr.t("settings-adviser"), "#adviser"),
+        tiny_ui::SettingsSection::new(tr.t("reading-heading"), "#reading"),
+        tiny_ui::SettingsSection::new(tr.t("mail-heading"), "#mailbox"),
     ];
     let head = tiny_ui::settings_head(&tr, &sections, saved, false);
     Ok(HtmlTemplate(SettingsTemplate { tr, current: "settings", manages: true, adviser: false, head, categories, groups, error }))

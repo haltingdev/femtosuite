@@ -35,7 +35,7 @@ pub(crate) fn coded(code: &str) -> AppError {
     AppError::bad_request_code(code, tr_en().t(code))
 }
 
-fn conflict(code: &str) -> AppError {
+pub(crate) fn conflict(code: &str) -> AppError {
     AppError::conflict_coded(code, Vec::new(), tr_en().t(code))
 }
 
@@ -121,6 +121,11 @@ fn audit(event: &str, id: i64, who: &Person) {
 /// One file becomes one receipt in the inbox. If the file can't be
 /// stored, no receipt stays behind.
 pub async fn hand_in(state: &AppState, who: &Person, name: &str, content: Vec<u8>) -> AppResult<Receipt> {
+    hand_in_from(state, who, name, content, None).await
+}
+
+/// The same for a file that came with a mail.
+pub(crate) async fn hand_in_from(state: &AppState, who: &Person, name: &str, content: Vec<u8>, mail: Option<i64>) -> AppResult<Receipt> {
     if content.is_empty() {
         return Err(coded("file-empty"));
     }
@@ -131,7 +136,7 @@ pub async fn hand_in(state: &AppState, who: &Person, name: &str, content: Vec<u8
         return Err(coded("file-type"));
     };
     let name = tiny_files_client::api::clean_upload_name(name);
-    let id = db::insert(&state.pool, who, &name, content_type, &tiny_core::org::default_currency()).await?;
+    let id = db::insert(&state.pool, who, &name, content_type, &tiny_core::org::default_currency(), mail).await?;
     let files = state.files_as(who);
     let found = einvoice::read(content_type, content.clone()).await;
     let stored = match files.upload_attachment(&target(id), &name, content).await {
@@ -256,6 +261,8 @@ pub async fn update(state: &AppState, who: &Person, id: i64, input: ReceiptInput
         db::save(&mut tx, id, &input).await?;
         db::add_event(&mut tx, id, &who.label, "changed", &changes).await?;
     }
+    // Whatever was read from the file, the person has decided now.
+    crate::reading::forget_suggestion(&mut tx, id).await?;
     // The tick in the form; it isn't there any more once something is paid.
     if let (true, true, Some(day), Some(total)) = (input.paid_on_the_spot, old.payments.is_empty(), input.receipt_date, input.total_cents) {
         add_payment_in(&mut tx, who, id, &NewPayment { paid_on: day, amount_cents: total }).await?;
@@ -367,6 +374,7 @@ async fn refresh_original(state: &AppState, who: &Person, id: i64, file_id: i64)
         db::set_file(&mut tx, id, &original(&now)).await?;
         // The typed details stay; the page points out where they differ.
         db::set_einvoice(&mut tx, id, &found).await?;
+        crate::reading::forget_suggestion(&mut tx, id).await?;
         db::add_event(&mut tx, id, &who.label, "file_replaced", &[]).await?;
         tx.commit().await?;
     }

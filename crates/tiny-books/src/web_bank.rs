@@ -106,7 +106,8 @@ fn target(fmt: &Fmt, l: &Label) -> Target {
         detail.push(l.number.clone());
     }
     detail.extend(l.receipt_date.as_deref().map(|d| fmt.date(d)));
-    detail.extend(l.total_cents.map(|c| fmt.money(c, &l.currency)));
+    // The amount and its currency stay on one line.
+    detail.extend(l.total_cents.map(|c| fmt.money(c, &l.currency).replace(' ', "\u{a0}")));
     Target { id: l.id, label: l.name().to_string(), detail: detail.join(", ") }
 }
 
@@ -161,6 +162,7 @@ fn proposal(tr: &Tr, fmt: &Fmt, p: &Proposals, t: &Transaction, found: &Found) -
     row.reason = match s.reason {
         Reason::NumberAndAmount => tr.t("bank-reason-number-and-amount"),
         Reason::NumberOnly => tr.t_var("bank-reason-number-only", "open", open),
+        Reason::OneOfSeveral => tr.t("bank-reason-one-of-several"),
         Reason::AmountAndSupplier => tr.t("bank-reason-amount-and-supplier"),
         Reason::OtherCurrency => tr.t("bank-reason-other-currency"),
         Reason::ByHand => tr.t_var("bank-reason-by-hand", "date", day),

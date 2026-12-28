@@ -7,7 +7,7 @@
       {% for line in lines %}
       <tr>
         <td class="has-text-grey is-hidden-mobile">{{ line.position }}</td>
-        <td>{{ line.text }}{% if !line.reason.is_empty() %}<br><span class="has-text-grey is-size-7">{{ line.reason }}</span>{% endif %}</td>
+        <td>{{ line.text }}{% if !line.reason.is_empty() %}<br><span class="has-text-grey is-size-7">{{ line.reason }}</span>{% endif %}{% if !line.receipt_url.is_empty() %}<br><a class="is-size-7" href="{{ line.receipt_url }}">{{ tr.t("line-receipt-view") }}</a>{% endif %}</td>
         <td class="suite-data">{{ line.quantity }} {{ line.unit }}</td>
         <td class="suite-data is-hidden-mobile">{{ line.price }}</td>
         <td class="is-hidden-mobile">{{ line.tax }}</td>

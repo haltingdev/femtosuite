@@ -38,4 +38,12 @@
   </form>
   {% else %}<p class="suite-empty">{{ tr.t("adviser-groups-unavailable") }}</p>{% endif %}
 </section>
+<section class="suite-panel" id="reading" aria-labelledby="reading-heading">
+  <header class="suite-panel-head"><h2 class="suite-panel-title" id="reading-heading">{{ tr.t("reading-heading") }}</h2></header>
+  <div class="suite-panel-body books-made"><p>{{ tr.t("reading-intro") }}</p><a class="button" href="/settings/reading">{{ tr.t("reading-to-setup") }}</a></div>
+</section>
+<section class="suite-panel" id="mailbox" aria-labelledby="mailbox-heading">
+  <header class="suite-panel-head"><h2 class="suite-panel-title" id="mailbox-heading">{{ tr.t("mail-heading") }}</h2></header>
+  <div class="suite-panel-body books-made"><p>{{ tr.t("mail-intro") }}</p><a class="button" href="/settings/mailbox">{{ tr.t("mail-to-setup") }}</a></div>
+</section>
 {% endblock %}

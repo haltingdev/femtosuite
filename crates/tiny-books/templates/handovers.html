@@ -23,7 +23,7 @@
           <td><a class="books-title" href="/?state=checked&month={{ m.month }}">{{ m.label }}</a></td>
           <td class="books-num">{{ m.checked }}</td>
           <td class="books-num">{% if m.open > 0 %}<a href="/?state=inbox&month={{ m.month }}">{{ m.open }}</a>{% else %}{{ m.open }}{% endif %}</td>
-          <td>{% if m.handed_over.is_empty() %}{{ tr.t("month-not-yet") }}{% else %}{{ m.handed_over }}{% endif %}{% if !m.news.is_empty() %} <span class="tag is-info">{{ m.news }}</span>{% endif %}</td>
+          <td><span>{% if m.handed_over.is_empty() %}{{ tr.t("month-not-yet") }}{% else %}{{ m.handed_over }}{% endif %}{% if !m.news.is_empty() %} <span class="tag is-info">{{ m.news }}</span>{% endif %}</span></td>
           <td class="books-num" data-label="">{% if m.checked > 0 %}<form method="post" action="/handovers"><input type="hidden" name="month" value="{{ m.month }}"><button type="submit" class="button is-small{% if m.due %} is-link{% endif %}" aria-label="{{ tr.t_var("zip-make-for", "month", m.label.clone()) }}">{{ tr.t("zip-make") }}</button></form>{% endif %}</td>
         </tr>
         {% endfor %}
@@ -43,7 +43,7 @@
         {% for h in handovers %}
         <tr>
           <td class="books-title">{{ h.label }}</td>
-          <td>{{ h.at }} <span class="suite-record-meta">{{ h.by }}</span></td>
+          <td><span>{{ h.at }} <span class="suite-record-meta">{{ h.by }}</span></span></td>
           <td class="books-num">{{ h.receipts }}</td>
           <td class="books-num">{{ h.supplements }}</td>
           <td class="books-num" data-label=""><a class="button is-small" href="/handovers/{{ h.id }}/zip" aria-label="{{ tr.t_var("zip-download-of", "month", h.label.clone()) }}"><svg class="suite-icon" aria-hidden="true"><use href="/static/icons.svg#i-download"/></svg>{{ tr.t("zip-download") }}</a></td>

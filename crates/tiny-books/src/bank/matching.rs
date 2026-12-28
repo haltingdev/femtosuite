@@ -85,6 +85,8 @@ pub enum Reason {
     NumberAndAmount,
     /// Names a receipt, but the amount differs.
     NumberOnly,
+    /// The text fits several receipts, the amount only this one.
+    OneOfSeveral,
     AmountAndSupplier,
     /// The supplier fits, the amount can't be compared.
     OtherCurrency,
@@ -98,6 +100,7 @@ impl Reason {
         match self {
             Reason::NumberAndAmount => "number_and_amount",
             Reason::NumberOnly => "number_only",
+            Reason::OneOfSeveral => "one_of_several",
             Reason::AmountAndSupplier => "amount_and_supplier",
             Reason::OtherCurrency => "other_currency",
             Reason::ByHand => "by_hand",
@@ -241,7 +244,7 @@ impl State<'_> {
             return Some(Suggestion { sure: true, action: Action::Record(shares), reason: Reason::NumberAndAmount });
         }
         if let Some(one) = same.iter().find(|c| self.open(c) == tx.open) {
-            return Some(Suggestion { sure: false, action: Action::Record(vec![(one.id, tx.open)]), reason: Reason::NumberOnly });
+            return Some(Suggestion { sure: false, action: Action::Record(vec![(one.id, tx.open)]), reason: Reason::OneOfSeveral });
         }
         let (mut left, mut shares) = (tx.open, Vec::new());
         for c in same {
@@ -412,6 +415,8 @@ mod tests {
         assert_eq!(one(tx("2027-03-10", 500, "Beta AG", "Nr 777"), &i), record(true, &[(2, 500)], Reason::NumberAndAmount));
         assert_eq!(one(tx("2027-03-10", 500, "Someone", "Nr 777"), &i), None);
         assert_eq!(one(tx("2027-03-10", 1500, "Beta", "R-20270, 777"), &i), record(true, &[(1, 1000), (2, 500)], Reason::NumberAndAmount));
+        // Both named, one paid.
+        assert_eq!(one(tx("2027-03-10", 500, "Beta", "R-20270, 777"), &i), record(false, &[(2, 500)], Reason::OneOfSeveral));
         // Another amount: a part, or more than the receipt says.
         assert_eq!(one(tx("2027-03-10", 400, "X", "R-20270"), &i), record(false, &[(1, 400)], Reason::NumberOnly));
         assert_eq!(one(tx("2027-03-10", 1100, "X", "R-20270"), &i), record(false, &[(1, 1000)], Reason::NumberOnly));

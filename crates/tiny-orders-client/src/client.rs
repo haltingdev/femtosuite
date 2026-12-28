@@ -51,6 +51,13 @@ impl TinyOrdersClient {
         self
     }
 
+    /// Call as a signed-in user (their session token), so their rights in
+    /// tiny-orders apply (ADR 37). Replaces the stack secret.
+    pub fn with_user_token(mut self, token: impl Into<String>) -> Self {
+        self.stack_secret = Some(token.into());
+        self
+    }
+
     fn auth(&self, req: RequestBuilder) -> RequestBuilder {
         match &self.stack_secret {
             Some(secret) => req.bearer_auth(secret),
@@ -202,6 +209,18 @@ impl TinyOrdersClient {
 
     pub async fn delete_invoice(&self, id: i64) -> Result<(), ApiError> {
         self.send_unit(self.http.delete(self.url(&format!("/api/v1/invoices/{id}")))).await
+    }
+
+    // ---- Receipts billed on (ADR 102) ----
+
+    /// The invoice a receipt of tiny-books is billed on, if it is.
+    pub async fn billed_receipt(&self, receipt_id: i64) -> Result<Option<BilledReceipt>, ApiError> {
+        self.send(self.http.get(self.url(&format!("/api/v1/receipt-lines/{receipt_id}")))).await
+    }
+
+    /// Put a receipt on an open draft or a new one.
+    pub async fn bill_receipt(&self, input: &BillReceipt) -> Result<BilledReceipt, ApiError> {
+        self.send(self.http.post(self.url("/api/v1/receipt-lines")).json(input)).await
     }
 
     // ---- Quotes (ADR 64) ----

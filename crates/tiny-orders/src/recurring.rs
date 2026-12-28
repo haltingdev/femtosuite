@@ -96,7 +96,7 @@ fn empty_template() -> InvoiceDraft {
 }
 
 /// An invoice as a series template (R5): no dates, and no time-entry
-/// or order sources, so no hour is billed twice.
+/// order or receipt sources, so nothing is billed twice.
 async fn template_of(pool: &SqlitePool, invoice: &Invoice) -> Outcome<InvoiceDraft> {
     if invoice.is_credit_note() {
         return Err(ValidationError::new("recurring-from-credit-note").into());

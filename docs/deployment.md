@@ -161,7 +161,9 @@ double for `TINY_CRM_SECRET_KEY`: tiny-crm refuses to start with stored
 mailbox passwords or a Brevo API key it can't decrypt, and without the
 key every mailbox and Brevo have to be set up again (ADR 32). The same
 holds for `TINY_CALENDAR_SECRET_KEY` and the calendars people keep
-elsewhere (ADR 95).
+elsewhere (ADR 95), and for `TINY_BOOKS_SECRET_KEY` and the key of the
+provider that reads receipts and the password of the mailbox they come
+from (ADR 103, 104).
 
 tiny-crm's snapshot includes the original mails (ADR 65).
 

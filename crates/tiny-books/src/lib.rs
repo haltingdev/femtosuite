@@ -10,14 +10,20 @@
 pub mod access;
 pub mod api;
 pub mod bank;
+pub mod billing;
 pub mod db;
 pub mod einvoice;
 pub mod handover;
 pub mod i18n;
+pub mod mailbox;
 pub mod mcp;
+pub mod reading;
 pub mod service;
 pub mod web;
 mod web_bank;
+mod web_billing;
+mod web_mailbox;
+mod web_reading;
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -41,9 +47,17 @@ pub struct AppState {
     stack_secret: Option<String>,
     /// tiny-projects, for the names of projects.
     pub projects_url: String,
+    /// tiny-orders, for billing a receipt on (ADR 102), and tiny-crm, for
+    /// its customers. Empty: not there.
+    pub orders_url: String,
+    pub crm_url: String,
     /// tiny-auth: the groups to choose the tax adviser's from. Set by
     /// [`app_with_auth`].
     pub auth: tiny_auth_client::AuthClient,
+    /// Reading receipts (ADR 103): what it needs from the environment.
+    pub reading: reading::Reading,
+    /// The mail server receipts come from (ADR 104), or a fake in tests.
+    pub mail: Arc<dyn tiny_mail_core::MailBackend>,
     /// ZIP files are put together a few at a time.
     zips: Arc<tokio::sync::Semaphore>,
 }
@@ -57,18 +71,42 @@ impl AppState {
             files: TinyFilesClient::new(files_url).with_http(http),
             stack_secret,
             projects_url: projects_url.to_string(),
+            orders_url: String::new(),
+            crm_url: String::new(),
             auth: tiny_auth_client::AuthClient::disabled(),
+            reading: reading::Reading::new(None, tiny_core::net::InternalHosts::Refuse),
+            mail: mailbox::backend(tiny_core::net::InternalHosts::Refuse),
             zips: Arc::new(tokio::sync::Semaphore::new(2)),
         }
     }
 
-    /// `TINY_FILES_URL`, `TINY_PROJECTS_URL` and `TINY_STACK_SECRET`.
+    /// Where to bill receipts on, and to whom.
+    pub fn with_billing(self, orders_url: &str, crm_url: &str) -> Self {
+        Self { orders_url: orders_url.to_string(), crm_url: crm_url.to_string(), ..self }
+    }
+
+    /// What reading receipts needs (ADR 103).
+    pub fn with_reading(self, reading: reading::Reading) -> Self {
+        Self { mail: mailbox::backend(reading.hosts), reading, ..self }
+    }
+
+    /// Another mail server (tests).
+    pub fn with_mail(self, mail: Arc<dyn tiny_mail_core::MailBackend>) -> Self {
+        Self { mail, ..self }
+    }
+
+    /// `TINY_FILES_URL`, `TINY_PROJECTS_URL`, `TINY_ORDERS_URL`,
+    /// `TINY_CRM_URL` and `TINY_STACK_SECRET`.
     pub fn from_env(pool: SqlitePool) -> Self {
         Self::new(
             pool,
             &tiny_core::config::service_url("TINY_FILES_URL", "http://127.0.0.1:3006"),
             &tiny_core::config::service_url("TINY_PROJECTS_URL", "http://127.0.0.1:3001"),
             tiny_core::config::stack_secret_from_env(),
+        )
+        .with_billing(
+            &tiny_core::config::service_url("TINY_ORDERS_URL", "http://127.0.0.1:3002"),
+            &tiny_core::config::service_url("TINY_CRM_URL", "http://127.0.0.1:3000"),
         )
     }
 

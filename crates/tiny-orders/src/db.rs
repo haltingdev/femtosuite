@@ -241,7 +241,7 @@ async fn write_lines(tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>, invoice_id: i
     write_totals(tx, invoice_id, &t).await
 }
 
-async fn write_totals(tx: &mut Tx<'_>, invoice_id: i64, t: &Totals) -> Result<(), sqlx::Error> {
+pub(crate) async fn write_totals(tx: &mut Tx<'_>, invoice_id: i64, t: &Totals) -> Result<(), sqlx::Error> {
     sqlx::query("UPDATE invoices SET net_cents = ?1, tax_cents = ?2, amount_cents = ?3 WHERE id = ?4")
         .bind(t.net_cents)
         .bind(t.tax_cents)
@@ -520,7 +520,7 @@ async fn next_credit_note_number(tx: &mut Tx<'_>, year: i16) -> Result<String, s
     Ok(format!("GS-{year}-{seq:04}"))
 }
 
-async fn lines_of(tx: &mut Tx<'_>, invoice_id: i64) -> Result<Vec<InvoiceLine>, sqlx::Error> {
+pub(crate) async fn lines_of(tx: &mut Tx<'_>, invoice_id: i64) -> Result<Vec<InvoiceLine>, sqlx::Error> {
     sqlx::query_as("SELECT * FROM invoice_lines WHERE invoice_id = ?1 ORDER BY position, id").bind(invoice_id).fetch_all(&mut **tx).await
 }
 

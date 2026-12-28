@@ -15,7 +15,7 @@ use tiny_core::search::{SearchParams, SearchResponse};
 
 use crate::access::{Person, Reader};
 use crate::i18n::{tr_en, validation_err};
-use crate::{bank, db, handover, service, AppState};
+use crate::{bank, billing, db, handover, reading, service, AppState};
 
 /// The most one upload may carry in all. Files are read one by one, so
 /// this much is never in memory at once.
@@ -37,15 +37,18 @@ pub fn router() -> Router<AppState> {
         .route("/receipts/{id}/check", post(check))
         .route("/receipts/{id}/set-aside", post(set_aside))
         .route("/receipts/{id}/reopen", post(reopen))
+        .route("/receipts/{id}/read", post(read_receipt))
         .route("/receipts/{id}/payments", post(add_payment))
         .route("/receipts/{id}/payments/{payment}", axum::routing::delete(remove_payment))
         .route("/categories", get(categories).post(create_category))
         .route("/categories/{id}", axum::routing::put(update_category))
+        .route("/billing/{receipt_id}", get(billed_on).post(bill_on))
         .route("/bank/statements", post(import_bank).layer(DefaultBodyLimit::max(BANK_BODY_BYTES)))
         .route("/bank/transactions", get(bank_transactions))
         .route("/bank/transactions/{id}/matches", post(match_bank).delete(unmatch_bank))
         .route("/bank/transactions/{id}/set-aside", post(set_aside_bank))
         .route("/bank/transactions/{id}/take-back", post(take_back_bank))
+        .route("/integrations/{id}", get(integration_state))
         .route("/handovers", get(handovers).post(create_handover))
         .route("/handovers/{id}/zip", get(zip))
 }
@@ -237,6 +240,25 @@ async fn reopen(State(state): State<AppState>, who: Person, Path(id): Path<i64>,
     Ok(Json(service::reopen(&state, &who, id, seen.revision).await?))
 }
 
+/// Send the file to the provider and return what it read (ADR 103).
+async fn read_receipt(
+    State(state): State<AppState>,
+    who: Person,
+    Path(id): Path<i64>,
+    Json(input): Json<ReadReceipt>,
+) -> AppResult<Json<ReadSuggestion>> {
+    Ok(Json(reading::read(&state, &who, id, &input).await?))
+}
+
+/// How reading receipts stands, for tiny-auth's overview. Says nothing about
+/// receipts or people.
+async fn integration_state(State(state): State<AppState>, Path(id): Path<String>) -> AppResult<Json<tiny_core::integrations::SetupState>> {
+    if id != tiny_core::integrations::RECEIPT_READING {
+        return Err(AppError::NotFound(format!("integration {id}")));
+    }
+    Ok(Json(reading::state_of(&state).await?))
+}
+
 async fn add_payment(
     State(state): State<AppState>,
     who: Person,
@@ -275,6 +297,21 @@ async fn update_category(
 
 async fn import_bank(State(state): State<AppState>, who: Person, Json(input): Json<BankStatement>) -> AppResult<Json<BankImported>> {
     Ok(Json(bank::import(&state, &who, &input).await?))
+}
+
+/// Where a receipt this person sees is billed, or `null`.
+async fn billed_on(State(state): State<AppState>, who: Person, Path(id): Path<i64>) -> AppResult<Json<Option<BilledOn>>> {
+    service::get(&state, &who, id).await?;
+    Ok(Json(billing::billed(&state, &who, id).await?))
+}
+
+async fn bill_on(
+    State(state): State<AppState>,
+    who: Person,
+    Path(id): Path<i64>,
+    Json(input): Json<BillOn>,
+) -> AppResult<(StatusCode, Json<BilledOn>)> {
+    Ok((StatusCode::CREATED, Json(billing::bill(&state, &who, id, &input).await?)))
 }
 
 async fn bank_transactions(

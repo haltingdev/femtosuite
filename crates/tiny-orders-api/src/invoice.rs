@@ -22,8 +22,8 @@ pub const UNITS: &[(&str, &str)] = &[("h", "HUR"), ("pcs", "H87"), ("day", "DAY"
 pub const LINE_TAXES: &[&str] = &["19", "7", "zero", "exempt"];
 
 /// Source kinds of a line: where it came from, so it can be traced and
-/// (for hours) given back.
-pub const SOURCE_KINDS: &[&str] = &["", "order_line", "time_entries"];
+/// (for hours and receipts) given back.
+pub const SOURCE_KINDS: &[&str] = &["", "order_line", "time_entries", crate::RECEIPT_SOURCE];
 
 pub const MAX_LINES: usize = 200;
 pub const MAX_TEXT: usize = 500;
@@ -168,7 +168,7 @@ pub struct InvoiceLine {
     /// Hundredths of a percent: 1900 = 19 %.
     pub tax_rate_bp: i64,
     pub exemption_reason: String,
-    /// `order_line`, `time_entries` or empty.
+    /// `order_line`, `time_entries`, `receipt` or empty.
     pub source_kind: String,
     /// Comma-separated ids of the source.
     pub source_ids: String,
@@ -237,7 +237,8 @@ impl LineInput {
         if !LINE_TAXES.contains(&self.tax.as_str()) {
             return Err(ValidationError::new("line-tax-invalid"));
         }
-        if !SOURCE_KINDS.contains(&self.source_kind.as_str()) {
+        let one_receipt = self.source_kind != crate::RECEIPT_SOURCE || self.source_ids.len() == 1;
+        if !SOURCE_KINDS.contains(&self.source_kind.as_str()) || !one_receipt {
             return Err(ValidationError::new("line-source-invalid"));
         }
         Ok(())

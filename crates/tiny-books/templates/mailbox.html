@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% block title %}{{ tr.t("mail-heading") }} · Tiny Books{% endblock %}
+{% block content %}
+<p class="mb-4"><a href="/settings" class="has-text-grey">&larr; {{ tr.t("reading-back") }}</a></p>
+<h1 class="title is-4">{{ tr.t("mail-heading") }}</h1>
+<p class="suite-intro">{{ tr.t("mail-intro") }}</p>
+{% if !notice.is_empty() %}<div class="notification is-success is-light py-3 px-4" role="status">{{ notice }}</div>{% endif %}
+{% if !error.is_empty() %}<div class="notification is-danger is-light py-3 px-4" role="alert">{{ error }}</div>{% else if !problem.is_empty() %}<div class="notification is-warning is-light py-3 px-4" role="alert">{{ problem }}</div>{% endif %}
+{% if is_set_up %}
+<section class="suite-panel" aria-labelledby="mail-status">
+  <header class="suite-panel-head">
+    <h2 class="suite-panel-title" id="mail-status">{{ tr.t("mail-latest") }}</h2>
+    <div class="books-mail-actions">
+      {% if enabled %}<form method="post" action="/settings/mailbox/fetch"><button type="submit" class="button is-small">{{ tr.t("mail-fetch") }}</button></form>{% endif %}
+      <form method="post" action="/settings/mailbox/switch">
+        <input type="hidden" name="enabled" value="{{ !enabled }}">
+        <button type="submit" class="suite-toggle{% if enabled %} is-on{% endif %}" aria-label="{% if enabled %}{{ tr.t("mail-switch-off") }}{% else %}{{ tr.t("mail-switch-on") }}{% endif %}" title="{% if enabled %}{{ tr.t("mail-switch-off") }}{% else %}{{ tr.t("mail-switch-on") }}{% endif %}"></button>
+      </form>
+    </div>
+  </header>
+  <p class="suite-panel-body books-prose">{{ status }}</p>
+  {% if mails.is_empty() %}
+  <p class="suite-empty">{{ tr.t("mail-none-yet") }}</p>
+  {% else %}
+  <div class="table-container mb-0">
+    <table class="table is-fullwidth">
+      <thead><tr><th scope="col">{{ tr.t("mail-col-mail") }}</th><th scope="col">{{ tr.t("mail-col-outcome") }}</th></tr></thead>
+      <tbody>
+        {% for m in mails %}
+        <tr><td class="books-mail"><strong>{{ m.subject }}</strong><br><span class="has-text-grey">{{ m.sender }}, {{ m.at }}</span></td>
+          <td>{% if m.odd %}<strong>{{ m.outcome }}</strong>{% else %}{{ m.outcome }}{% endif %}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+</section>
+{% endif %}
+<section class="suite-panel" aria-labelledby="mail-setup">
+  <header class="suite-panel-head"><h2 class="suite-panel-title" id="mail-setup">{{ tr.t("mail-setup") }}</h2></header>
+  <div class="suite-panel-body books-reading">
+    <p>{{ tr.t("mail-own-box") }}</p>
+    <p>{{ tr.t("mail-what-happens") }}</p>
+  </div>
+  {% if no_secret %}
+  <p class="suite-empty">{{ tr.t("mail-no-secret") }}</p>
+  {% else %}
+  <form method="post" action="/settings/mailbox" class="books-form">
+    <div class="field is-wide">
+      <label class="label" for="m-address">{{ tr.t("mail-address") }}</label>
+      <input class="input" id="m-address" name="address" type="email" value="{{ fields.address }}" maxlength="300" required autocomplete="off">
+    </div>
+    <div class="field">
+      <label class="label" for="m-host">{{ tr.t("mail-host") }}</label>
+      <input class="input" id="m-host" name="host" value="{{ fields.host }}" maxlength="300" required autocomplete="off" placeholder="imap.example.com">
+    </div>
+    <div class="field">
+      <label class="label" for="m-tls">{{ tr.t("mail-tls") }}</label>
+      <div class="select is-fullwidth"><select id="m-tls" name="tls">
+        <option value="tls"{% if fields.tls == "tls" %} selected{% endif %}>{{ tr.t("mail-tls-tls") }}</option>
+        <option value="starttls"{% if fields.tls == "starttls" %} selected{% endif %}>{{ tr.t("mail-tls-starttls") }}</option>
+        {% if plain_allowed %}<option value="none"{% if fields.tls == "none" %} selected{% endif %}>{{ tr.t("mail-tls-none") }}</option>{% endif %}
+      </select></div>
+    </div>
+    <div class="field">
+      <label class="label" for="m-user">{{ tr.t("mail-username") }}</label>
+      <input class="input" id="m-user" name="username" value="{{ fields.username }}" maxlength="300" autocomplete="off" aria-describedby="m-user-help">
+      <p class="help" id="m-user-help">{{ tr.t("mail-username-help") }}</p>
+    </div>
+    <div class="field">
+      <label class="label" for="m-password">{{ tr.t("mail-password") }}</label>
+      <input class="input" id="m-password" name="password" type="password" maxlength="300" autocomplete="new-password" aria-describedby="m-password-help"{% if !is_set_up %} required{% endif %}>
+      <p class="help" id="m-password-help">{% if is_set_up %}{{ tr.t("mail-password-stored") }}{% else %}{{ tr.t("mail-password-help") }}{% endif %}</p>
+    </div>
+    <div class="field">
+      <label class="label" for="m-port">{{ tr.t("mail-port") }}</label>
+      <input class="input" id="m-port" name="port" type="number" min="1" max="65535" value="{{ fields.port }}" aria-describedby="m-port-help">
+      <p class="help" id="m-port-help">{{ tr.t("mail-port-help") }}</p>
+    </div>
+    <div class="field">
+      <label class="label" for="m-folder">{{ tr.t("mail-folder") }}</label>
+      <input class="input" id="m-folder" name="folder" value="{{ fields.folder }}" maxlength="300" autocomplete="off">
+    </div>
+    <div class="buttons is-wide mb-0"><button type="submit" class="button is-link">{{ tr.t("reading-save") }}</button></div>
+  </form>
+  {% endif %}
+</section>
+{% if is_set_up %}
+<section class="suite-panel" aria-labelledby="mail-remove">
+  <header class="suite-panel-head"><h2 class="suite-panel-title" id="mail-remove">{{ tr.t("mail-remove") }}</h2></header>
+  <div class="suite-panel-body books-made">
+    <p>{{ tr.t("mail-remove-help") }}</p>
+    <form method="post" action="/settings/mailbox/remove" data-confirm="{{ tr.t("mail-remove-confirm") }}"><button type="submit" class="button is-danger is-light">{{ tr.t("mail-remove") }}</button></form>
+  </div>
+</section>
+{% endif %}
+{% endblock %}

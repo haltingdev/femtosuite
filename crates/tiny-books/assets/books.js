@@ -20,6 +20,26 @@
     });
   }
 
+  // Reading a receipt takes some seconds and costs money: one click is one.
+  document.querySelectorAll("form[data-busy-form]").forEach(function (f) {
+    f.addEventListener("submit", function () {
+      var button = f.querySelector("button");
+      button.disabled = true;
+      button.querySelector("span").textContent = button.getAttribute("data-busy");
+    });
+  });
+
+  // Setting that up: only some providers need an address.
+  var setup = document.querySelector("form[data-reading-setup]");
+  if (setup) {
+    var provider = setup.querySelector("[name=provider]");
+    var showUrl = function () {
+      setup.querySelector("[data-chat-only]").hidden = provider.value !== "chat";
+    };
+    provider.addEventListener("change", showUrl);
+    showUrl();
+  }
+
   var form = document.querySelector("form[data-receipt]");
   if (!form) return;
   var comma = document.documentElement.lang === "de";

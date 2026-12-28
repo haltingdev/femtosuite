@@ -472,6 +472,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "brotli"
+version = "8.0.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "5cc91aac060a7a1e25823bdccbfb6af1875b88f17c6daac97894eed8207166b3"
+dependencies = [
+ "alloc-no-stdlib",
+ "alloc-stdlib",
+ "brotli-decompressor",
+]
+
+[[package]]
 name = "brotli-decompressor"
 version = "5.0.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1888,6 +1899,7 @@ version = "0.1.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "06be914cba56425c59b792fcfbb8af6ffa1e9c75c8bdb0fbca56037459c182e3"
 dependencies = [
+ "brotli",
  "hayro-postscript",
 ]
 
@@ -5270,6 +5282,9 @@ dependencies = [
  "anyhow",
  "askama",
  "axum",
+ "base64 0.22.1",
+ "hayro",
+ "image",
  "jiff",
  "lopdf",
  "reqwest",
@@ -5278,13 +5293,17 @@ dependencies = [
  "schemars",
  "serde",
  "serde_json",
+ "sha2 0.10.9",
  "sqlx",
  "tiny-auth-client",
  "tiny-books-api",
  "tiny-books-client",
  "tiny-core",
+ "tiny-crm-client",
  "tiny-files",
  "tiny-files-client",
+ "tiny-mail-core",
+ "tiny-orders-client",
  "tiny-projects-client",
  "tiny-ui",
  "tokio",
