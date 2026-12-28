@@ -425,8 +425,9 @@ ADR 57, have shipped).
   opens the camera in tiny-books works on an iPhone, and every app has an
   icon and a manifest (ADR 105), its own back button and a dialog for
   files (ADR 106); the three tasks have a layout for phones. The
-  personal settings explain how to install. Left: a try of all that on
-  an iPhone (files need HTTPS) and on Android.
+  personal settings explain how to install. Tried on an iPhone on
+  2026-12-28. Left, both with an instance that has HTTPS: sharing files
+  and PDFs on an iPhone, and everything on Android.
 - [ ] **Email notifications**: when a task or ticket is assigned to
   someone, and when their task is due; each person can turn them off.
   Wiki mentions can use the same service later. tiny-auth has the call

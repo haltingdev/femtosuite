@@ -32,6 +32,9 @@ because they come from `tiny-ui` and Bulma's defaults:
     focus moves in, Tab stays in, Escape closes, focus returns to the
     opener;
   - the current section in the navbar gets `aria-current="page"`.
+  - a form that htmx sends is locked until the answer is there, and after
+    saving until the next page is (added 2026-12-28, when a phone saved a
+    ticket twice).
 - **Base templates** (all four apps): a skip link to `<main id="main">`
   and the toast container.
 - **`suite.css` is the suite's theme**, rewritten as tokens + components:

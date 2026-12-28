@@ -110,9 +110,9 @@ I1 to I7 are built (ADR 105). I6 and I7 were built as proposed.
    back and reload in the top bar, a dialog for files with the phone's
    share sheet, and room for the notch and the bar at the bottom. Tried in
    a browser that was made to look like an installed app, with sharing
-   replaced by a stand-in. **Not tried on an iPhone:** the share sheet
-   itself, which needs HTTPS and so doesn't work with `scripts/dev.sh
-   --phone`, the notch, and what moving to another app looks like.
+   replaced by a stand-in, then on an iPhone (see below). **Not tried on
+   an iPhone:** the share sheet itself, which needs HTTPS and so doesn't
+   work with `scripts/dev.sh --phone`.
 4. **Built (2026-12-28). The three tasks on the phone**, looked at in
    phone size:
    - Receipts: after a photo the list stays open with the camera button,
@@ -126,10 +126,28 @@ I1 to I7 are built (ADR 105). I6 and I7 were built as proposed.
 5. **Built (2026-12-28). Help and docs:** the section "On your phone" in
    the personal settings (I6) with the apps that are running and the way
    on an iPhone and on Android; README, ADRs, and the UI review of what
-   changed, in phone and desktop size. **Open: the review on a device.**
+   changed, in phone and desktop size.
 
-The last look at steps 3 to 5 is on a phone again. The plan stays in
-progress until then.
+**Second trial on an iPhone (2026-12-28)**, for steps 3 to 5, with
+`scripts/dev.sh --phone auth books time crm files`. Result: the user
+reports that everything works; the points weren't noted one by one. The
+log confirms one sign-in for the whole trial, the timer started and
+stopped, two receipt photos within ten seconds, and a ticket with a reply.
+Two things came out of it:
+
+- **The same ticket was saved twice**, seven seconds apart. Nothing kept a
+  form from being sent again until the next page was there; two quick taps
+  gave the same result in a browser. Fixed for every form that htmx sends
+  (`nav.js`): it is locked and its button shows that it is working. What
+  took those seven seconds on the phone is not known.
+- **Moving to another app feels odd.** It opens in the phone's browser view
+  on top of the installed app. That follows from one address per app
+  (option A) and can't be changed from a page.
+
+**Still open, so the plan stays in progress:**
+
+- the share sheet for files and PDFs on an iPhone, which needs HTTPS;
+- everything on Android, which needs HTTPS to install.
 
 ## Later
 

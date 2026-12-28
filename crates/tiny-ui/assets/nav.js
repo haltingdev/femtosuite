@@ -649,6 +649,8 @@ document.addEventListener('DOMContentLoaded', () => {
 // - <input data-submit-on-change>: submit its form when it changes
 //   (file pickers).
 // - <form data-reset-on-success>: clear the form after htmx sent it.
+//
+// Every form that htmx sends is also kept from being sent twice.
 (() => {
   // Capture phase: runs before htmx's own submit listener, so a
   // declined question also stops an hx-post.
@@ -670,6 +672,52 @@ document.addEventListener('DOMContentLoaded', () => {
     if (form instanceof HTMLFormElement && form.hasAttribute('data-reset-on-success') && e.detail.successful) {
       form.reset();
     }
+  });
+
+  // A form is sent once. After saving, the server answers with a page to
+  // go to, and until that page is there the old one still takes taps: on
+  // a phone, a second one saved the same ticket twice.
+  const sent = new Map();
+  const release = (form) => {
+    form.removeAttribute('aria-busy');
+    sent.get(form)?.classList.remove('is-loading');
+    sent.delete(form);
+  };
+  let submitter = null;
+  document.addEventListener('submit', (e) => {
+    submitter = e.submitter;
+    if (!sent.has(e.target)) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+  }, true);
+  document.addEventListener('htmx:beforeSend', (e) => {
+    const form = e.detail.elt;
+    if (!(form instanceof HTMLFormElement) || e.detail.requestConfig.verb === 'get') return;
+    const button = submitter && submitter.form === form ? submitter : null;
+    sent.set(form, button);
+    form.setAttribute('aria-busy', 'true');
+    button?.classList.add('is-loading');
+  });
+  document.addEventListener('htmx:afterRequest', (e) => {
+    const next = e.detail.xhr.getResponseHeader('HX-Redirect');
+    if (!next) {
+      if (sent.has(e.detail.elt)) release(e.detail.elt);
+      return;
+    }
+    // Only the part after # is new: the browser would just scroll and
+    // keep showing the page from before the change.
+    const url = new URL(next, window.location.href);
+    if (url.hash && url.pathname === window.location.pathname && url.search === window.location.search) {
+      window.location.reload();
+    }
+  });
+  // "Back" can bring the old page as it was, with the saved form open.
+  window.addEventListener('pageshow', (e) => {
+    if (!e.persisted || !sent.size) return;
+    [...sent.keys()].forEach((form) => {
+      release(form);
+      if (form.closest('#modal-container')) document.getElementById('modal-container').replaceChildren();
+    });
   });
 })();
 
